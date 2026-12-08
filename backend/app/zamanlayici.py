@@ -61,3 +61,17 @@ def yenile_hepsi() -> None:
 
     with SessionLocal() as s:
         hatirlatmalari_yenile(calisan, list(s.scalars(select(Arama))))
+
+
+def gece_degerleme() -> None:
+    from app import degerleme
+    from app.db import SessionLocal
+
+    with SessionLocal() as s:
+        adet = degerleme.degerle(s)
+        s.commit()
+    log.info("gece değerlemesi: %s ilan", adet)
+
+
+def gece_isini_kur(scheduler: BaseScheduler) -> None:
+    scheduler.add_job(gece_degerleme, CronTrigger(hour=4, minute=0), id="degerleme-gece", replace_existing=True)

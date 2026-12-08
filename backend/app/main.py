@@ -18,6 +18,7 @@ async def omur(_: FastAPI):
     sch.start()
     zamanlayici.calisan = sch
     zamanlayici.yenile_hepsi()
+    zamanlayici.gece_isini_kur(sch)
     yield
     sch.shutdown(wait=False)
     zamanlayici.calisan = None

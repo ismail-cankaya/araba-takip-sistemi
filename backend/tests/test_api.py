@@ -181,3 +181,45 @@ def test_iller_alfabetik(istemci):
     assert adlar[:3] == ["Adana", "Adıyaman", "Afyonkarahisar"]
     assert adlar.index("Isparta") < adlar.index("İstanbul") < adlar.index("İzmir") < adlar.index("Kahramanmaraş")
     assert adlar.index("Mersin") > adlar.index("Mardin")
+
+
+def test_api_firsat_siralamasi_ve_degerleme(istemci, session):
+    from app import degerleme
+    from tests.yardimci import ilan_ekle, pazar_ekle, sentetik_fiyat
+
+    pazar_ekle(session, 35)
+    ucuz = ilan_ekle(session, 1, yil=2015, km=120000, fiyat=int(sentetik_fiyat(2015, 120000) * 0.7))
+    degerleme.degerle(session)
+    ogeler = istemci.get("/api/ilanlar?siralama=firsat").json()["ogeler"]
+    assert ogeler[0]["id"] == ucuz.id
+    assert ogeler[0]["sapma_yuzde"] < -20 and ogeler[0]["adil_deger"] > ucuz.son_fiyat
+    d = istemci.get(f"/api/ilanlar/{ucuz.id}").json()
+    assert d["degerleme"]["orneklem"] >= 35 and "çok altında" in d["degerleme"]["uyari"]
+    assert d["degerleme_yetersiz"] is None
+
+
+def test_api_degerleme_yetersiz(istemci, session):
+    from tests.yardimci import ilan_ekle
+
+    i = ilan_ekle(session, 1, fiyat=400000)
+    d = istemci.get(f"/api/ilanlar/{i.id}").json()
+    assert d["degerleme"] is None
+    assert d["degerleme_yetersiz"] == {"orneklem": 1, "gereken": 30}
+
+
+def test_yakalama_sonrasi_degerleme_guncellenir(istemci, arama_id, monkeypatch):
+    from app.config import ayarlar
+
+    monkeypatch.setattr(ayarlar, "degerleme_min_ornek", 3)
+    kaydet(istemci, arama_id, [arabam_lpg(n, fiyat=400000 + n * 10000, yil=2010 + n) for n in range(1, 5)])
+    ogeler = istemci.get("/api/ilanlar").json()["ogeler"]
+    assert all(o["adil_deger"] for o in ogeler)
+
+
+def test_gece_degerleme_isi():
+    from app import zamanlayici
+
+    sch = BackgroundScheduler(timezone="Europe/Istanbul")
+    zamanlayici.gece_isini_kur(sch)
+    is_ = sch.get_job("degerleme-gece")
+    assert is_ is not None and "hour='4'" in str(is_.trigger)

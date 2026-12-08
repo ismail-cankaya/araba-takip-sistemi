@@ -10,6 +10,7 @@ class Ayarlar(BaseSettings):
     web_base_url: str = "http://127.0.0.1:3000"
     hata_dizini: str = "data/hata_sayfalari"
     saat_dilimi: str = "Europe/Istanbul"
+    degerleme_min_ornek: int = 30
 
 
 ayarlar = Ayarlar()

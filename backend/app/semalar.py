@@ -109,6 +109,22 @@ class IlanOzet(BaseModel):
     yeni: bool
     takip: bool
     ilgilenmiyorum: bool
+    adil_deger: int | None = None
+    sapma_yuzde: float | None = None
+
+
+class DegerlemeBilgi(BaseModel):
+    adil_deger: int
+    alt: int
+    ust: int
+    sapma_yuzde: float
+    orneklem: int
+    uyari: str | None
+
+
+class DegerlemeYetersiz(BaseModel):
+    orneklem: int
+    gereken: int
 
 
 class IlanListesi(BaseModel):
@@ -130,6 +146,8 @@ class IlanDetay(IlanOzet):
     notu: str | None
     fiyat_gecmisi: list[FiyatNoktasi]
     aramalar: list[AramaKisa]
+    degerleme: DegerlemeBilgi | None = None
+    degerleme_yetersiz: DegerlemeYetersiz | None = None
 
 
 class IlanGuncelle(BaseModel):

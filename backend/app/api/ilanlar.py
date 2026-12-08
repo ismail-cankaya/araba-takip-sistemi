@@ -6,13 +6,17 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.db import get_session
-from app.models import Arama, AramaIlan, FiyatGoruntusu, Ilan
-from app.semalar import AramaKisa, FiyatNoktasi, IlanDetay, IlanGuncelle, IlanListesi, IlanOzet
+from app import degerleme as dg
+from app.config import ayarlar
+from app.models import Arama, AramaIlan, Degerleme, FiyatGoruntusu, Ilan
+from app.semalar import (
+    AramaKisa, DegerlemeBilgi, DegerlemeYetersiz, FiyatNoktasi, IlanDetay, IlanGuncelle, IlanListesi, IlanOzet,
+)
 
 router = APIRouter(prefix="/api/ilanlar", tags=["ilanlar"])
 
 YENI_SURESI = timedelta(hours=48)
-Siralama = Literal["yeni", "fiyat_artan", "fiyat_azalan", "km", "yil", "dusus"]
+Siralama = Literal["yeni", "fiyat_artan", "fiyat_azalan", "km", "yil", "dusus", "firsat"]
 
 
 def _ilk_fiyatlar():
@@ -27,7 +31,7 @@ def _ilk_fiyatlar():
     return select(sirali.c.ilan_id, sirali.c.fiyat.label("ilk_fiyat")).where(sirali.c.sira == 1).subquery()
 
 
-def _ozet_alanlari(ilan: Ilan, simdi: datetime) -> dict:
+def _ozet_alanlari(ilan: Ilan, simdi: datetime, d: Degerleme | None) -> dict:
     fiyatlar = [f.fiyat for f in ilan.fiyatlar]
     ilk = fiyatlar[0] if fiyatlar else ilan.son_fiyat
     onceki = fiyatlar[-2] if len(fiyatlar) > 1 else None
@@ -41,6 +45,7 @@ def _ozet_alanlari(ilan: Ilan, simdi: datetime) -> dict:
         ilan_tarihi=ilan.ilan_tarihi, ilk_gorulme=ilan.ilk_gorulme, son_gorulme=ilan.son_gorulme,
         gun=(simdi - ilan.ilk_gorulme).days, yeni=simdi - ilan.ilk_gorulme < YENI_SURESI,
         takip=ilan.takip, ilgilenmiyorum=ilan.ilgilenmiyorum,
+        adil_deger=d.adil_deger if d else None, sapma_yuzde=d.sapma_yuzde if d else None,
     )
 
 
@@ -56,7 +61,8 @@ def listele(
     session: Session = Depends(get_session),
 ):
     ilk = _ilk_fiyatlar()
-    sorgu = select(Ilan).join(ilk, ilk.c.ilan_id == Ilan.id)
+    sorgu = (select(Ilan, Degerleme).join(ilk, ilk.c.ilan_id == Ilan.id)
+             .outerjoin(Degerleme, Degerleme.ilan_id == Ilan.id))
     if arama_id is not None:
         sorgu = sorgu.join(AramaIlan, AramaIlan.ilan_id == Ilan.id).where(
             AramaIlan.arama_id == arama_id, AramaIlan.filtre_ici.is_(True))
@@ -76,13 +82,14 @@ def listele(
         "km": [Ilan.km.asc().nulls_last(), Ilan.id],
         "yil": [Ilan.yil.desc().nulls_last(), Ilan.id],
         "dusus": [dusus.desc(), Ilan.id],
+        "firsat": [Degerleme.sapma_yuzde.asc().nulls_last(), Ilan.id],
     }[siralama]
     adet = max(1, min(adet, 200))
-    ilanlar = session.scalars(
+    satirlar = session.execute(
         sorgu.options(selectinload(Ilan.fiyatlar)).order_by(*sira).offset((max(sayfa, 1) - 1) * adet).limit(adet)
     ).all()
     simdi = datetime.now(timezone.utc)
-    return IlanListesi(toplam=toplam or 0, ogeler=[IlanOzet(**_ozet_alanlari(i, simdi)) for i in ilanlar])
+    return IlanListesi(toplam=toplam or 0, ogeler=[IlanOzet(**_ozet_alanlari(i, simdi, d)) for i, d in satirlar])
 
 
 def _detay(session: Session, ilan: Ilan) -> IlanDetay:
@@ -90,8 +97,17 @@ def _detay(session: Session, ilan: Ilan) -> IlanDetay:
         select(Arama.id, Arama.ad).join(AramaIlan, AramaIlan.arama_id == Arama.id)
         .where(AramaIlan.ilan_id == ilan.id).order_by(Arama.id)
     ).all()
+    d = session.get(Degerleme, ilan.id)
+    yetersiz = None
+    if d is None:
+        yetersiz = DegerlemeYetersiz(
+            orneklem=dg.grup_ornek_sayisi(session, ilan.marka_anahtar, ilan.model_anahtar),
+            gereken=ayarlar.degerleme_min_ornek)
     return IlanDetay(
-        **_ozet_alanlari(ilan, datetime.now(timezone.utc)),
+        **_ozet_alanlari(ilan, datetime.now(timezone.utc), d),
+        degerleme=DegerlemeBilgi(adil_deger=d.adil_deger, alt=d.alt, ust=d.ust, sapma_yuzde=d.sapma_yuzde,
+                                 orneklem=d.orneklem, uyari=dg.uyari(d)) if d else None,
+        degerleme_yetersiz=yetersiz,
         notu=ilan.notu,
         fiyat_gecmisi=[FiyatNoktasi(zaman=f.zaman, fiyat=f.fiyat) for f in ilan.fiyatlar],
         aramalar=[AramaKisa(id=i, ad=ad) for i, ad in aramalar],
