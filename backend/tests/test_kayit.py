@@ -128,3 +128,21 @@ def test_ayni_ilan_ayni_sayfada_iki_kez(session, arama):
     assert s.yakalama.durum == "tamam"
     assert s.yakalama.yeni == 1
     assert len(s.yeni_ilanlar) == 1
+
+
+def test_ilan_silinince_analizler_silinir(session, arama):
+    from app.models import AiYaniti, Degerleme, IlanDetayi
+
+    yakalama_isle(session, arama, "arabam", URL, arabam_sayfa([arabam_lpg(1)]), simdi=T0)
+    ilan = session.scalar(select(Ilan))
+    session.add_all([
+        IlanDetayi(ilan_id=ilan.id, metin_ozeti="x", alanlar={}, kaynak="kural", durum="tamam", zaman=T0),
+        Degerleme(ilan_id=ilan.id, adil_deger=1, alt=1, ust=1, sapma_yuzde=0, orneklem=30, zaman=T0),
+        AiYaniti(ilan_id=ilan.id, tur="sorular", girdi_ozeti="y", icerik={}, model="m", zaman=T0),
+    ])
+    session.flush()
+    session.delete(ilan)
+    session.flush()
+    session.expire_all()
+    for tablo in (IlanDetayi, Degerleme, AiYaniti):
+        assert session.scalar(select(func.count()).select_from(tablo)) == 0
