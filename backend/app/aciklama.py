@@ -60,7 +60,7 @@ def kural_cikar(metin: str) -> dict:
     m = _TRAMER_ONCE.search(t) or _TRAMER_SONRA.search(t)
     if m:
         a["tramer_tutari"] = _sayi(m.group(1), m.group(2))
-    if _ara(r"tramersiz|(?:tramer|hasar) kayd[ıi]\s*(?:yok|bulunmam)|hasar kay[ıi]ts[ıi]z|tramer yok", t) \
+    if _ara(r"tramersiz|(?<!ağır )(?:tramer|hasar) kayd[ıi]\s*(?:yok|bulunmam)|(?<!ağır )hasar kay[ıi]ts[ıi]z|tramer yok", t) \
             and not a["tramer_tutari"]:
         a["hasar_kaydi"] = False
     elif a["tramer_tutari"] or _ara(r"(?:tramer|hasar) kayd[ıi] (?:var|mevcut)|tramerli", t):
@@ -112,15 +112,17 @@ SEMA = {
     "required": ALANLAR,
 }
 
-SISTEM = (
-    "İkinci el otomobil ilanı açıklamasından bilgi çıkarıyorsun. Yalnızca metinde açıkça yazanı çıkar; "
-    "yazmıyorsa null ver, tahmin etme. hasar_kaydi: tramer/hasar kaydı var mı. tramer_tutari: TL cinsinden "
-    "tam sayı (\"12 bin\" = 12000). boyali_parcalar: tamamen boyalı parçalar, lokal_boyali_parcalar: lokal "
-    "boyalılar, degisen_parcalar: değişen parçalar; parça adlarını kısa ve küçük harfle yaz (ör. \"sol ön "
-    "çamurluk\"). \"boyasız\" ise boya listeleri boş dizi, \"değişensiz\" ise değişen listesi boş dizi. "
-    "takas/acil/pazarlik: metinde açıkça geçiyorsa true/false. sinyaller: alıcının bilmesi gereken en çok 5 "
-    "kısa not (ör. \"motor yenilenmiş\", \"triger seti 2025'te değişti\"); kişi adı veya iletişim bilgisi yazma."
-)
+SISTEM = """İkinci el otomobil ilanı açıklamasından bilgi çıkarıyorsun. Kurallar:
+- Yalnızca metinde açıkça yazanı çıkar. Metinde geçmeyen her alan null olmalı; tahmin etme.
+- hasar_kaydi: tramer/hasar kaydı var mı. tramer_tutari: TL cinsinden tam sayı ("12 bin" = 12000).
+- Parçaları metindeki ifadeye göre doğru listeye koy: "lokal boyalı" -> lokal_boyali_parcalar, "boyalı" -> boyali_parcalar, "değişen" -> degisen_parcalar. Bir parça yalnızca bir listede olur.
+- Parça adlarını kısa, küçük harfli ve Türkçe karakterlerle yaz (ör. "sol ön çamurluk").
+- "boyasız" ise iki boya listesi boş dizi; "değişensiz" ise değişen listesi boş dizi; "hatasız" ise üç liste boş dizi.
+- takas, acil, pazarlik: yalnızca metin bunlardan açıkça söz ediyorsa true/false, yoksa null.
+- sinyaller: alıcının bilmesi gereken en çok 5 kısa not; kişi adı veya iletişim bilgisi yazma.
+
+Örnek metin: "2015 model, 140 bin km. Sağ arka kapı boyalı, sol ön çamurluk lokal boyalı, bagaj kapağı değişen. 8 bin TL tramer. Takas olur. Triger 130 binde değişti."
+Örnek çıktı: {"hasar_kaydi": true, "tramer_tutari": 8000, "agir_hasar": null, "boyali_parcalar": ["sağ arka kapı"], "lokal_boyali_parcalar": ["sol ön çamurluk"], "degisen_parcalar": ["bagaj kapağı"], "ekspertiz_var": null, "takas": true, "acil": null, "pazarlik": null, "sinyaller": ["triger 130.000 km'de değişmiş"]}"""
 
 
 def ollama_istemcisi() -> httpx.Client:
@@ -163,6 +165,20 @@ def birlestir(kural: dict, model: dict) -> dict:
     return a
 
 
+def tutarlilik(a: dict, metin: str) -> dict:
+    """Küçük modelin bilinen hatalarını metne bakarak düzeltir."""
+    a = dict(a)
+    if a.get("tramer_tutari"):
+        a["hasar_kaydi"] = True
+    t = _kucuk(metin)
+    boyali = list(a.get("boyali_parcalar") or [])
+    tasinan = [p for p in boyali if re.search(re.escape(_kucuk(p)) + r"\s+(?:\w+\s+)?lokal", t)]
+    if tasinan:
+        a["boyali_parcalar"] = [p for p in boyali if p not in tasinan]
+        a["lokal_boyali_parcalar"] = list(a.get("lokal_boyali_parcalar") or []) + tasinan
+    return a
+
+
 def ilan_no(url: str) -> str | None:
     m = re.search(r"(\d{6,})(?:/detay)?/?(?:[?#].*)?$", url)
     return m.group(1) if m else None
@@ -177,7 +193,8 @@ def analiz_et(session: Session, ilan: Ilan, metin: str, simdi: datetime | None =
         return d
     kural = kural_cikar(temiz)
     try:
-        alanlar, kaynak, durum, hata = birlestir(kural, ollama_cikar(temiz)), f"ollama:{ayarlar.ollama_model}", "tamam", None
+        alanlar = tutarlilik(birlestir(kural, ollama_cikar(temiz)), temiz)
+        kaynak, durum, hata = f"ollama:{ayarlar.ollama_model}", "tamam", None
     except Exception as e:  # Ollama kapalı, zaman aşımı, geçersiz JSON...
         alanlar, kaynak, durum, hata = kural, "kural", "hata", f"Ollama: {type(e).__name__}: {str(e)[:200]}"
     if d is None:

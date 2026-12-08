@@ -106,3 +106,17 @@ def test_api_ham_metin_saklanmaz(istemci, session, monkeypatch):
     kayit = json.dumps(d.alanlar, ensure_ascii=False) + d.metin_ozeti
     assert "çamurluk lokal boyalı" not in kayit and "0532" not in kayit
     assert istemci.get(f"/api/ilanlar/{ilan.id}").json()["aciklama"]["alanlar"]["takas"] is False
+
+
+def test_tutarlilik_duzeltmeleri():
+    metin = "Sol ön çamurluk lokal boyalı, kaput değişen. Tramer 22 bin. Ağır hasar kaydı yoktur."
+    a = {"hasar_kaydi": False, "tramer_tutari": 22000, "boyali_parcalar": ["sol ön çamurluk", "tavan"],
+         "lokal_boyali_parcalar": None, "degisen_parcalar": ["kaput"]}
+    d = aciklama.tutarlilik(a, metin)
+    assert d["hasar_kaydi"] is True
+    assert d["boyali_parcalar"] == ["tavan"] and d["lokal_boyali_parcalar"] == ["sol ön çamurluk"]
+
+
+def test_agir_hasar_yok_hasar_kaydi_yok_demek_degil():
+    k = aciklama.kural_cikar("Ağır hasar kaydı yoktur, sağ kapı boyalı.")
+    assert k["hasar_kaydi"] is None and k["agir_hasar"] is False
