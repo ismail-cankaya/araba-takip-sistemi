@@ -174,3 +174,10 @@ def test_pasif_arama_hatirlatmasiz():
 def test_link_onizleme(istemci):
     r = istemci.post("/api/aramalar/onizleme", json={"filtreler": {**TEST_ARAMASI["filtreler"], "iller": ["ankara"]}})
     assert r.json() == {"arabam_linkleri": [TEST_LINKI], "yerel_filtreler": ["iller"]}
+
+
+def test_iller_alfabetik(istemci):
+    adlar = [i["ad"] for i in istemci.get("/api/meta").json()["iller"]]
+    assert adlar[:3] == ["Adana", "Adıyaman", "Afyonkarahisar"]
+    assert adlar.index("Isparta") < adlar.index("İstanbul") < adlar.index("İzmir") < adlar.index("Kahramanmaraş")
+    assert adlar.index("Mersin") > adlar.index("Mardin")

@@ -1,0 +1,155 @@
+// Python API'nin tipleri ve çağrı yardımcıları.
+// Tarayıcıda göreli "/api/..." (next.config rewrites → API), sunucuda API_URL kullanılır.
+
+export type Secenek = { anahtar: string; ad: string };
+
+export type Filtreler = {
+  markalar: string[];
+  modeller: string[];
+  yil_min: number | null;
+  yil_max: number | null;
+  km_min: number | null;
+  km_max: number | null;
+  fiyat_min: number | null;
+  fiyat_max: number | null;
+  yakitlar: string[];
+  vitesler: string[];
+  kasalar: string[];
+  renkler: string[];
+  iller: string[];
+  satici_tipleri: string[];
+};
+
+export type AramaGirdi = {
+  ad: string;
+  filtreler: Filtreler;
+  linkler: { arabam_ozel: string[]; sahibinden: string[] };
+  saatler: string[];
+  bildirim: boolean;
+  aktif: boolean;
+};
+
+export type Arama = AramaGirdi & {
+  id: number;
+  arabam_linkleri: string[];
+  yerel_filtreler: string[];
+  son_kayit: string | null;
+  ilan_sayisi: number;
+};
+
+export type IlanOzet = {
+  id: number;
+  kaynak: string;
+  kaynak_ilan_no: string;
+  url: string;
+  model_adi: string | null;
+  marka: string | null;
+  model: string | null;
+  seri: string | null;
+  yil: number | null;
+  km: number | null;
+  yakit: string | null;
+  vites: string | null;
+  renk: string | null;
+  son_fiyat: number;
+  ilk_fiyat: number;
+  onceki_fiyat: number | null;
+  dusus_yuzde: number | null;
+  il: string | null;
+  ilce: string | null;
+  satici_tipi: string | null;
+  resim_url: string | null;
+  ilan_tarihi: string | null;
+  ilk_gorulme: string;
+  son_gorulme: string;
+  gun: number;
+  yeni: boolean;
+  takip: boolean;
+  ilgilenmiyorum: boolean;
+};
+
+export type IlanDetay = IlanOzet & {
+  notu: string | null;
+  fiyat_gecmisi: { zaman: string; fiyat: number }[];
+  aramalar: { id: number; ad: string }[];
+};
+
+export type IlanListesi = { toplam: number; ogeler: IlanOzet[] };
+
+export type Yakalama = {
+  id: number;
+  arama_id: number;
+  arama_adi: string;
+  kaynak: string;
+  sayfa_url: string;
+  sayfa_no: number | null;
+  site_toplam: number | null;
+  okunan: number;
+  yeni: number;
+  fiyat_degisen: number;
+  filtre_disi: number;
+  atlanan: number;
+  durum: string;
+  hata_mesaji: string | null;
+  zaman: string;
+};
+
+export type Meta = {
+  yakitlar: Secenek[];
+  vitesler: Secenek[];
+  satici_tipleri: Secenek[];
+  kasalar: string[];
+  renkler: string[];
+  iller: Secenek[];
+  markalar: Secenek[];
+  modeller: Record<string, Secenek[]>;
+};
+
+function taban(): string {
+  if (typeof window !== "undefined") return "";
+  return process.env.API_URL ?? "http://127.0.0.1:8000";
+}
+
+export async function api<T>(yol: string, init?: RequestInit): Promise<T> {
+  const r = await fetch(`${taban()}${yol}`, {
+    cache: "no-store",
+    ...init,
+    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+  });
+  if (!r.ok) {
+    let mesaj = r.statusText;
+    try {
+      const govde = await r.json();
+      mesaj = typeof govde.detail === "string" ? govde.detail : JSON.stringify(govde.detail);
+    } catch {}
+    throw new Error(`${r.status}: ${mesaj}`);
+  }
+  return r.status === 204 ? (undefined as T) : r.json();
+}
+
+export const bosFiltreler = (): Filtreler => ({
+  markalar: [], modeller: [], yil_min: null, yil_max: null, km_min: null, km_max: null,
+  fiyat_min: null, fiyat_max: null, yakitlar: [], vitesler: [], kasalar: [], renkler: [],
+  iller: [], satici_tipleri: [],
+});
+
+export const tl = (n: number | null | undefined) =>
+  n == null ? "—" : `${n.toLocaleString("tr-TR")} ₺`;
+export const sayi = (n: number | null | undefined) => (n == null ? "—" : n.toLocaleString("tr-TR"));
+export const tarihSaat = (s: string | null) =>
+  s ? new Date(s).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" }) : "—";
+
+export const FILTRE_ADLARI: Record<string, string> = {
+  iller: "İl", kasalar: "Kasa tipi", renkler: "Renk",
+};
+
+/** Python tarafındaki normalize.anahtar ile aynı kural. */
+export function anahtar(s: string): string {
+  const tr: Record<string, string> = { ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u", â: "a", î: "i", û: "u" };
+  return s
+    .replace(/İ/g, "i").replace(/I/g, "i")
+    .toLowerCase()
+    .replace(/[çğıöşüâîû]/g, (h) => tr[h] ?? h)
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}

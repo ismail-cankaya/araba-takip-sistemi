@@ -32,4 +32,8 @@ Kastamonu Kayseri Kırklareli Kırşehir Kocaeli Konya Kütahya Malatya Manisa K
 Muğla Muş Nevşehir Niğde Ordu Rize Sakarya Samsun Siirt Sinop Sivas Tekirdağ Tokat Trabzon Tunceli
 Şanlıurfa Uşak Van Yozgat Zonguldak Aksaray Bayburt Karaman Kırıkkale Batman Şırnak Bartın Ardahan
 Iğdır Yalova Karabük Kilis Osmaniye Düzce"""
-ILLER = [{"ad": ad, "anahtar": anahtar(ad)} for ad in _ILLER.split()]
+_ALFABE = "abcçdefgğhıijklmnoöprsştuüvyz"
+ILLER = sorted(
+    ({"ad": ad, "anahtar": anahtar(ad)} for ad in _ILLER.split()),
+    key=lambda il: [_ALFABE.find(h) for h in il["ad"].replace("I", "ı").replace("İ", "i").lower()],
+)

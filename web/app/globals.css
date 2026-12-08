@@ -1,0 +1,66 @@
+:root {
+  --zemin: #f6f7f9;
+  --kart: #ffffff;
+  --yazi: #1d2433;
+  --soluk: #5b6475;
+  --cizgi: #e3e7ee;
+  --vurgu: #1f6feb;
+  --yesil: #067647;
+  --yesil-zemin: #dcfae6;
+  --kirmizi: #b42318;
+  --sari-zemin: #fef0c7;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--zemin); color: var(--yazi); }
+a { color: var(--vurgu); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.ust { display: flex; align-items: center; gap: 24px; padding: 12px 24px; background: var(--kart); border-bottom: 1px solid var(--cizgi); position: sticky; top: 0; z-index: 5; }
+.ust nav { display: flex; gap: 16px; }
+.logo { font-weight: 700; color: var(--yazi); }
+main { max-width: 1200px; margin: 0 auto; padding: 20px 24px 60px; }
+h1 { font-size: 20px; margin: 0 0 16px; }
+h2 { font-size: 16px; margin: 24px 0 10px; }
+.kart { background: var(--kart); border: 1px solid var(--cizgi); border-radius: 10px; padding: 16px; }
+.arac-cubugu { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 14px; }
+.arac-cubugu label { display: flex; gap: 6px; align-items: center; }
+select, input[type="text"], input[type="number"], input[type="time"], textarea { font: inherit; padding: 6px 8px; border: 1px solid var(--cizgi); border-radius: 6px; background: #fff; }
+textarea { width: 100%; min-height: 70px; }
+button, .dugme { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--cizgi); background: #fff; cursor: pointer; color: var(--yazi); }
+button.ana, .dugme.ana { background: var(--vurgu); border-color: var(--vurgu); color: #fff; }
+button.tehlike { color: var(--kirmizi); }
+button:disabled { opacity: .5; cursor: default; }
+table { width: 100%; border-collapse: collapse; background: var(--kart); border: 1px solid var(--cizgi); border-radius: 10px; overflow: hidden; }
+th, td { padding: 8px 10px; border-bottom: 1px solid var(--cizgi); text-align: left; vertical-align: middle; }
+th { font-size: 12px; color: var(--soluk); font-weight: 600; background: #fafbfc; }
+td.sayi, th.sayi { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr.soluk-satir { opacity: .55; }
+.resim { width: 96px; height: 72px; object-fit: cover; border-radius: 6px; background: var(--cizgi); display: block; }
+.rozet { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; margin-left: 6px; vertical-align: middle; }
+.rozet.yeni { background: var(--sari-zemin); color: #93370d; }
+.rozet.dusus { background: var(--yesil-zemin); color: var(--yesil); }
+.rozet.kaynak { background: #eef2f7; color: var(--soluk); font-weight: 600; }
+.soluk { color: var(--soluk); }
+.hata { color: var(--kirmizi); }
+.tamam { color: var(--yesil); }
+.izgara { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px 20px; }
+.alan { display: flex; flex-direction: column; gap: 6px; }
+.alan > span { font-weight: 600; font-size: 13px; }
+.aralik { display: flex; gap: 6px; align-items: center; }
+.aralik input { width: 100%; }
+.secimler { display: flex; flex-wrap: wrap; gap: 6px 12px; max-height: 180px; overflow: auto; padding: 6px; border: 1px solid var(--cizgi); border-radius: 6px; background: #fff; }
+.secimler label { display: flex; gap: 4px; align-items: center; white-space: nowrap; }
+.etiketler { display: flex; flex-wrap: wrap; gap: 6px; }
+.etiket { background: #eef2f7; border-radius: 12px; padding: 2px 8px; font-size: 12px; display: inline-flex; gap: 6px; align-items: center; }
+.etiket button { border: 0; background: none; padding: 0; cursor: pointer; }
+.linkler { word-break: break-all; font-size: 12px; }
+.ozellikler { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; }
+.ozellikler dt { color: var(--soluk); }
+.ozellikler dd { margin: 0; }
+.iki-sutun { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
+.sayfalama { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 12px; }
+@media (max-width: 800px) {
+  main { padding: 12px; }
+  .iki-sutun { grid-template-columns: 1fr; }
+  .gizle-mobil { display: none; }
+  .resim { width: 64px; height: 48px; }
+}
