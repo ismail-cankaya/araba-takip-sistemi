@@ -86,3 +86,21 @@ def test_api(istemci, session, monkeypatch):
     assert "Kaput: Boyalı" not in json.dumps(kayit.alanlar, ensure_ascii=False)
     assert istemci.post(f"/api/ilanlar/{i.id}/raporlar", json={"tur": "x", "metin": EKSPERTIZ}).status_code == 422
     assert istemci.post("/api/ilanlar/999999/raporlar", json={"tur": "tramer", "metin": TRAMER}).status_code == 404
+
+
+def test_bos_kayitlar_atilir():
+    a = rapor._dogrula({"kayitlar": [{"tarih": "null", "tutar": 0}], "toplam_tramer": 0, "parcalar": [],
+                        "km": None, "agir_hasar": False, "notlar": []})
+    assert a["kayitlar"] == [] and a["toplam_tramer"] is None
+    b = rapor._dogrula({"kayitlar": [{"tarih": "null", "tutar": 5000}], "toplam_tramer": None, "parcalar": [],
+                        "km": None, "agir_hasar": None, "notlar": []})
+    assert b["kayitlar"] == [{"tarih": None, "tutar": 5000}] and b["toplam_tramer"] == 5000
+
+
+def test_boyali_marspiyel_ciddi_sayilmaz(session):
+    i = ilan_ekle(session, 9, fiyat=400000)
+    bos = {"toplam_tramer": None, "kayitlar": [], "km": None, "agir_hasar": None, "notlar": []}
+    y = " | ".join(rapor.yorumla({**bos, "parcalar": [{"parca": "sol marşpiyel", "durum": "boyali"}]}, i))
+    assert "Yapısal" not in y and "Sol marşpiyel boyalı" in y
+    y = " | ".join(rapor.yorumla({**bos, "parcalar": [{"parca": "sol marşpiyel", "durum": "degisen"}]}, i))
+    assert "Yapısal" in y

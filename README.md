@@ -18,6 +18,10 @@ Ayrıntılı plan: [PLAN.md](PLAN.md) · Faz 1 tasarımı: [docs/superpowers/spe
    - **Satıcıya sorulacaklar:** ilan detayında araca göre (LPG, yüksek km, tramer, fiyat düşüşü…) soru listesi. `.env`'e `ANTHROPIC_API_KEY` eklerseniz düğmeyle bulut modelinden araca özel ek sorular da istenebilir; buluta yalnızca araç özellikleri ve fiyat bilgisi gider.
    - **Piyasa sayfası:** model seçip haftalık medyan ilan fiyatını, yayındaki ilan sayısını ve tahmini yayında kalma süresini görürsünüz.
 6. **Yıllık sahip olma maliyeti (Faz 3):** ilan detayında MTV (2026 tarifesi, motor hacmi ilan adından), yakıt (LPG'li araçta LPG + biraz benzin), trafik sigortası, kasko, bakım (yüksek km ve LPG bakımı dahil) ve muayene toplanır; aylık ve km başı maliyet gösterilir. Yıllık km'yi kartta değiştirebilirsiniz. Yakıt fiyatı, tüketim, sigorta ve bakım varsayımlarını **Maliyet** sayfasından kendi değerlerinizle güncelleyin; varsayılanlar tahminidir.
+7. **Pazarlık:** ilan detayında açılış teklifi, hedef fiyat ve vazgeçme sınırı; gerekçeleri yayında kalma süresi, fiyat düşüşleri, açıklamadaki acil/pazarlık/tramer bilgisi ve piyasa değeridir.
+8. **Tramer ve ekspertiz:** kendi aldığınız tramer sorgu sonucunu ya da ekspertiz raporu metnini ilan sayfasındaki kutuya yapıştırıp **Yorumla** deyin. Yerel model tutarları, parça durumlarını ve km'yi çıkarır; sistem yapısal parça işlemi, yüksek tramer oranı ve km farkı gibi uyarılar üretir. Plaka, şasi no ve telefon silinir, metnin kendisi saklanmaz.
+9. **Aracımı satarsam:** kendi aracınızın modelini, yılını, km'sini ve isterseniz düşündüğünüz fiyatı girin; tahmini piyasa değeri, benzer ilanlar ve (yeterince kalkmış ilan biriktiğinde) tahmini yayında kalma süresi gösterilir.
+10. **Ne zaman almalı:** Piyasa sayfasında modelin son 8 haftadaki fiyat eğilimi (ayda % değişim) ve yorum. En az 6 hafta, haftada en az 5 ilan gerekir; mevsimsellik için en az bir yıllık veri gerekir.
 
 Eklenti yalnızca siz tıkladığınızda ve yalnızca ekranda açık olan sayfayı okur. Kendi başına sayfa açmaz, tıklamaz, arka planda istek atmaz. Satıcı adı, telefon, plaka, galeri adı ve ilan başlığı saklanmaz.
 
@@ -111,5 +115,5 @@ Testler yalnızca elle yazılmış yapay örnekler kullanır; gerçek ilan veris
 
 - **Faz 1 (MVP):** yarı elle toplama, fiyat geçmişi, web arayüzü, Telegram hatırlatma ve özetleri.
 - **Faz 2 (Analiz):** adil piyasa değeri ve fırsat skoru, açıklama analizi (Ollama, qwen2.5:7b), satıcıya sorulacaklar (kural + isteğe bağlı bulut AI), piyasa panosu, PWA. Kapı 2 (fiyat modeli ve açıklama çıkarımı yeterince doğru mu) gerçek veriyle ölçülmeli: birkaç haftalık kayıttan sonra 20-30 ilanın açıklama analizini kendi okumanızla karşılaştırın.
-- **Faz 3 (Karar desteği):** toplam sahip olma maliyeti tamam. Sırada "ne zaman almalıyım" (mevsimsellik için en az birkaç aylık veri gerekir).
+- **Faz 3 (Asistan):** toplam sahip olma maliyeti, pazarlık asistanı, tramer/ekspertiz yorumlama, satıcı modu, fiyat eğilimi ("ne zaman almalı"). Mevsimsellik bir yıllık veri biriktiğinde eklenebilir.
 - Otomatik zamanlanmış tarama, bir site görünmez tarayıcıya izin verirse eklenebilir; doğrulamayı aşacak bir yöntem kullanılmayacak.

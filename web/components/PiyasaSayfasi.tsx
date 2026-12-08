@@ -65,6 +65,20 @@ export default function PiyasaSayfasi({ baslangic }: { baslangic: string }) {
             <div className="kart kutucuk"><div className="etiket-adi">Muhtemelen kalkan</div><div className="deger">{p.kalkan_adet}</div></div>
             <div className="kart kutucuk"><div className="etiket-adi">Ort. yayında kalma</div><div className="deger">{p.ortalama_yayin_gun != null ? `${p.ortalama_yayin_gun} gün` : "—"}</div></div>
           </div>
+          <div className="kart" style={{ marginBottom: 16 }}>
+            <h2 style={{ marginTop: 0 }}>Ne zaman almalı?</h2>
+            <p style={{ margin: 0 }}>
+              {p.egilim.aylik_yuzde != null && (
+                <b>{p.egilim.durum === "dusuyor" ? "↘ " : p.egilim.durum === "yukseliyor" ? "↗ " : "→ "}
+                  {p.egilim.aylik_yuzde > 0 ? "+" : ""}{p.egilim.aylik_yuzde.toLocaleString("tr-TR")}% / ay · </b>
+              )}
+              {p.egilim.yorum}
+            </p>
+            <p className="soluk" style={{ fontSize: 12, marginBottom: 0 }}>
+              Son {Math.max(p.egilim.hafta_sayisi, 1)} haftanın medyan ilan fiyatına göre. Mevsimsel etkiler için en az bir yıllık veri gerekir;
+              tek bir haftadaki az sayıda ilan eğilimi yanıltabilir.
+            </p>
+          </div>
           <div className="kart">
             <h2 style={{ marginTop: 0 }}>Haftalık medyan ilan fiyatı</h2>
             <div style={{ width: "100%", height: 260 }}>

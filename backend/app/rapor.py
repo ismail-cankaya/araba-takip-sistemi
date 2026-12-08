@@ -103,11 +103,12 @@ SISTEM = """Türkiye'de alınmış bir araç tramer (hasar kaydı) sorgu sonucun
 def _dogrula(ham: dict) -> dict:
     a = _bos()
     for k in ham.get("kayitlar") or []:
-        if isinstance(k, dict) and isinstance(k.get("tutar"), int) and k["tutar"] >= 0:
-            a["kayitlar"].append({"tarih": str(k["tarih"])[:10] if k.get("tarih") else None, "tutar": k["tutar"]})
+        if isinstance(k, dict) and isinstance(k.get("tutar"), int) and k["tutar"] > 0:
+            tarih = str(k.get("tarih") or "").strip()[:10]
+            a["kayitlar"].append({"tarih": tarih if tarih and tarih.lower() != "null" else None, "tutar": k["tutar"]})
     a["kayitlar"] = a["kayitlar"][:30]
     t = ham.get("toplam_tramer")
-    a["toplam_tramer"] = t if isinstance(t, int) and t >= 0 else (sum(k["tutar"] for k in a["kayitlar"]) or None)
+    a["toplam_tramer"] = t if isinstance(t, int) and t > 0 else (sum(k["tutar"] for k in a["kayitlar"]) or None)
     for p in ham.get("parcalar") or []:
         if isinstance(p, dict) and p.get("durum") in DURUMLAR and str(p.get("parca", "")).strip():
             a["parcalar"].append({"parca": aciklama._kucuk(str(p["parca"]).strip())[:60], "durum": p["durum"]})
@@ -159,6 +160,13 @@ def yorumla(a: dict, ilan: Ilan) -> list[str]:
         y.append(f"{len(a['kayitlar'])} ayrı hasar kaydı var: araç sık kaza yapmış.")
     parcalar = a.get("parcalar") or []
     yapisal = [p for p in parcalar if p["durum"] != "orijinal" and any(s in p["parca"] for s in YAPISAL)]
+    # Boyalı marşpiyel çoğu zaman taş darbesidir; değişmediyse ciddi sayılmaz.
+    marspiyel_boya = [p for p in yapisal if "marşpiyel" in p["parca"] and p["durum"] in ("boyali", "lokal_boyali")]
+    yapisal = [p for p in yapisal if p not in marspiyel_boya]
+    if marspiyel_boya:
+        adlar = ", ".join(p["parca"] for p in marspiyel_boya)
+        y.append(f"{adlar[:1].upper()}{adlar[1:]} boyalı: taş darbesi de olabilir, kaza da; "
+                 "aracı lifte kaldırıp alttan kontrol ettirin.")
     if yapisal:
         liste = ", ".join(f"{p['parca']} ({DURUM_ADI[p['durum']]})" for p in yapisal)
         y.append(f"Yapısal parça işlem görmüş: {liste}. Ciddi kaza belirtisi; uzak durmanız ya da uzman görüşü "

@@ -25,10 +25,19 @@ class Nokta(BaseModel):
     sapma_yuzde: float | None
 
 
+class Egilim(BaseModel):
+    durum: str
+    aylik_yuzde: float | None
+    adet_degisim: int | None
+    hafta_sayisi: int
+    yorum: str
+
+
 class PiyasaOzeti(BaseModel):
     aktif_adet: int
     medyan_fiyat: int | None
     haftalik: list[Hafta]
+    egilim: Egilim
     kalkan_adet: int
     ortalama_yayin_gun: int | None
     dagilim: list[Nokta]

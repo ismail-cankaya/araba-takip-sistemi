@@ -101,6 +101,7 @@ export type PiyasaOzeti = {
   aktif_adet: number;
   medyan_fiyat: number | null;
   haftalik: { hafta: string; medyan: number; adet: number }[];
+  egilim: { durum: "yetersiz" | "yatay" | "dusuyor" | "yukseliyor"; aylik_yuzde: number | null; adet_degisim: number | null; hafta_sayisi: number; yorum: string };
   kalkan_adet: number;
   ortalama_yayin_gun: number | null;
   dagilim: { ilan_id: number; yil: number | null; km: number | null; fiyat: number; sapma_yuzde: number | null }[];
