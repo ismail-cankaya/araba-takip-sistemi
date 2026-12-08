@@ -1,135 +1,141 @@
 # Faz 1 (MVP) Tasarımı
 
-8 Aralık 2026 · Üst plan: [PLAN.md](../../../PLAN.md)
+8 Aralık 2026 · Üst plan: [PLAN.md](../../../PLAN.md) · Sürüm 2 (yarı elle toplama)
 
 ## Amaç ve neden
 
-İsmail araba arıyor ve her gün birkaç siteyi aynı filtrelerle tek tek açmak istemiyor. Faz 1'in işi, kendi tanımladığı aramaları her gün iki siteden (arabam.com, sahibinden.com) toplamak, fiyat geçmişini biriktirmek ve önemli değişiklikleri (yeni ilan, fiyat düşüşü) Telegram'dan haber vermek. Faz 2'deki adil fiyat ve fırsat skoru, burada biriken birkaç haftalık fiyat geçmişine dayanır; bu yüzden Faz 1'in asıl başarı ölçütü **kararlı ve doğru veri birikmesi**dir (PLAN.md Kapı 1: en az iki haftalık geçmiş, kararlı toplama).
+İsmail araba arıyor ve her gün birkaç sitede aynı filtrelerle bakıyor. Sitelerin "bu ilan dün kaç liraydı, kaç gündür yayında, benim aramamda yeni ne var" sorularına cevabı yok. Faz 1'in işi, kendi tanımladığı aramalar için gördüğü ilanları biriktirmek, fiyat geçmişini tutmak ve yeni ilan / fiyat düşüşünü göstermek. Faz 2'deki adil fiyat ve fırsat skoru bu birikmiş geçmişe dayanır; bu yüzden Faz 1'in asıl başarı ölçütü **düzenli ve doğru veri birikmesi**dir (PLAN.md Kapı 1: en az iki haftalık geçmiş).
 
-İlk gerçek (test) araması: **benzin + LPG, en çok 500.000 TL, en çok 220.000 km**, marka/model serbest. Kullanıcı "az sorun çıkaran araba" arıyor ama bu yargıyı sistem değil kendisi yapacak.
+İlk gerçek (test) araması: **benzin + LPG, en çok 500.000 TL, en çok 220.000 km**, marka/model serbest. "Az sorun çıkaran araba" yargısını sistem değil kullanıcı yapar.
 
-## Hedefler
+## Keşif bulguları (8 Aralık 2026)
 
-- Kullanıcı **tüm filtreleri kendisi** tanımlar, ilk sürümden itibaren. Sistem hazır model listesi veya güvenilirlik yargısı dayatmaz.
-- Birden çok arama tanımlanabilir; her arama hangi kaynaklarda çalışacağını ve hangi saatlerde taranacağını kendisi taşır.
-- Otomatik tarama (varsayılan 09:00 ve 20:00, İstanbul saati) + web arayüzünden "Şimdi tara".
-- Her ilanın fiyat geçmişi, ilk/son görülme tarihi, kaç gündür yayında olduğu.
-- Telegram: yeni eşleşen ilan, fiyat düşüşü, kaynak bozuldu/engellendi.
-- Basit web arayüzü: arama tanımlama, ilan listesi, ilan detayı ve fiyat grafiği, tarama geçmişi.
-- Her şey Docker Compose ile tek komutla ayağa kalkar.
-
-## Hedef olmayanlar (Faz 1'de yok)
-
-- Adil fiyat, fırsat skoru, açıklama analizi, yerel LLM (Ollama) → Faz 2.
-- Aynı aracın iki sitedeki ilanlarını birleştirme (`araclar` tablosu) → Faz 2. Faz 1'de her ilan kendi kaynağında tekildir (kaynak + kaynak ilan no).
-- PWA, Tailscale ile dış erişim → Faz 2. Faz 1'de telefona bilgi Telegram'dan gider.
-- Kullanıcı girişi/kimlik doğrulama: tek kullanıcı, servisler sadece bilgisayarın kendisine (127.0.0.1) açılır.
-- sahibinden.com ilanlarını elle link yapıştırarak takip etme (önceki C seçeneği). sahibinden engellerse yeniden konuşulur.
-
-## Vazgeçilmez kurallar (anti-hedefler)
-
-Bunlardan biri bozulursa sistem "çalışsa" bile başarısızdır:
-
-- **Bot engeli aşılmaz.** Gizlenme eklentisi (stealth), sahte tarayıcı kimliği, CAPTCHA çözücü, proxy/IP değiştirme kullanılmaz. Doğrulama ekranı, giriş duvarı, HTTP 403/429 görülürse o kaynakta tarama durur ve kullanıcıya bildirilir.
-- **İnsan hızı.** Sayfalar arasında 5-15 sn rastgele bekleme; arama başına sayfa sınırı (varsayılan 3, en çok 10); aynı arama en erken 3 saatte bir taranır (manuel dahil); taramalar sırayla, aynı anda tek tarayıcı sekmesiyle çalışır.
-- **Kişisel veri saklanmaz.** Satıcı adı, telefon, plaka, galeri adı hiç okunmaz/kaydedilmez. Satıcı tipi (galeri / sahibinden / yetkili bayi) saklanabilir.
-- **İçerik yeniden yayınlanmaz.** İlan metni ve fotoğrafı hiçbir yerde yayınlanmaz, başka bir servise gönderilmez; arayüz kaynağa link verir. Faz 1'de açıklama metni okunmaz (Faz 2'deki yerel analiz için yerelde saklanması bu kurala aykırı değil). Küçük resim yalnızca kaynağın kendi adresinden gösterilir (URL saklanır, dosya indirilmez).
-- **Sessiz hata yok.** Bir kaynak boş veya bozuk veri döndürürse bu bir hata olarak kaydedilir ve bildirilir; "0 ilan bulundu" ile "okuyamadım" asla karışmaz.
+- **arabam.com:** Arama sonuç sayfası, ilanları yapılandırılmış bir JavaScript nesnesi olarak taşıyor (`window.model`: `Total`, `TotalPages`, `Page`, `Documents[]`). Test aramasının filtrelerinin tamamı adres parametresi olarak çalışıyor: `/ikinci-el/otomobil?fuel=LPG&maxPrice=500000&maxkm=220000&sort=startedAt.desc&take=50` → 8.186 ilan. Ancak Cloudflare doğrulaması var: düz HTTP isteği ve görünmez (headless) tarayıcı 403 "Just a moment" alıyor; sadece insanın kullandığı normal tarayıcı geçiyor.
+- **sahibinden.com:** Normal görünür tarayıcıda bile "Tarayıcınızı kontrol ediyoruz… Devam Et" ekranı çıkıyor.
+- Sonuç: otomatik tarama, "bot engeli aşılmaz" kuralını bozmadan bugün iki sitede de veri getiremez.
 
 ## Yaklaşımlar ve verilen kararlar
 
-**Kaynaklar.** Üç yol konuşuldu: (A) sadece arabam.com ile başlamak, (B) ikisini birlikte, (C) sahibinden için elle link ekleme. **Kullanıcı B'yi seçti.** Risk: sahibinden.com Cloudflare doğrulaması ve giriş duvarı kullanıyor; kurallara uyan bir okuyucu ilk gün engellenebilir. Bu durumda sistem bunu açıkça raporlar, kaynağı otomatik taramadan çıkarır ve arabam.com tarafı etkilenmeden çalışmaya devam eder.
+**Toplama yolu.** Konuşulan yollar: (1) otomatik tarama, görünmez tarayıcı: kurala uygun ama bugün iki site de engelliyor, veri gelmez; (2) otomatik tarama, görünür tarayıcıyla ya da kullanıcı doğrulamayı geçtikten sonra botun devam etmesi: doğrulamayı aşmak demek, kurala aykırı, **yapılmayacak**; (3) **yarı elle toplama**: kullanıcı siteleri kendi tarayıcısında gezer, bir tarayıcı eklentisine tıklayınca ekrandaki sonuç sayfası sisteme kaydedilir. **Kullanıcı hata veren siteler için 3'ü seçti**; bugün iki site de hata verdiği için Faz 1'in toplama yolu yalnızca budur. Otomatik tarama, bir site görünmez tarayıcıya izin verirse sonradan eklenecek (aşağıda "Sonraya bırakılanlar").
 
-**Çalıştırma.** Kullanıcı Docker'ı tercih etti. PostgreSQL, Python servisi ve Next.js arayüzü Docker Compose içinde. İstisna: Faz 2'deki Ollama, ekran kartına (RTX 3070 Ti, 8 GB) doğrudan erişmesi için Windows'a yerel kurulacak; Faz 1'i etkilemez. Docker Desktop'ın "oturum açılınca başla" ayarı açık olmalı.
+**Eklenti mi yer imi düğmesi (bookmarklet) mi?** Yer imi düğmesi sitenin güvenlik politikası (CSP) yüzünden bilgisayardaki sisteme veri gönderemeyebilir; Chrome eklentisi bu kısıttan etkilenmez ve sayfanın kendi verisini (`window.model`) okuyabilir. **Karar: Chrome eklentisi** (Edge'de de çalışır), geliştirici modunda "paketlenmemiş" olarak yüklenir.
 
-**Arama kapsamı.** Üç yol konuşuldu: güvenilir modellerden hazır kısa liste, tüm markalarda geniş arama + sistemin güvenilirlik puanı, ya da tamamen kullanıcı tanımlı filtreler. **Kullanıcı filtrelerin tamamını kendisi yapmak istiyor.** Sonuç: sistem filtre dayatmaz; geniş bir arama çok sonuç döndürürse en yeni ilanlardan sayfa sınırı kadarı okunur ve arayüz bunu açıkça gösterir ("bu arama 2.300 sonuç döndürüyor, ilk 3 sayfa (~60 ilan) okunuyor; filtreyi daraltmak kapsamı artırır").
+**Çalıştırma.** Kullanıcı Docker'ı tercih etti: PostgreSQL, Python API ve Next.js arayüzü Docker Compose içinde. Tarayıcı otomasyonu olmadığı için API imajı hafif kalır. Faz 2'deki Ollama Windows'a yerel kurulacak (ekran kartına doğrudan erişim için). Docker Desktop'ın "oturum açılınca başla" ayarı açık olmalı.
+
+**Arama kapsamı.** Kullanıcı **tüm filtreleri kendisi** yapmak istiyor; sistem hazır model listesi veya güvenilirlik yargısı dayatmaz.
+
+## Hedefler
+
+- Kullanıcı birden çok arama tanımlar, tüm filtreleri kendisi seçer.
+- Sistem her arama için arabam.com arama linkini filtrelerden kendisi üretir; sahibinden.com linkini kullanıcı sitede filtreleyip yapıştırır.
+- Eklenti ile sonuç sayfası tek tıkla kaydedilir; kaç ilan okunduğu, kaçının yeni, kaçının fiyatının değiştiği hemen gösterilir.
+- Her ilanın fiyat geçmişi, ilk/son görülme tarihi, kaç gündür görüldüğü.
+- Telegram: belirlenen saatlerde "bakma zamanı" hatırlatması (linklerle), her kayıttan sonra yeni ilan + fiyat düşüşü özeti.
+- Web arayüzü: arama tanımlama, ilan listesi, ilan detayı ve fiyat grafiği, kayıt geçmişi.
+- Docker Compose ile tek komutla ayağa kalkar.
+
+## Hedef olmayanlar (Faz 1'de yok)
+
+- Otomatik (zamanlanmış) tarama, Playwright → bir site izin verirse sonra.
+- Kullanıcı doğrulamayı geçtikten sonra programın siteyi gezmesi → hiç yapılmayacak.
+- Adil fiyat, fırsat skoru, açıklama analizi, Ollama → Faz 2.
+- İki sitedeki aynı aracı birleştirme → Faz 2. Faz 1'de ilan kendi kaynağında tekildir (kaynak + kaynak ilan no).
+- İlan detay sayfalarından veri toplama (sadece arama sonuç sayfaları).
+- PWA, Tailscale → Faz 2. Kimlik doğrulama yok; servisler sadece 127.0.0.1'e açılır.
+
+## Vazgeçilmez kurallar (anti-hedefler)
+
+- **Bot engeli aşılmaz.** Eklenti sadece kullanıcının kendi açtığı ve ekranda gördüğü sayfayı okur; kendi başına sayfa açmaz, sayfa değiştirmez, düğmeye basmaz, arka planda istek atmaz. Gizlenme, sahte kimlik, CAPTCHA çözücü yoktur.
+- **Kayıt kullanıcının tıklamasıyla olur.** Eklenti gezilen her sayfayı kendiliğinden kaydetmez.
+- **Kişisel veri saklanmaz.** Satıcı adı, telefon, plaka, galeri adı, üye numarası okunmaz/kaydedilmez. İlan başlığı da saklanmaz (galeriler başlığa kendi adını yazıyor); yerine model adı saklanır. Satıcı tipi (sahibinden / galeri / yetkili bayi) saklanabilir.
+- **İçerik yeniden yayınlanmaz.** İlan metni ve fotoğrafı hiçbir yerde yayınlanmaz, başka servise gönderilmez; arayüz kaynağa link verir. Küçük resim kaynağın kendi adresinden gösterilir (URL saklanır, dosya indirilmez).
+- **Sessiz hata yok.** Sayfadan ilan okunamazsa bu "0 ilan" olarak değil hata olarak kaydedilir ve eklentide açıkça gösterilir.
 
 ## Mimari
 
 ```
+Chrome (kullanıcının kendi tarayıcısı)
+└── eklenti ──POST──▶ http://127.0.0.1:8000/api/yakalamalar
+
 docker compose
-├── db   : PostgreSQL 17            (veri hacmi: kalıcı volume)
-├── api  : Python 3.12 tek süreç    (FastAPI + zamanlayıcı + tarama kuyruğu + Playwright/Chromium)
-└── web  : Next.js (TypeScript)     (sadece api'yi çağırır)
+├── db   : PostgreSQL 17            (kalıcı volume)
+├── api  : Python 3.12, FastAPI     (+ APScheduler: Telegram hatırlatmaları)
+└── web  : Next.js (TypeScript)     (http://127.0.0.1:3000, /api/* isteklerini api'ye yönlendirir)
 ```
 
-Python servisi tek süreçtir: API istekleri, zamanlayıcı ve tarama işçisi aynı süreçte, tarama işi arka planda çalışır. Tarama kuyruğu veritabanındadır (`taramalar` tablosu, durum alanı), böylece servis yeniden başlarsa yarım kalan tarama "hata: yarıda kaldı" olarak kapanır ve kuyruk kaybolmaz.
-
-Teknolojiler: FastAPI, SQLAlchemy 2 + Alembic (göç), psycopg 3, APScheduler (cron tetikleyici), Playwright (Python, Chromium), httpx (Telegram), pytest. Bağımlılık yönetimi uv. Web: Next.js App Router, grafik için Recharts.
+Teknolojiler: FastAPI, SQLAlchemy 2 + Alembic, psycopg 3, APScheduler, selectolax (sahibinden HTML ayrıştırma), httpx (Telegram), pytest, uv. Web: Next.js App Router, Recharts. Eklenti: Chrome Manifest V3, düz JavaScript (derleme adımı yok).
 
 Repo düzeni:
 
 ```
-backend/   Python servisi (app/, adapters/, tests/)
-web/       Next.js arayüzü
-docs/      tasarım ve plan dokümanları
+backend/     Python API (app/, tests/, alembic/)
+web/         Next.js arayüzü
+extension/   Chrome eklentisi
+docs/        tasarım ve plan
 docker-compose.yml, .env.example
 ```
 
-## Arama tanımı (kullanıcının filtreleri)
+## Arama tanımı
 
-Bir arama şunları taşır; hepsi isteğe bağlı, boş bırakılan filtre uygulanmaz:
+Bir arama şunları taşır; hepsi isteğe bağlı, boş filtre uygulanmaz:
 
 - ad
 - marka (çoklu), model (çoklu, markaya bağlı)
 - yıl min/maks, km min/maks, fiyat min/maks (TL)
-- yakıt (çoklu: benzin, dizel, benzin+LPG, hibrit, elektrik), vites (çoklu: manuel, otomatik, yarı otomatik)
-- kasa tipi (çoklu), renk (çoklu)
-- il (çoklu)
+- yakıt (çoklu: benzin, dizel, benzin+LPG, hibrit, elektrik), vites (çoklu: düz, otomatik, yarı otomatik)
+- kasa tipi (çoklu), renk (çoklu), il (çoklu)
 - satıcı tipi (çoklu: sahibinden, galeri, yetkili bayi)
-- kaynaklar (arabam, sahibinden), sayfa sınırı (1-10, varsayılan 3)
-- tarama saatleri (varsayılan 09:00, 20:00), bildirim açık/kapalı, aktif/pasif
+- sahibinden.com linkleri (kullanıcı yapıştırır, birden çok olabilir)
+- arabam.com link(ler)i: filtrelerden otomatik üretilir; kullanıcı isterse üzerine kendi linkini yazar
+- hatırlatma saatleri (varsayılan 09:00, 20:00), bildirim açık/kapalı, aktif/pasif
 
-**Filtrelerin siteye çevrilmesi.** Her kaynak adaptörü filtreleri sitenin arama adresine (URL parametresi/yol) çevirir. Sitenin desteklemediği filtreler okunduktan sonra yerelde uygulanır. Adaptör, hangi filtrenin sitede hangisinin yerelde uygulandığını bildirir ve arayüzde arama sayfasında gösterilir (yerelde uygulanan filtre, sayfa sınırı yüzünden kapsamı daraltır, kullanıcı bunu bilmeli). Sonuçlar her zaman sitenin "en yeni ilan" sıralamasıyla okunur.
+**arabam.com link üretimi.** Doğrulanmış parametreler: `minPrice`, `maxPrice`, `minkm`, `maxkm`, `minYear`, `maxYear`, `fuel` (Benzin, Dizel, Elektrik, Hibrit, LPG = "LPG & benzin"), `gear` (Düz, Otomatik, Yarı Otomatik), `bodytype`, `color`, `membertype` (Sahibinden, Galeriden, Yetkili Bayiden), `sort=startedAt.desc`, `take=50`. Marka/model adres yolunda: `/ikinci-el/otomobil/{marka-model}` (ör. `otomobil/fiat-egea`). Birden çok model seçilirse her model için ayrı link üretilir. Çoklu değerli parametrelerin ve il filtresinin adres biçimi doğrulanmadı: uygulayıcı ilk elle denemede doğrular; olmuyorsa o filtre yerelde uygulanır ve arayüzde belirtilir.
 
-**Marka/model listesi.** Seçim listeleri her kaynağın kendi marka/model ağacından gelir (adaptör bunu sağlar, günde en çok bir kez çekilip önbelleğe alınır). İki sitenin adları normalleştirilmiş bir anahtarla eşlenir (küçük harf, Türkçe karakter sadeleştirme, boşluk/tire birleştirme); eşlenemeyen bir model sadece bulunduğu kaynakta aranır ve arayüzde belirtilir.
+**Marka/model listesi.** arabam.com sayfası tam marka/model ağacını (`window.facets`) taşır. Eklenti bir arabam sayfası kaydederken bu ağacı da gönderir; API saklar (günde en çok bir kez günceller) ve arama formundaki seçim listeleri buradan gelir. Ağaç henüz yoksa marka/model serbest metin olarak yazılabilir.
+
+## Yakalama (kayıt) akışı
+
+1. Kullanıcı arama linkini (arayüzden, Telegram hatırlatmasından ya da kendisi) tarayıcısında açar, istediği sayfaya gider.
+2. Eklenti simgesine tıklar. Açılan pencerede: site, sayfa bilgisi ("Sayfa 1 / 164 · 50 ilan · toplam 8.186"), hangi aramaya ait olduğu (sayfa adresi bir aramanın linkiyle eşleşiyorsa o seçili gelir, yoksa listeden seçilir), **Kaydet** düğmesi.
+3. Eklenti sayfadan veriyi okur:
+   - arabam.com: `window.model` içinden `Total`, `TotalPages`, `Page`, `Documents` (yalnızca izin verilen alanlar) ve varsa `window.facets` marka/model ağacı.
+   - sahibinden.com: sonuç tablosunun HTML'i (`#searchResultsTable` veya eşdeğeri) ve sayfa adresi. Ayrıştırma sunucuda yapılır, böylece site değişince düzeltme Python'da ve testli olur.
+4. API'ye gönderir. API ayrıştırır, normalleştirir, aramanın filtrelerini yerelde de uygular (site linki farklı filtrelenmiş olabilir), ilanları ekler/günceller, fiyat değiştiyse fiyat geçmişine satır yazar, `yakalamalar` kaydını oluşturur.
+5. Eklenti sonucu gösterir: "50 ilan okundu · 7 yeni · 2 fiyat düştü · 3 filtre dışı". Hata varsa ne olduğu (ör. "sayfada ilan tablosu bulunamadı: doğrulama ekranında olabilirsiniz").
+6. Bildirim açıksa Telegram'a özet gider.
+
+**Sağlık kontrolü (sunucuda).** Sayfa "sonuç var" diyor ama 0 ilan okunduysa, ya da okunan ilanların %20'sinden fazlasında zorunlu alan (ilan no, fiyat, km, yıl) eksikse yakalama `yapı değişti` hatasıyla kaydedilir, ham gönderi `backend/data/hata_sayfalari/` altına yazılır (seçici onarımı için; 14 gün sonra silinir, repoya girmez). Doğrulama ekranı görünüyorsa eklenti göndermeden uyarır.
+
+**Döviz ve kaporalı ilanlar** atlanır, sayısı yakalamaya yazılır.
 
 ## Veri modeli
 
-- `aramalar`: yukarıdaki alanlar; filtreler `jsonb`, ayrıca oluşturma/güncelleme zamanı.
-- `ilanlar`: kaynak, kaynak_ilan_no (kaynak ile birlikte tekil), url, başlık, marka, model, seri/paket, yıl, km, yakıt, vites, kasa tipi, renk, il, ilçe, satıcı tipi, küçük resim url'si, ilan tarihi (sitede yazıyorsa), ilk_gorulme, son_gorulme, son_fiyat, durum (aktif / yayından kalktı), kullanıcı işaretleri: takip (bool), ilgilenmiyorum (bool), not (metin).
-- `fiyat_goruntuleri`: ilan, zaman, fiyat. İlk görülmede ve fiyat her değiştiğinde bir satır yazılır (görülmeye devam ettiği günler `son_gorulme`'den çıkar).
-- `arama_ilan`: hangi aramanın hangi ilanı ilk ne zaman eşleştirdiği (bildirimlerin arama bazında yapılması için).
-- `taramalar`: arama, kaynak, tetik (otomatik / manuel / telafi), durum (kuyrukta / çalışıyor / bitti / hata), başlangıç, bitiş, sitenin bildirdiği toplam sonuç sayısı, okunan sayfa, okunan ilan, yeni, fiyatı değişen, hata türü (engellendi / yapı değişti / ağ / yarıda kaldı / diğer), hata mesajı.
-- `kaynak_durumu`: kaynak, durum (çalışıyor / engellendi / bozuk / kullanıcı kapattı), son başarılı tarama, ardışık hata sayısı.
+- `aramalar`: yukarıdaki alanlar; filtreler `jsonb`, linkler `jsonb`, oluşturma/güncelleme zamanı.
+- `ilanlar`: kaynak, kaynak_ilan_no (kaynak ile birlikte tekil), url, model adı, marka, model, seri/paket, yıl, km, yakıt, vites, kasa tipi, renk, il, ilçe, satıcı tipi, küçük resim url'si, ilan tarihi (sitede yazıyorsa), ilk_gorulme, son_gorulme, son_fiyat, kullanıcı işaretleri: takip (bool), ilgilenmiyorum (bool), not.
+- `fiyat_goruntuleri`: ilan, zaman, fiyat. İlk görülmede ve fiyat her değiştiğinde bir satır.
+- `arama_ilan`: arama, ilan, ilk eşleşme zamanı, filtre içi mi (bool).
+- `yakalamalar`: arama, kaynak, sayfa adresi, sayfa no, sitenin bildirdiği toplam sonuç ve sayfa sayısı, okunan, yeni, fiyatı değişen, filtre dışı, atlanan (döviz vb.), durum (tamam / hata), hata türü (yapı değişti / doğrulama ekranı / diğer), hata mesajı, zaman.
+- `marka_model_agaci`: kaynak, güncellenme zamanı, ağaç (`jsonb`).
 
-Normalleştirme: km ve fiyat tam sayı; yalnızca TL fiyatlı ilanlar alınır (döviz/kapora ilanları atlanır ve sayısı taramaya yazılır); yakıt, vites, kasa tipi, il sabit değer listelerine çevrilir; marka/model normalleştirilmiş anahtarla saklanır, sitedeki ham ad da tutulur.
-
-## Tarama akışı
-
-1. Tetik gelir (zamanlayıcı, "Şimdi tara" ya da telafi). 3 saat kuralı ihlal ediliyorsa manuel istek reddedilir ve kalan süre döndürülür.
-2. Arama, seçili her kaynak için ayrı bir `taramalar` kaydı olarak kuyruğa girer. İşçi kuyruğu sırayla işler.
-3. Adaptör arama adresini kurar, sonuç sayfalarını sayfa sınırına kadar okur, her sayfa arasında 5-15 sn bekler.
-4. Her sayfada **sağlık kontrolü:**
-   - Doğrulama ekranı / giriş yönlendirmesi / 403 / 429 → `engellendi`, kaynak taraması durur.
-   - Site sonuç var diyor ama sayfadan 0 ilan okunduysa, ya da okunan ilanların %20'sinden fazlasında zorunlu alan (fiyat, km, yıl, ilan no) eksikse → `yapı değişti`. Hatanın olduğu sayfanın HTML'i yerelde `backend/data/hata_sayfalari/` altına kaydedilir (seçici onarımı için; 14 gün sonra silinir, repoya girmez).
-5. Okunan ilanlar normalleştirilir, yerel filtreler uygulanır, `ilanlar`'a eklenir/güncellenir; fiyat değiştiyse `fiyat_goruntuleri`'ne satır yazılır.
-6. **Takip edilen ilanların kontrolü:** kullanıcının "takip et" dediği ilanlar, sonuç sayfalarında görünmeseler bile günde bir kez kendi sayfalarından kontrol edilir (kaynak başına günde en çok 20 ilan, aynı bekleme kurallarıyla). Sayfa kaldırılmışsa ilan `yayından kalktı` olur. Takip edilmeyen ilanlar için "görünmedi" bilgisi yayından kalkma sayılmaz, çünkü sadece ilk sayfalar okunuyor.
-7. Tarama kaydı kapanır, bildirimler gönderilir.
-
-**Engelleme sonrası davranış.** Bir kaynak arka arkaya 2 kez `engellendi` olursa `kaynak_durumu` engellendi olur ve otomatik taramalar o kaynağı atlar; kullanıcı arayüzden "Yeniden dene" diyene kadar denenmez. Bu, engellenen siteye tekrar tekrar gitmeyi önler.
-
-**Zamanlama.** Her aramanın saatleri için APScheduler cron işi kurulur, her çalışmaya 0-15 dk rastgele gecikme eklenir. Servis açılırken her aktif arama için en son planlanan saatten sonra başarılı bir otomatik tarama yoksa bir kez `telafi` taraması kuyruğa girer (kaçan birden çok saat için tek tarama).
+Normalleştirme: fiyat ve km tam sayı (`"184.000 TL"` → 184000); yakıt, vites, kasa tipi, satıcı tipi, il sabit değer listelerine çevrilir (`"LPG & benzin"` → `benzin_lpg`, `"Düz"` → `duz`, `"Galeriden"` → `galeri`); marka/model normalleştirilmiş anahtarla (küçük harf, Türkçe karakter sadeleştirme, boşluk → tire) ve ham ad ile saklanır.
 
 ## Bildirimler (Telegram)
 
-Bot token ve sohbet kimliği `.env` dosyasında. Bildirim arama bazındadır ve tarama başına tek mesajda toplanır (spam olmasın):
+Bot token ve sohbet kimliği `.env`'de; ayarlanmamışsa sistem çalışır, sadece mesaj gitmez.
 
-- **Yeni ilanlar:** aramaya ilk kez eşleşen ilanlar; en çok 10 tanesi satır satır (marka model, yıl, km, fiyat, il, link), fazlası "ve 14 ilan daha" + arayüz linki.
-- **Fiyat düşüşü:** aramaya eşleşen ve fiyatı düşen ilanlar: eski → yeni fiyat, yüzde.
-- **Kaynak sorunu:** engellendi / yapı değişti / yarıda kaldı; ayrı ve hemen.
-- Bir aramanın **ilk taraması** yeni ilan bildirimi yapmaz (yüzlerce ilan olur); sadece "ilk tarama: 58 ilan kaydedildi" özeti gider.
+- **Hatırlatma:** her aktif aramanın saatlerinde (Europe/Istanbul): "LPG ≤500k: bakma zamanı · son kayıt 11 saat önce" + arama linkleri.
+- **Kayıt özeti:** aramaya ilk kez eşleşen ilanlar (en çok 10 satır: marka model, yıl, km, fiyat, il, link; fazlası "ve 14 ilan daha") ve fiyatı düşenler (eski → yeni, yüzde).
+- Bir aramanın **ilk kaydı** yeni ilan listesi göndermez; "ilk kayıt: 50 ilan" özeti gider.
 - "İlgilenmiyorum" işaretli ilanlar bildirim üretmez.
-- Telegram ayarlanmamışsa sistem çalışmaya devam eder, bildirimler sadece arayüzdeki tarama kayıtlarında görünür.
 
 ## Web arayüzü
 
-Türkçe, masaüstü öncelikli ama telefonda da okunur (tam PWA Faz 2'de).
+Türkçe, masaüstü öncelikli, telefonda da okunur.
 
-1. **Aramalar:** liste (ad, özet filtreler, son tarama durumu, sonraki tarama saati), oluştur/düzenle formu (tüm filtreler), "Şimdi tara" düğmesi (3 saat kuralı engelliyorsa düğme pasif ve kalan süreyi gösterir), site/yerel filtre bilgisi ve kapsam uyarısı.
-2. **İlanlar:** arama seçimi, sıralama (en yeni, fiyat, km, yıl, en çok düşen), ek süzme (kaynak, sadece takip edilenler, ilgilenmiyorum'ları gizle varsayılan açık). Her satırda: küçük resim, marka model seri, yıl, km, fiyat, il, kaynak, "yeni" ve "fiyat düştü %x" rozetleri, yayında gün, takip et / ilgilenmiyorum düğmeleri.
-3. **İlan detayı:** tüm alanlar, fiyat geçmişi grafiği, ilk/son görülme, kaynağa link, not alanı.
-4. **Taramalar:** tarama geçmişi (durum, sayılar, hata), kaynak durumu kartları ve "Yeniden dene".
+1. **Aramalar:** liste (ad, filtre özeti, son kayıt zamanı, "Sitede aç" linkleri), oluştur/düzenle formu (tüm filtreler + sahibinden linkleri + üretilen arabam linki önizlemesi), yerelde uygulanan filtre notu.
+2. **İlanlar:** arama seçimi, sıralama (en yeni, fiyat, km, yıl, en çok düşen), ek süzme (kaynak, sadece takip, ilgilenmiyorumları gizle varsayılan açık). Satırda: küçük resim, marka model, yıl, km, fiyat, il, kaynak, "yeni" ve "fiyat düştü %x" rozetleri, ilk görülmeden bu yana gün, takip et / ilgilenmiyorum.
+3. **İlan detayı:** alanlar, fiyat geçmişi grafiği, ilk/son görülme, kaynağa link, not.
+4. **Kayıtlar:** yakalama geçmişi (arama, kaynak, sayfa, sayılar, hata) ve eklentinin kurulum adımları.
 
 Kaba görünüm (İlanlar):
 
@@ -143,30 +149,29 @@ Kaba görünüm (İlanlar):
 
 ## Test yaklaşımı
 
-- Adaptör ayrıştırıcıları, gerçek sayfalardan kaydedilmiş HTML örnekleri üzerinde test edilir (`backend/tests/fixtures/`, `.gitignore`'da: içerik sitelere ait, repoya girmez). Örnekler kaydedilirken kişisel veri alanları zaten ayrıştırılmadığı için testlerde de görünmez.
-- Sağlık kontrolleri için yapay sayfalar: doğrulama ekranı, boş sonuç, alanları eksik sayfa.
-- Veritabanı mantığı (fiyat değişimi, eşleşme, 3 saat kuralı, telafi, ilk tarama bildirimi) Docker'daki test PostgreSQL'ine karşı pytest ile.
-- Canlı sitelere testlerden istek atılmaz; canlı deneme sadece elle başlatılan tek bir "duman testi" komutuyla, kurallara uygun hızda yapılır.
-
-## Uygulayıcıya bırakılanlar
-
-- arabam.com ve sahibinden.com'un arama adresi yapısı, sayfalama, "en yeni" sıralaması, sonuç sayısının nerede yazdığı ve hangi filtrelerin adres üzerinden desteklendiği: ilk iş olarak siteler elle incelenir ve bulgular adaptör dosyasının başına yazılır. Sitenin sayfaya gömdüğü yapılandırılmış veri (JSON) varsa HTML seçicilere tercih edilir.
-- Tablo/sütun adlarının kesin biçimi, API uç noktalarının adları, Next.js bileşen yapısı.
-- Docker imajlarının seçimi (Playwright'ın resmî Python imajı makul bir başlangıç).
+- Ayrıştırıcılar, keşifte görülen yapıya göre elle yazılmış **yapay** örneklerle test edilir (gerçek ilan verisi repoya girmez). Kullanıcının gerçek kayıtlarından çıkan hata sayfaları yerelde kalır.
+- sahibinden.com tablo yapısı doğrulanamadı (doğrulama ekranı); ayrıştırıcı bilinen işaretlemeye göre yazılır, ilk gerçek kayıtta sağlık kontrolü yanlışsa açıkça hata verir ve yerel örnekle düzeltilir.
+- Veritabanı mantığı (fiyat değişimi, eşleşme, ilk kayıt bildirimi, filtre dışı) Docker'daki test PostgreSQL'ine karşı pytest ile.
+- arabam link üretimi birim testli.
+- Eklenti: elle kontrol listesi (gerçek bir arabam sayfasında kaydet → arayüzde görün).
 
 ## Tasarımcının verdiği küçük kararlar (itiraz edilebilir)
 
-- Yeni aramada iki kaynak da varsayılan olarak seçili gelir.
-- Bir kaynak engelliyse marka/model listeleri diğer kaynaktan gelir.
-- Her fiyat düşüşü bildirilir (eşik yok); mesajda yüzde yazar. Gürültülü olursa eşik eklenir.
+- Her fiyat düşüşü bildirilir (eşik yok); mesajda yüzde yazar.
 - "Yeni" rozeti: ilk görülmesi son 48 saat içinde olan ilan.
-- Servisler sadece 127.0.0.1'e açılır; telefondan erişim Faz 2'de Tailscale ile.
+- Servisler sadece 127.0.0.1'e açılır; telefondan arayüz Faz 2'de Tailscale ile.
 - Saat dilimi her yerde Europe/Istanbul.
-- Telegram botunun kurulumu (BotFather, sohbet kimliği) README'de adım adım anlatılır.
+- Telegram botu ve eklenti kurulumu README'de adım adım.
+- arabam linkinde sayfa başına 50 ilan (`take=50`) ve en yeni sıralama.
+
+## Sonraya bırakılanlar
+
+- **Otomatik tarama:** ayrıştırıcılar ve kayıt mantığı kaynaktan bağımsız yazılır; bir site görünmez tarayıcıya izin verirse Playwright ile zamanlanmış tarama aynı `yakalamalar` yoluna eklenir.
+- İlan detay sayfası kaydı (açıklama, hasar bilgisi) → Faz 2'nin açıklama analizi için.
 
 ## Faz 1 bitti sayılır, eğer
 
 - `docker compose up` ile üç servis açılıyor, bilgisayar yeniden başlayınca kendiliğinden geri geliyor.
-- Test araması (benzin+LPG, ≤500 bin TL, ≤220 bin km) arayüzden tanımlanıp arabam.com'dan düzenli taranıyor; sahibinden.com ya taranıyor ya da engellendiği açıkça raporlanıyor.
-- Fiyat değişimi, yeni ilan ve kaynak hatası Telegram'a düşüyor.
-- İki hafta kesintisiz veri birikiyor (Kapı 1).
+- Test araması arayüzden tanımlanıyor, arabam linki doğru üretiliyor, eklentiyle arabam.com sayfaları kaydediliyor; sahibinden.com sayfası ya kaydediliyor ya da neden kaydedilemediği açıkça gösteriliyor.
+- Fiyat geçmişi grafikte görünüyor; hatırlatma ve kayıt özeti Telegram'a düşüyor.
+- İki hafta düzenli veri birikiyor (Kapı 1).
