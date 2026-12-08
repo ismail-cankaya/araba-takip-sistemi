@@ -13,3 +13,21 @@ self.addEventListener("fetch", (e) => {
     )),
   );
 });
+
+// Web push: sunucudaki bildirimler (kayıt özeti, bakma zamanı) bu cihazda gösterilir.
+self.addEventListener("push", (e) => {
+  let v = { baslik: "Araba Fiyat Takip", govde: "", url: "/ilanlar" };
+  try { v = { ...v, ...e.data.json() }; } catch {}
+  e.waitUntil(self.registration.showNotification(v.baslik, {
+    body: v.govde, icon: "/icon-192.png", badge: "/icon-192.png", data: { url: v.url },
+  }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = new URL(e.notification.data?.url || "/ilanlar", self.location.origin).href;
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((pencereler) => {
+    const acik = pencereler.find((p) => p.url.startsWith(self.location.origin));
+    if (acik) return acik.navigate(url).then((p) => (p || acik).focus());
+    return self.clients.openWindow(url);
+  }));
+});
