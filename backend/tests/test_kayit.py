@@ -121,3 +121,10 @@ def test_marka_agaci_guncellenir(session, arama):
     yakalama_isle(session, arama, "arabam", URL, veri, simdi=T0)
     agac = session.get(MarkaModelAgaci, "arabam")
     assert agac.agac["markalar"][0]["anahtar"] == "fiat"
+
+
+def test_ayni_ilan_ayni_sayfada_iki_kez(session, arama):
+    s = yakalama_isle(session, arama, "arabam", URL, arabam_sayfa([arabam_lpg(1), arabam_lpg(1)]), simdi=T0)
+    assert s.yakalama.durum == "tamam"
+    assert s.yakalama.yeni == 1
+    assert len(s.yeni_ilanlar) == 1

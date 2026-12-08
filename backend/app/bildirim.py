@@ -11,6 +11,7 @@ from app.models import Arama, Ilan
 
 log = logging.getLogger(__name__)
 EN_COK_SATIR = 10
+TELEGRAM_SINIRI = 4096
 
 
 def _binlik(n: int) -> str:
@@ -44,11 +45,17 @@ def kayit_ozeti_metni(arama: Arama, sonuc: YakalamaSonucu) -> str | None:
         bolumler.append("\n".join(satirlar))
     if dusenler:
         satirlar = [f"Fiyatı düşen {len(dusenler)} ilan:"]
-        for ilan, eski, yeni in dusenler:
+        for ilan, eski, yeni in dusenler[:EN_COK_SATIR]:
             yuzde = f"{(eski - yeni) / eski * 100:.1f}".replace(".", ",")
             satirlar.append(f"{ilan.model_adi}: {_binlik(eski)} → {_binlik(yeni)} TL (%{yuzde})\n{ilan.url}")
+        if len(dusenler) > EN_COK_SATIR:
+            satirlar.append(
+                f"ve {len(dusenler) - EN_COK_SATIR} ilan daha: "
+                f"{ayarlar.web_base_url}/ilanlar?arama_id={arama.id}&siralama=dusus"
+            )
         bolumler.append("\n".join(satirlar))
-    return "\n\n".join(bolumler)
+    metin = "\n\n".join(bolumler)
+    return metin if len(metin) <= TELEGRAM_SINIRI else metin[: TELEGRAM_SINIRI - 1] + "…"
 
 
 def hatirlatma_metni(arama: Arama, linkler: list[str], son_kayit: datetime | None, simdi: datetime) -> str:

@@ -85,3 +85,10 @@ def test_gonderim_hatasi_yukselmez(monkeypatch):
 
     monkeypatch.setattr(httpx, "post", patla)
     assert bildirim.gonder("merhaba") is False
+
+
+def test_mesaj_telegram_sinirini_asmaz():
+    dusen = [(ilan(i, 400000), 450000, 400000) for i in range(60)]
+    metin = bildirim.kayit_ozeti_metni(arama(), sonuc(yeni=[ilan(100 + i) for i in range(40)], dusen=dusen))
+    assert len(metin) <= 4096
+    assert "ve 50 ilan daha" in metin  # düşenler de 10 satırla sınırlı
