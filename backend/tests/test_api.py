@@ -1,0 +1,171 @@
+import pytest
+from apscheduler.schedulers.background import BackgroundScheduler
+from fastapi.testclient import TestClient
+
+from app.db import get_session
+from app.main import app
+from app.models import Arama
+from app.zamanlayici import hatirlatmalari_yenile
+from tests.ornekler import arabam_lpg, arabam_sayfa
+
+TEST_ARAMASI = {
+    "ad": "LPG ≤500k",
+    "filtreler": {"yakitlar": ["benzin_lpg"], "yil_min": 2008, "fiyat_max": 500000, "km_max": 220000},
+    "linkler": {"sahibinden": ["https://www.sahibinden.com/otomobil-benzin-lpg?a5_max=220000"]},
+}
+TEST_LINKI = (
+    "https://www.arabam.com/ikinci-el/otomobil?minYear=2008&maxkm=220000&maxPrice=500000"
+    "&fuel=LPG&sort=startedAt.desc&take=50"
+)
+
+
+@pytest.fixture
+def istemci(session):
+    app.dependency_overrides[get_session] = lambda: session
+    yield TestClient(app)
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def arama_id(istemci):
+    r = istemci.post("/api/aramalar", json=TEST_ARAMASI)
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
+
+
+def kaydet(istemci, arama_id, dokumanlar):
+    r = istemci.post("/api/yakalamalar", json={
+        "arama_id": arama_id, "kaynak": "arabam", "sayfa_url": TEST_LINKI, "veri": arabam_sayfa(dokumanlar),
+    })
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_saglik(istemci):
+    assert istemci.get("/api/saglik").json() == {"durum": "ok"}
+
+
+def test_arama_crud(istemci, arama_id):
+    a = istemci.get(f"/api/aramalar/{arama_id}").json()
+    assert a["arabam_linkleri"] == [TEST_LINKI]
+    assert a["saatler"] == ["09:00", "20:00"]
+    assert a["bildirim"] is True and a["aktif"] is True
+    assert a["yerel_filtreler"] == []
+    assert a["son_kayit"] is None and a["ilan_sayisi"] == 0
+
+    r = istemci.put(f"/api/aramalar/{arama_id}", json={**TEST_ARAMASI, "ad": "Yeni ad", "linkler": {"arabam_ozel": ["https://www.arabam.com/ozel"]}})
+    assert r.json()["ad"] == "Yeni ad"
+    assert r.json()["arabam_linkleri"] == ["https://www.arabam.com/ozel"]
+    assert [x["id"] for x in istemci.get("/api/aramalar").json()] == [arama_id]
+
+    assert istemci.delete(f"/api/aramalar/{arama_id}").status_code == 204
+    assert istemci.get(f"/api/aramalar/{arama_id}").status_code == 404
+
+
+def test_gecersiz_saat_reddedilir(istemci):
+    r = istemci.post("/api/aramalar", json={**TEST_ARAMASI, "saatler": ["25:00"]})
+    assert r.status_code == 422
+
+
+def test_eslesen_arama(istemci, arama_id):
+    def es(url):
+        return istemci.get("/api/aramalar/eslesen", params={"url": url}).json()["arama_id"]
+
+    assert es(TEST_LINKI + "&page=2") == arama_id
+    assert es("https://www.sahibinden.com/otomobil-benzin-lpg?a5_max=220000&pagingOffset=20") == arama_id
+    assert es("https://www.arabam.com/ikinci-el/otomobil?fuel=Dizel") is None
+
+
+def test_yakalama_uca_uca(istemci, arama_id):
+    s = kaydet(istemci, arama_id, [arabam_lpg(1, fiyat=450000), arabam_lpg(2)])
+    assert (s["durum"], s["okunan"], s["yeni"]) == ("tamam", 2, 2)
+
+    liste = istemci.get("/api/ilanlar", params={"arama_id": arama_id}).json()
+    assert liste["toplam"] == 2
+    assert all(o["yeni"] for o in liste["ogeler"])
+
+    s = kaydet(istemci, arama_id, [arabam_lpg(1, fiyat=430000), arabam_lpg(2)])
+    assert (s["yeni"], s["fiyat_degisen"], s["dusen"]) == (0, 1, 1)
+
+    ogeler = istemci.get("/api/ilanlar", params={"arama_id": arama_id, "siralama": "dusus"}).json()["ogeler"]
+    assert ogeler[0]["kaynak_ilan_no"] == "1"
+    assert ogeler[0]["dusus_yuzde"] == 4.4
+    assert (ogeler[0]["ilk_fiyat"], ogeler[0]["onceki_fiyat"], ogeler[0]["son_fiyat"]) == (450000, 450000, 430000)
+
+    a = istemci.get(f"/api/aramalar/{arama_id}").json()
+    assert a["son_kayit"] is not None and a["ilan_sayisi"] == 2
+    kayitlar = istemci.get("/api/yakalamalar", params={"arama_id": arama_id}).json()
+    assert len(kayitlar) == 2 and kayitlar[0]["arama_adi"] == "LPG ≤500k"
+
+
+def test_bilinmeyen_arama_404(istemci):
+    r = istemci.post("/api/yakalamalar", json={"arama_id": 999999, "kaynak": "arabam", "sayfa_url": "x", "veri": {}})
+    assert r.status_code == 404
+
+
+def test_filtre_disi_listede_yok(istemci, arama_id):
+    kaydet(istemci, arama_id, [arabam_lpg(1), arabam_lpg(2, yil=2005)])
+    liste = istemci.get("/api/ilanlar", params={"arama_id": arama_id}).json()
+    assert [o["kaynak_ilan_no"] for o in liste["ogeler"]] == ["1"]
+
+
+def test_ilgilenmiyorum_gizlenir(istemci, arama_id):
+    kaydet(istemci, arama_id, [arabam_lpg(1), arabam_lpg(2)])
+    ilan_id = istemci.get("/api/ilanlar").json()["ogeler"][0]["id"]
+    r = istemci.patch(f"/api/ilanlar/{ilan_id}", json={"ilgilenmiyorum": True})
+    assert r.json()["ilgilenmiyorum"] is True
+    assert ilan_id not in [o["id"] for o in istemci.get("/api/ilanlar").json()["ogeler"]]
+    hepsi = istemci.get("/api/ilanlar", params={"ilgilenmiyorum_gizle": False}).json()["ogeler"]
+    assert ilan_id in [o["id"] for o in hepsi]
+
+
+def test_sadece_takip(istemci, arama_id):
+    kaydet(istemci, arama_id, [arabam_lpg(1), arabam_lpg(2)])
+    ilan_id = istemci.get("/api/ilanlar").json()["ogeler"][1]["id"]
+    istemci.patch(f"/api/ilanlar/{ilan_id}", json={"takip": True})
+    takip = istemci.get("/api/ilanlar", params={"sadece_takip": True}).json()["ogeler"]
+    assert [o["id"] for o in takip] == [ilan_id]
+
+
+def test_ilan_detay_fiyat_gecmisi(istemci, arama_id):
+    kaydet(istemci, arama_id, [arabam_lpg(1, fiyat=450000)])
+    kaydet(istemci, arama_id, [arabam_lpg(1, fiyat=430000)])
+    ilan_id = istemci.get("/api/ilanlar").json()["ogeler"][0]["id"]
+    istemci.patch(f"/api/ilanlar/{ilan_id}", json={"notu": "aradım, cumartesi bakılacak"})
+    d = istemci.get(f"/api/ilanlar/{ilan_id}").json()
+    assert [f["fiyat"] for f in d["fiyat_gecmisi"]] == [450000, 430000]
+    assert d["aramalar"] == [{"id": arama_id, "ad": "LPG ≤500k"}]
+    assert d["notu"] == "aradım, cumartesi bakılacak"
+
+
+def test_meta(istemci):
+    m = istemci.get("/api/meta").json()
+    assert len(m["iller"]) == 81
+    assert {"ad": "İstanbul", "anahtar": "istanbul"} in m["iller"]
+    assert "benzin_lpg" in [y["anahtar"] for y in m["yakitlar"]]
+    assert "Sedan" in m["kasalar"]
+
+
+def test_meta_markalar_veritabanindan(istemci, arama_id):
+    kaydet(istemci, arama_id, [arabam_lpg(1)])
+    m = istemci.get("/api/meta").json()
+    assert {"ad": "Renault", "anahtar": "renault"} in m["markalar"]
+    assert {"ad": "Clio", "anahtar": "clio"} in m["modeller"]["renault"]
+
+
+def _arama(id_, aktif=True, bildirim=True, saatler=("09:00", "20:00")):
+    return Arama(id=id_, ad=f"a{id_}", filtreler={}, linkler={}, saatler=list(saatler), aktif=aktif, bildirim=bildirim)
+
+
+def test_hatirlatma_isleri():
+    sch = BackgroundScheduler(timezone="Europe/Istanbul")
+    isler = hatirlatmalari_yenile(sch, [_arama(1), _arama(2, saatler=["07:30"])])
+    assert sorted(isler) == ["hatirlatma-1-0900", "hatirlatma-1-2000", "hatirlatma-2-0730"]
+    isler = hatirlatmalari_yenile(sch, [_arama(2, saatler=["07:30"])])
+    assert isler == ["hatirlatma-2-0730"]
+    assert [j.id for j in sch.get_jobs()] == ["hatirlatma-2-0730"]
+
+
+def test_pasif_arama_hatirlatmasiz():
+    sch = BackgroundScheduler(timezone="Europe/Istanbul")
+    assert hatirlatmalari_yenile(sch, [_arama(1, aktif=False), _arama(2, bildirim=False)]) == []

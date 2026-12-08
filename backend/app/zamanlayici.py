@@ -1,0 +1,63 @@
+"""Telegram hatırlatmaları: her aktif ve bildirimi açık arama için, saatlerinde bir mesaj."""
+
+import logging
+from datetime import datetime, timezone
+
+from apscheduler.schedulers.base import BaseScheduler
+from apscheduler.triggers.cron import CronTrigger
+from sqlalchemy import func, select
+
+from app.config import ayarlar
+from app.models import Arama, Yakalama
+
+log = logging.getLogger(__name__)
+ONEK = "hatirlatma-"
+
+
+def hatirlatmalari_yenile(scheduler: BaseScheduler, aramalar: list[Arama]) -> list[str]:
+    """Eski hatırlatma işlerini siler, verilen aramalar için yenilerini kurar; iş kimliklerini döndürür."""
+    for is_ in scheduler.get_jobs():
+        if is_.id.startswith(ONEK):
+            scheduler.remove_job(is_.id)
+    kimlikler = []
+    for arama in aramalar:
+        if not (arama.aktif and arama.bildirim):
+            continue
+        for saat in arama.saatler or []:
+            ss, dd = saat.split(":")
+            kimlik = f"{ONEK}{arama.id}-{ss}{dd}"
+            scheduler.add_job(
+                hatirlatma_gonder, CronTrigger(hour=int(ss), minute=int(dd), timezone=ayarlar.saat_dilimi),
+                id=kimlik, args=[arama.id], replace_existing=True, misfire_grace_time=3600, coalesce=True,
+            )
+            kimlikler.append(kimlik)
+    return kimlikler
+
+
+def hatirlatma_gonder(arama_id: int) -> None:
+    from app.api.aramalar import arabam_linkleri
+    from app.bildirim import gonder, hatirlatma_metni
+    from app.db import SessionLocal
+
+    with SessionLocal() as s:
+        arama = s.get(Arama, arama_id)
+        if arama is None or not (arama.aktif and arama.bildirim):
+            return
+        son = s.scalar(select(func.max(Yakalama.zaman)).where(
+            Yakalama.arama_id == arama_id, Yakalama.durum == "tamam"))
+        linkler = arabam_linkleri(s, arama) + list((arama.linkler or {}).get("sahibinden", []))
+        gonder(hatirlatma_metni(arama, linkler, son, datetime.now(timezone.utc)))
+
+
+# Uygulama çalışırken kullanılan zamanlayıcı (main.py başlatır).
+calisan: BaseScheduler | None = None
+
+
+def yenile_hepsi() -> None:
+    """Aramalar değişince çağrılır; zamanlayıcı çalışmıyorsa (testler) hiçbir şey yapmaz."""
+    if calisan is None:
+        return
+    from app.db import SessionLocal
+
+    with SessionLocal() as s:
+        hatirlatmalari_yenile(calisan, list(s.scalars(select(Arama))))

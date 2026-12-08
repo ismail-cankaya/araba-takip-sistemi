@@ -1,0 +1,138 @@
+"""API istek ve yanıt şemaları."""
+
+import re
+from datetime import date, datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field, field_validator
+
+from app.filtreler import AramaFiltreleri
+
+_SAAT = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+class AramaLinkleri(BaseModel):
+    arabam_ozel: list[str] = []
+    sahibinden: list[str] = []
+
+
+class AramaGirdi(BaseModel):
+    ad: str = Field(min_length=1, max_length=200)
+    filtreler: AramaFiltreleri = AramaFiltreleri()
+    linkler: AramaLinkleri = AramaLinkleri()
+    saatler: list[str] = ["09:00", "20:00"]
+    bildirim: bool = True
+    aktif: bool = True
+
+    @field_validator("saatler")
+    @classmethod
+    def _saat(cls, v: list[str]) -> list[str]:
+        for s in v:
+            if not _SAAT.match(s):
+                raise ValueError(f"geçersiz saat: {s} (SS:DD olmalı)")
+        return sorted(set(v))
+
+
+class AramaCikti(AramaGirdi):
+    id: int
+    arabam_linkleri: list[str]
+    yerel_filtreler: list[str]
+    son_kayit: datetime | None
+    ilan_sayisi: int
+
+
+class YakalamaGirdi(BaseModel):
+    arama_id: int
+    kaynak: Literal["arabam", "sahibinden"]
+    sayfa_url: str
+    veri: dict
+
+
+class YakalamaCikti(BaseModel):
+    durum: str
+    okunan: int
+    yeni: int
+    fiyat_degisen: int
+    dusen: int
+    filtre_disi: int
+    atlanan: int
+    site_toplam: int | None
+    sayfa_no: int | None
+    site_toplam_sayfa: int | None
+    hata_mesaji: str | None
+
+
+class YakalamaSatiri(BaseModel):
+    id: int
+    arama_id: int
+    arama_adi: str
+    kaynak: str
+    sayfa_url: str
+    sayfa_no: int | None
+    site_toplam: int | None
+    okunan: int
+    yeni: int
+    fiyat_degisen: int
+    filtre_disi: int
+    atlanan: int
+    durum: str
+    hata_mesaji: str | None
+    zaman: datetime
+
+
+class IlanOzet(BaseModel):
+    id: int
+    kaynak: str
+    kaynak_ilan_no: str
+    url: str
+    model_adi: str | None
+    marka: str | None
+    model: str | None
+    seri: str | None
+    yil: int | None
+    km: int | None
+    yakit: str | None
+    vites: str | None
+    renk: str | None
+    son_fiyat: int
+    ilk_fiyat: int
+    onceki_fiyat: int | None
+    dusus_yuzde: float | None
+    il: str | None
+    ilce: str | None
+    satici_tipi: str | None
+    resim_url: str | None
+    ilan_tarihi: date | None
+    ilk_gorulme: datetime
+    son_gorulme: datetime
+    gun: int
+    yeni: bool
+    takip: bool
+    ilgilenmiyorum: bool
+
+
+class IlanListesi(BaseModel):
+    toplam: int
+    ogeler: list[IlanOzet]
+
+
+class FiyatNoktasi(BaseModel):
+    zaman: datetime
+    fiyat: int
+
+
+class AramaKisa(BaseModel):
+    id: int
+    ad: str
+
+
+class IlanDetay(IlanOzet):
+    notu: str | None
+    fiyat_gecmisi: list[FiyatNoktasi]
+    aramalar: list[AramaKisa]
+
+
+class IlanGuncelle(BaseModel):
+    takip: bool | None = None
+    ilgilenmiyorum: bool | None = None
+    notu: str | None = None
