@@ -8,9 +8,9 @@ from sqlalchemy.orm import Session, selectinload
 from app.db import get_session
 from app import degerleme as dg
 from app.config import ayarlar
-from app.models import Arama, AramaIlan, Degerleme, FiyatGoruntusu, Ilan
+from app.models import Arama, AramaIlan, Degerleme, FiyatGoruntusu, Ilan, IlanDetayi
 from app.semalar import (
-    AramaKisa, DegerlemeBilgi, DegerlemeYetersiz, FiyatNoktasi, IlanDetay, IlanGuncelle, IlanListesi, IlanOzet,
+    AciklamaBilgi, AramaKisa, DegerlemeBilgi, DegerlemeYetersiz, FiyatNoktasi, IlanDetay, IlanGuncelle, IlanListesi, IlanOzet,
 )
 
 router = APIRouter(prefix="/api/ilanlar", tags=["ilanlar"])
@@ -108,6 +108,7 @@ def _detay(session: Session, ilan: Ilan) -> IlanDetay:
         degerleme=DegerlemeBilgi(adil_deger=d.adil_deger, alt=d.alt, ust=d.ust, sapma_yuzde=d.sapma_yuzde,
                                  orneklem=d.orneklem, uyari=dg.uyari(d)) if d else None,
         degerleme_yetersiz=yetersiz,
+        aciklama=AciklamaBilgi.model_validate(a, from_attributes=True) if (a := session.get(IlanDetayi, ilan.id)) else None,
         notu=ilan.notu,
         fiyat_gecmisi=[FiyatNoktasi(zaman=f.zaman, fiyat=f.fiyat) for f in ilan.fiyatlar],
         aramalar=[AramaKisa(id=i, ad=ad) for i, ad in aramalar],

@@ -11,6 +11,8 @@ class Ayarlar(BaseSettings):
     hata_dizini: str = "data/hata_sayfalari"
     saat_dilimi: str = "Europe/Istanbul"
     degerleme_min_ornek: int = 30
+    ollama_url: str = "http://127.0.0.1:11434"
+    ollama_model: str = "qwen2.5:7b"
 
 
 ayarlar = Ayarlar()

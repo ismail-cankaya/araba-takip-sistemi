@@ -127,6 +127,18 @@ class DegerlemeYetersiz(BaseModel):
     gereken: int
 
 
+class AciklamaBilgi(BaseModel):
+    durum: str
+    kaynak: str
+    alanlar: dict
+    hata: str | None
+    zaman: datetime
+
+
+class AciklamaCikti(AciklamaBilgi):
+    ilan_id: int
+
+
 class IlanListesi(BaseModel):
     toplam: int
     ogeler: list[IlanOzet]
@@ -148,6 +160,7 @@ class IlanDetay(IlanOzet):
     aramalar: list[AramaKisa]
     degerleme: DegerlemeBilgi | None = None
     degerleme_yetersiz: DegerlemeYetersiz | None = None
+    aciklama: AciklamaBilgi | None = None
 
 
 class IlanGuncelle(BaseModel):
