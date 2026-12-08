@@ -3,14 +3,16 @@ from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.db import get_session
-from app import ai, pazarlik, sorular
+from app import ai, pazarlik, rapor, sorular
 from app import degerleme as dg
 from app.config import ayarlar
-from app.models import AiYaniti, Arama, AramaIlan, Degerleme, FiyatGoruntusu, Ilan, IlanDetayi
+from app.models import (AiYaniti, Arama, AramaIlan, Degerleme, FiyatGoruntusu, Ilan, IlanDetayi,
+                        RaporAnalizi)
 from app.semalar import (
     AciklamaBilgi, AramaKisa, DegerlemeBilgi, DegerlemeYetersiz, FiyatNoktasi, IlanDetay, IlanGuncelle, IlanListesi, IlanOzet,
     SoruListesi,
@@ -188,3 +190,29 @@ def pazarlik_onerisi(ilan_id: int, session: Session = Depends(get_session)) -> d
     detay = session.get(IlanDetayi, ilan.id)
     return pazarlik.oneri(ilan, session.get(Degerleme, ilan.id), detay.alanlar if detay else None,
                           datetime.now(timezone.utc))
+
+
+class RaporGirdisi(BaseModel):
+    tur: Literal["tramer", "ekspertiz"]
+    metin: str = Field(min_length=20, max_length=30000)
+
+
+def _rapor_ciktisi(r, ilan: Ilan) -> dict:
+    return {"id": r.id, "tur": r.tur, "alanlar": r.alanlar, "yorumlar": rapor.yorumla(r.alanlar, ilan),
+            "kaynak": r.kaynak, "durum": r.durum, "zaman": r.zaman}
+
+
+@router.post("/{ilan_id}/raporlar")
+def rapor_analizi(ilan_id: int, g: RaporGirdisi, session: Session = Depends(get_session)) -> dict:
+    ilan = _getir(session, ilan_id)
+    r = rapor.analiz_et(session, ilan, g.tur, g.metin)
+    session.commit()
+    return _rapor_ciktisi(r, ilan)
+
+
+@router.get("/{ilan_id}/raporlar")
+def rapor_listesi(ilan_id: int, session: Session = Depends(get_session)) -> list[dict]:
+    ilan = _getir(session, ilan_id)
+    kayitlar = session.scalars(select(RaporAnalizi).where(RaporAnalizi.ilan_id == ilan.id)
+                               .order_by(RaporAnalizi.zaman.desc(), RaporAnalizi.id.desc()).limit(10))
+    return [_rapor_ciktisi(r, ilan) for r in kayitlar]

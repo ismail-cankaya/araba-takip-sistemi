@@ -183,3 +183,19 @@ class MaliyetAyari(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     degerler: Mapped[dict] = mapped_column(JSONB)
     zaman: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class RaporAnalizi(Base):
+    """Kullanıcının yapıştırdığı tramer/ekspertiz metninden çıkarılan alanlar (ham metin saklanmaz)."""
+
+    __tablename__ = "rapor_analizleri"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    ilan_id: Mapped[int] = mapped_column(ForeignKey("ilanlar.id", ondelete="CASCADE"), index=True)
+    tur: Mapped[str] = mapped_column(String(20))
+    metin_ozeti: Mapped[str] = mapped_column(String(64))
+    alanlar: Mapped[dict] = mapped_column(JSONB)
+    kaynak: Mapped[str] = mapped_column(String(100))
+    durum: Mapped[str] = mapped_column(String(20))
+    hata: Mapped[str | None] = mapped_column(Text)
+    zaman: Mapped[datetime] = mapped_column(DateTime(timezone=True))

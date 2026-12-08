@@ -209,3 +209,8 @@ export type SaticiSonucu =
       yeterli: true; orneklem: number; adil_deger: number; alt: number; ust: number; fiyat: number | null;
       sapma_yuzde: number; tahmini_gun: number | null; gun_orneklem: number; benzer_aktif: number; daha_ucuz_benzer: number;
     };
+
+export type RaporSonucu = {
+  id: number; tur: "tramer" | "ekspertiz"; yorumlar: string[]; kaynak: string; durum: string; zaman: string;
+  alanlar: { toplam_tramer: number | null; km: number | null; parcalar: { parca: string; durum: string }[] };
+};
