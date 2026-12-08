@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
@@ -6,13 +7,19 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.db import get_session
-from app.models import Arama, AramaIlan, FiyatGoruntusu, Ilan
-from app.semalar import AramaKisa, FiyatNoktasi, IlanDetay, IlanGuncelle, IlanListesi, IlanOzet
+from app import ai, sorular
+from app import degerleme as dg
+from app.config import ayarlar
+from app.models import AiYaniti, Arama, AramaIlan, Degerleme, FiyatGoruntusu, Ilan, IlanDetayi
+from app.semalar import (
+    AciklamaBilgi, AramaKisa, DegerlemeBilgi, DegerlemeYetersiz, FiyatNoktasi, IlanDetay, IlanGuncelle, IlanListesi, IlanOzet,
+    SoruListesi,
+)
 
 router = APIRouter(prefix="/api/ilanlar", tags=["ilanlar"])
 
 YENI_SURESI = timedelta(hours=48)
-Siralama = Literal["yeni", "fiyat_artan", "fiyat_azalan", "km", "yil", "dusus"]
+Siralama = Literal["yeni", "fiyat_artan", "fiyat_azalan", "km", "yil", "dusus", "firsat"]
 
 
 def _ilk_fiyatlar():
@@ -27,7 +34,7 @@ def _ilk_fiyatlar():
     return select(sirali.c.ilan_id, sirali.c.fiyat.label("ilk_fiyat")).where(sirali.c.sira == 1).subquery()
 
 
-def _ozet_alanlari(ilan: Ilan, simdi: datetime) -> dict:
+def _ozet_alanlari(ilan: Ilan, simdi: datetime, d: Degerleme | None) -> dict:
     fiyatlar = [f.fiyat for f in ilan.fiyatlar]
     ilk = fiyatlar[0] if fiyatlar else ilan.son_fiyat
     onceki = fiyatlar[-2] if len(fiyatlar) > 1 else None
@@ -41,6 +48,7 @@ def _ozet_alanlari(ilan: Ilan, simdi: datetime) -> dict:
         ilan_tarihi=ilan.ilan_tarihi, ilk_gorulme=ilan.ilk_gorulme, son_gorulme=ilan.son_gorulme,
         gun=(simdi - ilan.ilk_gorulme).days, yeni=simdi - ilan.ilk_gorulme < YENI_SURESI,
         takip=ilan.takip, ilgilenmiyorum=ilan.ilgilenmiyorum,
+        adil_deger=d.adil_deger if d else None, sapma_yuzde=d.sapma_yuzde if d else None,
     )
 
 
@@ -56,7 +64,8 @@ def listele(
     session: Session = Depends(get_session),
 ):
     ilk = _ilk_fiyatlar()
-    sorgu = select(Ilan).join(ilk, ilk.c.ilan_id == Ilan.id)
+    sorgu = (select(Ilan, Degerleme).join(ilk, ilk.c.ilan_id == Ilan.id)
+             .outerjoin(Degerleme, Degerleme.ilan_id == Ilan.id))
     if arama_id is not None:
         sorgu = sorgu.join(AramaIlan, AramaIlan.ilan_id == Ilan.id).where(
             AramaIlan.arama_id == arama_id, AramaIlan.filtre_ici.is_(True))
@@ -76,13 +85,14 @@ def listele(
         "km": [Ilan.km.asc().nulls_last(), Ilan.id],
         "yil": [Ilan.yil.desc().nulls_last(), Ilan.id],
         "dusus": [dusus.desc(), Ilan.id],
+        "firsat": [Degerleme.sapma_yuzde.asc().nulls_last(), Ilan.id],
     }[siralama]
     adet = max(1, min(adet, 200))
-    ilanlar = session.scalars(
+    satirlar = session.execute(
         sorgu.options(selectinload(Ilan.fiyatlar)).order_by(*sira).offset((max(sayfa, 1) - 1) * adet).limit(adet)
     ).all()
     simdi = datetime.now(timezone.utc)
-    return IlanListesi(toplam=toplam or 0, ogeler=[IlanOzet(**_ozet_alanlari(i, simdi)) for i in ilanlar])
+    return IlanListesi(toplam=toplam or 0, ogeler=[IlanOzet(**_ozet_alanlari(i, simdi, d)) for i, d in satirlar])
 
 
 def _detay(session: Session, ilan: Ilan) -> IlanDetay:
@@ -90,8 +100,18 @@ def _detay(session: Session, ilan: Ilan) -> IlanDetay:
         select(Arama.id, Arama.ad).join(AramaIlan, AramaIlan.arama_id == Arama.id)
         .where(AramaIlan.ilan_id == ilan.id).order_by(Arama.id)
     ).all()
+    d = session.get(Degerleme, ilan.id)
+    yetersiz = None
+    if d is None:
+        yetersiz = DegerlemeYetersiz(
+            orneklem=dg.grup_ornek_sayisi(session, ilan.marka_anahtar, ilan.model_anahtar),
+            gereken=ayarlar.degerleme_min_ornek)
     return IlanDetay(
-        **_ozet_alanlari(ilan, datetime.now(timezone.utc)),
+        **_ozet_alanlari(ilan, datetime.now(timezone.utc), d),
+        degerleme=DegerlemeBilgi(adil_deger=d.adil_deger, alt=d.alt, ust=d.ust, sapma_yuzde=d.sapma_yuzde,
+                                 orneklem=d.orneklem, uyari=dg.uyari(d)) if d else None,
+        degerleme_yetersiz=yetersiz,
+        aciklama=AciklamaBilgi.model_validate(a, from_attributes=True) if (a := session.get(IlanDetayi, ilan.id)) else None,
         notu=ilan.notu,
         fiyat_gecmisi=[FiyatNoktasi(zaman=f.zaman, fiyat=f.fiyat) for f in ilan.fiyatlar],
         aramalar=[AramaKisa(id=i, ad=ad) for i, ad in aramalar],
@@ -117,3 +137,46 @@ def guncelle(ilan_id: int, girdi: IlanGuncelle, session: Session = Depends(get_s
         setattr(ilan, ad, deger)
     session.commit()
     return _detay(session, ilan)
+
+
+def _soru_girdisi(session: Session, ilan: Ilan, simdi: datetime):
+    detay = session.get(IlanDetayi, ilan.id)
+    d = session.get(Degerleme, ilan.id)
+    alanlar = detay.alanlar if detay else None
+    girdi = sorular.ai_girdisi(ilan, alanlar, d, simdi)
+    return alanlar, d, girdi, sorular.girdi_ozeti(girdi)
+
+
+def _ai_kaydi(session: Session, ilan_id: int, ozet: str) -> AiYaniti | None:
+    return session.scalar(select(AiYaniti).where(
+        AiYaniti.ilan_id == ilan_id, AiYaniti.tur == "sorular", AiYaniti.girdi_ozeti == ozet,
+    ).order_by(AiYaniti.zaman.desc()).limit(1))
+
+
+@router.get("/{ilan_id}/sorular", response_model=SoruListesi)
+def soru_listesi(ilan_id: int, session: Session = Depends(get_session)):
+    ilan = _getir(session, ilan_id)
+    simdi = datetime.now(timezone.utc)
+    alanlar, d, _, ozet = _soru_girdisi(session, ilan, simdi)
+    kayit = _ai_kaydi(session, ilan.id, ozet)
+    return SoruListesi(kural=sorular.kural_sorulari(ilan, alanlar, d, simdi),
+                       ai=kayit.icerik["sorular"] if kayit else None, ai_kullanilabilir=ai.yapilandirildi())
+
+
+@router.post("/{ilan_id}/sorular/ai", response_model=SoruListesi)
+def ai_sorulari(ilan_id: int, session: Session = Depends(get_session)):
+    if not ai.yapilandirildi():
+        raise HTTPException(503, "Bulut AI kapalı: .env dosyasına ANTHROPIC_API_KEY ekleyin.")
+    ilan = _getir(session, ilan_id)
+    simdi = datetime.now(timezone.utc)
+    alanlar, d, girdi, ozet = _soru_girdisi(session, ilan, simdi)
+    if _ai_kaydi(session, ilan.id, ozet) is None:
+        try:
+            yanit = ai.json_iste(sorular.AI_SISTEM, json.dumps(girdi, ensure_ascii=False, default=str), sorular.AI_SEMA)
+        except Exception as e:
+            raise HTTPException(502, f"Bulut AI yanıt vermedi: {type(e).__name__}")
+        liste = [str(x).strip() for x in yanit.get("sorular", []) if str(x).strip()][:8]
+        session.add(AiYaniti(ilan_id=ilan.id, tur="sorular", girdi_ozeti=ozet, icerik={"sorular": liste},
+                             model=ayarlar.anthropic_model, zaman=simdi))
+        session.commit()
+    return soru_listesi(ilan_id, session)

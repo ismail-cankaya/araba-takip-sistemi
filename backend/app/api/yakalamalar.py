@@ -1,13 +1,16 @@
+import logging
+
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import bildirim
+from app import bildirim, degerleme
 from app.db import get_session
 from app.kayit import yakalama_isle
-from app.models import Arama, Yakalama
+from app.models import Arama, Degerleme, Ilan, Yakalama
 from app.semalar import YakalamaCikti, YakalamaGirdi, YakalamaSatiri
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/yakalamalar", tags=["yakalamalar"])
 
 
@@ -17,7 +20,21 @@ def kaydet(girdi: YakalamaGirdi, arka: BackgroundTasks, session: Session = Depen
     if arama is None:
         raise HTTPException(404, "Arama bulunamadı")
     sonuc = yakalama_isle(session, arama, girdi.kaynak, girdi.sayfa_url, girdi.veri)
-    metin = bildirim.kayit_ozeti_metni(arama, sonuc) if sonuc.yakalama.durum == "tamam" else None
+    metin = None
+    if sonuc.yakalama.durum == "tamam":
+        gruplar = {(m, mo) for m, mo in session.execute(
+            select(Ilan.marka_anahtar, Ilan.model_anahtar).distinct()
+            .where(Ilan.son_gorulme == sonuc.yakalama.zaman, Ilan.marka_anahtar.is_not(None),
+                   Ilan.model_anahtar.is_not(None)))}
+        try:
+            with session.begin_nested():
+                degerleme.degerle(session, gruplar)
+        except Exception:  # değerleme hatası kaydı bozmasın; gece yeniden denenir
+            log.exception("değerleme başarısız")
+        sapmalar = {iid: sapma for iid, sapma in session.execute(
+            select(Degerleme.ilan_id, Degerleme.sapma_yuzde).where(
+                Degerleme.ilan_id.in_([i.id for i in sonuc.yeni_ilanlar])))}
+        metin = bildirim.kayit_ozeti_metni(arama, sonuc, sapmalar)
     y = sonuc.yakalama
     cikti = YakalamaCikti(
         durum=y.durum, okunan=y.okunan, yeni=y.yeni, fiyat_degisen=y.fiyat_degisen,

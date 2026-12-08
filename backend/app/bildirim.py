@@ -6,6 +6,7 @@ from datetime import datetime
 import httpx
 
 from app.config import ayarlar
+from app.degerleme import piyasa_metni
 from app.kayit import YakalamaSonucu
 from app.models import Arama, Ilan
 
@@ -18,7 +19,7 @@ def _binlik(n: int) -> str:
     return f"{n:,}".replace(",", ".")
 
 
-def _ilan_satiri(i: Ilan) -> str:
+def _ilan_satiri(i: Ilan, sapma: float | None = None) -> str:
     parcalar = [i.model_adi or "?"]
     if i.yil:
         parcalar.append(str(i.yil))
@@ -27,10 +28,12 @@ def _ilan_satiri(i: Ilan) -> str:
     parcalar.append(f"{_binlik(i.son_fiyat)} TL")
     if i.il:
         parcalar.append(i.il)
+    if sapma is not None:
+        parcalar.append(piyasa_metni(sapma))
     return " · ".join(parcalar) + f"\n{i.url}"
 
 
-def kayit_ozeti_metni(arama: Arama, sonuc: YakalamaSonucu) -> str | None:
+def kayit_ozeti_metni(arama: Arama, sonuc: YakalamaSonucu, sapmalar: dict[int, float] | None = None) -> str | None:
     if sonuc.ilk_kayit:
         return f"{arama.ad} · ilk kayıt: {sonuc.yakalama.okunan} ilan kaydedildi"
     yeniler = [i for i in sonuc.yeni_ilanlar if not i.ilgilenmiyorum]
@@ -39,7 +42,7 @@ def kayit_ozeti_metni(arama: Arama, sonuc: YakalamaSonucu) -> str | None:
         return None
     bolumler = [arama.ad]
     if yeniler:
-        satirlar = [f"{len(yeniler)} yeni ilan:"] + [_ilan_satiri(i) for i in yeniler[:EN_COK_SATIR]]
+        satirlar = [f"{len(yeniler)} yeni ilan:"] + [_ilan_satiri(i, (sapmalar or {}).get(i.id)) for i in yeniler[:EN_COK_SATIR]]
         if len(yeniler) > EN_COK_SATIR:
             satirlar.append(f"ve {len(yeniler) - EN_COK_SATIR} ilan daha: {ayarlar.web_base_url}/ilanlar?arama_id={arama.id}")
         bolumler.append("\n".join(satirlar))

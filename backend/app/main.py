@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import zamanlayici
-from app.api import aramalar, ilanlar, meta, yakalamalar
+from app.api import aciklamalar, aramalar, ilanlar, meta, piyasa, yakalamalar
 from app.config import ayarlar
 
 logging.basicConfig(level=logging.INFO)
@@ -18,6 +18,7 @@ async def omur(_: FastAPI):
     sch.start()
     zamanlayici.calisan = sch
     zamanlayici.yenile_hepsi()
+    zamanlayici.gece_isini_kur(sch)
     yield
     sch.shutdown(wait=False)
     zamanlayici.calisan = None
@@ -31,5 +32,5 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-for r in (aramalar.router, ilanlar.router, yakalamalar.router, meta.router):
+for r in (aciklamalar.router, aramalar.router, ilanlar.router, yakalamalar.router, meta.router, piyasa.router):
     app.include_router(r)

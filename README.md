@@ -12,6 +12,11 @@ Ayrıntılı plan: [PLAN.md](PLAN.md) · Faz 1 tasarımı: [docs/superpowers/spe
 2. Belirlediğiniz saatlerde (varsayılan 09:00 ve 20:00) Telegram'a **"bakma zamanı"** mesajı gelir; mesajda arama linkleri vardır.
 3. Linki kendi Chrome'unuzda açar, tarayıcı eklentisine tıklayıp **Kaydet** dersiniz. Ekrandaki sonuç sayfası sisteme kaydedilir: "50 ilan okundu · 7 yeni · 2 fiyat düştü".
 4. Sistem her ilanın fiyat geçmişini tutar. Arayüzde yeni ilanları, fiyatı düşenleri ve fiyat grafiğini görürsünüz. Her kayıttan sonra Telegram'a özet gider.
+5. **Analiz (Faz 2):**
+   - **Piyasa değeri ve fırsat:** aynı marka ve modelden en az 30 ilan biriktiğinde her ilana tahmini adil değer hesaplanır; listede "piyasa −%9" gibi rozet görünür, "Fırsat" sıralaması piyasanın en altındakileri öne alır. Çok ucuz ilanlarda "neden olabilir" uyarısı çıkar. Tahmin ilan fiyatlarına göredir, satış fiyatı değildir.
+   - **Açıklama analizi:** ilgilendiğiniz ilanın sayfasını açıp eklentiye tıklayın, **Açıklamayı analiz et** deyin. Hasar/tramer, boyalı ve değişen parçalar, takas/acil/pazarlık bilgisi bilgisayarınızdaki yerel modelle (Ollama) çıkarılır. Açıklama metninin kendisi saklanmaz, telefon numaraları modele bile gitmez.
+   - **Satıcıya sorulacaklar:** ilan detayında araca göre (LPG, yüksek km, tramer, fiyat düşüşü…) soru listesi. `.env`'e `ANTHROPIC_API_KEY` eklerseniz düğmeyle bulut modelinden araca özel ek sorular da istenebilir; buluta yalnızca araç özellikleri ve fiyat bilgisi gider.
+   - **Piyasa sayfası:** model seçip haftalık medyan ilan fiyatını, yayındaki ilan sayısını ve tahmini yayında kalma süresini görürsünüz.
 
 Eklenti yalnızca siz tıkladığınızda ve yalnızca ekranda açık olan sayfayı okur. Kendi başına sayfa açmaz, tıklamaz, arka planda istek atmaz. Satıcı adı, telefon, plaka, galeri adı ve ilan başlığı saklanmaz.
 
@@ -32,7 +37,7 @@ Gerekenler: Docker Desktop, Google Chrome (ya da Edge).
    - API: http://127.0.0.1:8000 (eklenti buraya gönderir)
    - Veritabanı: PostgreSQL, `127.0.0.1:5433` (bu bilgisayardaki diğer PostgreSQL 5432'yi kullandığı için)
 
-   Servisler yalnızca bu bilgisayardan erişilebilir. Telefondan erişim Faz 2'de Tailscale ile gelecek.
+   Servisler yalnızca bu bilgisayardan erişilebilir. Telefondan erişim için aşağıdaki "Telefondan erişim" bölümüne bakın.
 
 4. **Eklentiyi yükle:**
    - Chrome'da `chrome://extensions` adresini açın, sağ üstten **Geliştirici modu**nu açın.
@@ -44,6 +49,33 @@ Gerekenler: Docker Desktop, Google Chrome (ya da Edge).
    - Yeni botunuza Telegram'dan herhangi bir mesaj gönderin.
    - Tarayıcıda `https://api.telegram.org/bot<TOKEN>/getUpdates` adresini açın; yanıttaki `"chat":{"id": ...}` sayısını `TELEGRAM_CHAT_ID=` satırına yazın.
    - `docker compose up -d` ile API'yi yeniden başlatın.
+
+6. **Yerel yapay zekâ (Ollama):** açıklama analizi için Windows'a [Ollama](https://ollama.com) kurulur (Docker dışında, ekran kartını doğrudan kullanır) ve model indirilir:
+
+   ```
+   winget install Ollama.Ollama
+   ollama pull qwen2.5:7b
+   ```
+
+   Ollama oturum açınca kendiliğinden başlar (görev çubuğunda lama simgesi). API konteyneri ona `host.docker.internal:11434` üzerinden ulaşır. Ollama kapalıysa analiz yine çalışır ama yalnızca basit kurallarla yapılır; arayüz bunu belirtir. İlk analiz modelin yüklenmesi yüzünden 1 dakikayı bulabilir, sonrakiler birkaç saniyedir.
+
+7. **Bulut AI (isteğe bağlı):** `.env` içindeki `ANTHROPIC_API_KEY=` satırına Anthropic API anahtarınızı yazıp `docker compose up -d` çalıştırın. Boş bırakılırsa yalnızca kural tabanlı sorular görünür. Her ilan için yalnızca düğmeye bastığınızda bir çağrı yapılır ve sonuç saklanır.
+
+## Telefondan erişim (PWA + Tailscale)
+
+Servisler internete açılmaz. Telefondan erişmek için ücretsiz Tailscale kişisel planı önerilir:
+
+1. Bilgisayara ve telefona [Tailscale](https://tailscale.com/download) kurup aynı hesapla giriş yapın.
+2. Bilgisayarda (yönetici olmayan bir terminalde) arayüzü yalnızca kendi Tailscale ağınıza HTTPS ile açın:
+
+   ```
+   tailscale serve --bg 3000
+   ```
+
+   Komut `https://<bilgisayar-adı>.<ağ-adı>.ts.net` gibi bir adres verir. Bu adres yalnızca sizin Tailscale cihazlarınızdan açılır.
+3. Telefonda bu adresi açın, tarayıcı menüsünden **Ana ekrana ekle** deyin; uygulama gibi açılır.
+
+Not: Telegram mesajlarındaki linklerin telefonda da açılması için `.env` içindeki `WEB_BASE_URL`'yi bu adresle değiştirebilirsiniz.
 
 ## Günlük kullanım
 
@@ -62,6 +94,7 @@ Gerekenler: Docker Desktop, Google Chrome (ya da Edge).
 - [ ] Arayüzde İlanlar sayfasında ilanlar görünüyor; aynı sayfayı tekrar kaydedince "0 yeni"
 - [ ] sahibinden.com sonuç sayfasında Kaydet → ya ilanlar okunuyor ya da açık bir hata mesajı çıkıyor. Hata çıkarsa `backend/data/hata_sayfalari/` altına bir dosya düşer; ayrıştırıcı bu dosyaya bakılarak düzeltilir.
 - [ ] Telegram'a "ilk kayıt: … ilan kaydedildi" mesajı geldi
+- [ ] Kayıtlı bir ilanın sayfasını açıp eklentide **Açıklamayı analiz et** → hasar/tramer özeti görünüyor. arabam.com'da "Açıklama bulunamadı" derse açıklama metnini fareyle seçip eklentiyi yeniden açın (sayfa yapısı doğrulanamadı; bu durumu bildirin, seçici eklenir).
 
 ## Geliştirme
 
@@ -75,6 +108,6 @@ Testler yalnızca elle yazılmış yapay örnekler kullanır; gerçek ilan veris
 
 ## Durum
 
-- **Faz 1 (MVP):** yarı elle toplama, fiyat geçmişi, web arayüzü, Telegram hatırlatma ve özetleri. Kod tamam; iki haftalık veri birikimi (Kapı 1) bekleniyor.
-- **Sonra:** adil fiyat ve fırsat skoru, açıklama analizi (yerel LLM, Ollama Windows'a yerel kurulacak), PWA + Tailscale (Faz 2).
+- **Faz 1 (MVP):** yarı elle toplama, fiyat geçmişi, web arayüzü, Telegram hatırlatma ve özetleri.
+- **Faz 2 (Analiz):** adil piyasa değeri ve fırsat skoru, açıklama analizi (Ollama, qwen2.5:7b), satıcıya sorulacaklar (kural + isteğe bağlı bulut AI), piyasa panosu, PWA. Kapı 2 (fiyat modeli ve açıklama çıkarımı yeterince doğru mu) gerçek veriyle ölçülmeli: birkaç haftalık kayıttan sonra 20-30 ilanın açıklama analizini kendi okumanızla karşılaştırın.
 - Otomatik zamanlanmış tarama, bir site görünmez tarayıcıya izin verirse eklenebilir; doğrulamayı aşacak bir yöntem kullanılmayacak.

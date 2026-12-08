@@ -20,7 +20,8 @@ export default function FiyatGrafigi({ noktalar, sonGorulme }: { noktalar: Nokta
           <CartesianGrid stroke="#e3e7ee" vertical={false} />
           <XAxis dataKey="t" type="number" scale="time" domain={["dataMin", "dataMax"]}
             tickFormatter={(t) => gun(new Date(t).toISOString())} tick={{ fontSize: 12, fill: "#5b6475" }} />
-          <YAxis domain={["auto", "auto"]} width={80} tick={{ fontSize: 12, fill: "#5b6475" }}
+          <YAxis width={80} tick={{ fontSize: 12, fill: "#5b6475" }}
+            domain={[(d: number) => Math.floor((d * 0.97) / 1000) * 1000, (d: number) => Math.ceil((d * 1.03) / 1000) * 1000]}
             tickFormatter={(v: number) => v.toLocaleString("tr-TR")} />
           <Tooltip
             labelFormatter={(t) => new Date(Number(t)).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}

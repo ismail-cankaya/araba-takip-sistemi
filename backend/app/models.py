@@ -5,6 +5,7 @@ from sqlalchemy import (
     Boolean,
     Date,
     DateTime,
+    Float,
     ForeignKey,
     Integer,
     String,
@@ -134,3 +135,41 @@ class MarkaModelAgaci(Base):
     kaynak: Mapped[str] = mapped_column(String(20), primary_key=True)
     guncelleme: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     agac: Mapped[dict] = mapped_column(JSONB)
+
+
+class IlanDetayi(Base):
+    """Açıklamadan çıkarılan alanlar. Ham açıklama metni saklanmaz; yalnızca özeti (sha256)."""
+
+    __tablename__ = "ilan_detaylari"
+
+    ilan_id: Mapped[int] = mapped_column(ForeignKey("ilanlar.id", ondelete="CASCADE"), primary_key=True)
+    metin_ozeti: Mapped[str] = mapped_column(String(64))
+    alanlar: Mapped[dict] = mapped_column(JSONB, default=dict)
+    kaynak: Mapped[str] = mapped_column(String(60))  # kural | ollama:<model>
+    durum: Mapped[str] = mapped_column(String(10))  # bekliyor | tamam | hata
+    hata: Mapped[str | None] = mapped_column(Text)
+    zaman: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class Degerleme(Base):
+    __tablename__ = "degerlemeler"
+
+    ilan_id: Mapped[int] = mapped_column(ForeignKey("ilanlar.id", ondelete="CASCADE"), primary_key=True)
+    adil_deger: Mapped[int] = mapped_column(BigInteger)
+    alt: Mapped[int] = mapped_column(BigInteger)
+    ust: Mapped[int] = mapped_column(BigInteger)
+    sapma_yuzde: Mapped[float] = mapped_column(Float)
+    orneklem: Mapped[int] = mapped_column(Integer)
+    zaman: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class AiYaniti(Base):
+    __tablename__ = "ai_yanitlari"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    ilan_id: Mapped[int] = mapped_column(ForeignKey("ilanlar.id", ondelete="CASCADE"), index=True)
+    tur: Mapped[str] = mapped_column(String(30))
+    girdi_ozeti: Mapped[str] = mapped_column(String(64))
+    icerik: Mapped[dict] = mapped_column(JSONB)
+    model: Mapped[str] = mapped_column(String(100))
+    zaman: Mapped[datetime] = mapped_column(DateTime(timezone=True))

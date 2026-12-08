@@ -92,3 +92,9 @@ def test_mesaj_telegram_sinirini_asmaz():
     metin = bildirim.kayit_ozeti_metni(arama(), sonuc(yeni=[ilan(100 + i) for i in range(40)], dusen=dusen))
     assert len(metin) <= 4096
     assert "ve 50 ilan daha" in metin  # düşenler de 10 satırla sınırlı
+
+
+def test_telegram_satirinda_piyasa_farki():
+    metin = bildirim.kayit_ozeti_metni(arama(), sonuc(yeni=[ilan(1), ilan(2)]), sapmalar={1: -9.4})
+    assert "455.000 TL · Ankara · piyasanın %9 altında" in metin
+    assert metin.count("piyasa") == 1

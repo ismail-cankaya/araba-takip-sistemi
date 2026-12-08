@@ -32,3 +32,23 @@ vm.runInContext("sonuc = arabamOku();", sandbox);
 assert.ok(sandbox.sonuc.hata);
 fs.writeFileSync(process.argv[3], JSON.stringify(veri));
 console.log("okuyucular: tamam");
+
+// aciklamaOku: bilinen seçici, yoksa kullanıcının seçtiği metin, o da yoksa hata.
+function aciklamaCalistir(elemanlar, secim) {
+  const kutu = {
+    document: { querySelector: (s) => elemanlar[s] || null },
+    window: { getSelection: () => ({ toString: () => secim }) },
+  };
+  vm.createContext(kutu);
+  vm.runInContext(fs.readFileSync(__dirname + "/okuyucular.js", "utf8") + "\nsonuc = aciklamaOku();", kutu);
+  return kutu.sonuc;
+}
+const UZUN = "Aracım hatasız boyasız, tramer kaydı yoktur. Bakımları yetkili serviste yapıldı.";
+let a = aciklamaCalistir({ "#classifiedDescription": { innerText: "  " + UZUN + "  " } }, "");
+assert.strictEqual(a.metin, UZUN);
+a = aciklamaCalistir({}, UZUN);
+assert.strictEqual(a.metin, UZUN);
+assert.match(a.ozet, /Seçili metin/);
+a = aciklamaCalistir({ "#classifiedDescription": { innerText: "kısa" } }, "");
+assert.ok(a.hata && /seçip/.test(a.hata));
+console.log("aciklamaOku: tamam");
