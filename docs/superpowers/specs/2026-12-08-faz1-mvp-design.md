@@ -6,7 +6,7 @@
 
 İsmail araba arıyor ve her gün birkaç sitede aynı filtrelerle bakıyor. Sitelerin "bu ilan dün kaç liraydı, kaç gündür yayında, benim aramamda yeni ne var" sorularına cevabı yok. Faz 1'in işi, kendi tanımladığı aramalar için gördüğü ilanları biriktirmek, fiyat geçmişini tutmak ve yeni ilan / fiyat düşüşünü göstermek. Faz 2'deki adil fiyat ve fırsat skoru bu birikmiş geçmişe dayanır; bu yüzden Faz 1'in asıl başarı ölçütü **düzenli ve doğru veri birikmesi**dir (PLAN.md Kapı 1: en az iki haftalık geçmiş).
 
-İlk gerçek (test) araması: **benzin + LPG, en çok 500.000 TL, en çok 220.000 km**, marka/model serbest. "Az sorun çıkaran araba" yargısını sistem değil kullanıcı yapar.
+İlk gerçek (test) araması: **benzin + LPG, 2008 ve sonrası, en çok 500.000 TL, en çok 220.000 km**, marka/model serbest. "Az sorun çıkaran araba" yargısını sistem değil kullanıcı yapar.
 
 ## Keşif bulguları (8 Aralık 2026)
 
