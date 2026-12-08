@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.db import get_session
-from app import ai, sorular
+from app import ai, pazarlik, sorular
 from app import degerleme as dg
 from app.config import ayarlar
 from app.models import AiYaniti, Arama, AramaIlan, Degerleme, FiyatGoruntusu, Ilan, IlanDetayi
@@ -180,3 +180,11 @@ def ai_sorulari(ilan_id: int, session: Session = Depends(get_session)):
                              model=ayarlar.anthropic_model, zaman=simdi))
         session.commit()
     return soru_listesi(ilan_id, session)
+
+
+@router.get("/{ilan_id}/pazarlik")
+def pazarlik_onerisi(ilan_id: int, session: Session = Depends(get_session)) -> dict:
+    ilan = _getir(session, ilan_id)
+    detay = session.get(IlanDetayi, ilan.id)
+    return pazarlik.oneri(ilan, session.get(Degerleme, ilan.id), detay.alanlar if detay else None,
+                          datetime.now(timezone.utc))

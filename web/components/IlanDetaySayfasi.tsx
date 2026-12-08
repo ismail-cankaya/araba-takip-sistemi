@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import FiyatGrafigi from "@/components/FiyatGrafigi";
 import { AciklamaKarti, PiyasaKarti, SorularKarti } from "@/components/IlanAnalizi";
 import MaliyetKarti from "@/components/MaliyetKarti";
+import PazarlikKarti from "@/components/PazarlikKarti";
 import { api, type IlanDetay, sayi, tarihSaat, tl } from "@/lib/api";
 
 const ADLAR: Record<string, string> = {
@@ -55,6 +56,7 @@ export default function IlanDetaySayfasi({ id }: { id: string }) {
             </table>
           </div>
           <PiyasaKarti ilan={ilan} />
+          <PazarlikKarti id={ilan.id} />
           <AciklamaKarti ilan={ilan} />
           <SorularKarti id={ilan.id} />
           <MaliyetKarti id={ilan.id} />

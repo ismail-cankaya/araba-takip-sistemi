@@ -198,3 +198,7 @@ export type MaliyetAyarlari = {
   yuksek_km_esigi: number; yuksek_km_ek_bakim: number; lpg_bakim: number; muayene: number;
   deger_kaybi_orani: number;
 };
+
+export type PazarlikOnerisi = {
+  indirim_yuzde: number; acilis: number; hedef: number; vazgecme: number; gerekceler: string[];
+};
