@@ -1,6 +1,7 @@
 from urllib.parse import parse_qsl, urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Response
+from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -75,6 +76,18 @@ def eslesen(url: str, session: Session = Depends(get_session)):
         if any(_url_anahtari(l) == hedef for l in linkler):
             return {"arama_id": arama.id}
     return {"arama_id": None}
+
+
+class OnizlemeGirdi(BaseModel):
+    filtreler: AramaFiltreleri = AramaFiltreleri()
+
+
+@router.post("/onizleme")
+def onizleme(girdi: OnizlemeGirdi, session: Session = Depends(get_session)):
+    """Kaydetmeden önce: bu filtrelerden üretilecek arabam.com linkleri ve yerelde kalacak filtreler."""
+    gecici = Arama(filtreler=girdi.filtreler.model_dump(), linkler={})
+    return {"arabam_linkleri": arabam_linkleri(session, gecici),
+            "yerel_filtreler": arabam.yerel_filtreler(girdi.filtreler)}
 
 
 @router.post("", response_model=AramaCikti, status_code=201)

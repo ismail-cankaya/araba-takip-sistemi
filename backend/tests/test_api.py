@@ -169,3 +169,8 @@ def test_hatirlatma_isleri():
 def test_pasif_arama_hatirlatmasiz():
     sch = BackgroundScheduler(timezone="Europe/Istanbul")
     assert hatirlatmalari_yenile(sch, [_arama(1, aktif=False), _arama(2, bildirim=False)]) == []
+
+
+def test_link_onizleme(istemci):
+    r = istemci.post("/api/aramalar/onizleme", json={"filtreler": {**TEST_ARAMASI["filtreler"], "iller": ["ankara"]}})
+    assert r.json() == {"arabam_linkleri": [TEST_LINKI], "yerel_filtreler": ["iller"]}
