@@ -185,3 +185,16 @@ export function anahtar(s: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 }
+
+export type MaliyetKalemi = { anahtar: string; ad: string; tutar: number | null; aciklama: string };
+export type MaliyetOzeti = {
+  yillik_km: number; kalemler: MaliyetKalemi[]; yillik_toplam: number; aylik: number; km_basi: number; eksik: string[];
+};
+export type MaliyetAyarlari = {
+  yillik_km: number;
+  yakit_fiyatlari: { benzin: number; dizel: number; lpg: number };
+  tuketim: { benzin: number; dizel: number; lpg: number; hibrit: number };
+  lpg_benzin_orani: number; trafik_sigortasi: number; kasko_orani: number; bakim: number;
+  yuksek_km_esigi: number; yuksek_km_ek_bakim: number; lpg_bakim: number; muayene: number;
+  deger_kaybi_orani: number;
+};
