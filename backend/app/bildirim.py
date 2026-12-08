@@ -1,11 +1,14 @@
-"""Telegram mesajları. Bot ayarlanmamışsa hiçbir şey gönderilmez."""
+"""Bildirimler: Telegram (bot ayarlıysa) ve web push (abone cihaz varsa)."""
 
 import logging
 from datetime import datetime
 
 import httpx
+from sqlalchemy.orm import Session
 
+from app import push
 from app.config import ayarlar
+from app.db import SessionLocal
 from app.degerleme import piyasa_metni
 from app.kayit import YakalamaSonucu
 from app.models import Arama, Ilan
@@ -71,7 +74,26 @@ def hatirlatma_metni(arama: Arama, linkler: list[str], son_kayit: datetime | Non
     return "\n".join(satirlar)
 
 
-def gonder(metin: str) -> bool:
+def gonder(metin: str, session: Session | None = None) -> bool:
+    """Telegram'a ve push abonesi cihazlara gönderir; en az biri ulaştıysa True."""
+    telegram = _telegram(metin)
+    try:
+        satirlar = metin.split("\n", 1)
+        baslik, govde = satirlar[0][:120], (satirlar[1] if len(satirlar) > 1 else "")[:400]
+        if session is not None:
+            n = push.gonder(session, baslik, govde)
+            session.commit()
+        else:
+            with SessionLocal() as s:
+                n = push.gonder(s, baslik, govde)
+                s.commit()
+    except Exception as e:  # push hatası Telegram'ı ve çağıranı bozmasın
+        log.warning("Push bildirimi gönderilemedi: %s", type(e).__name__)
+        n = 0
+    return telegram or n > 0
+
+
+def _telegram(metin: str) -> bool:
     if not ayarlar.telegram_bot_token or not ayarlar.telegram_chat_id:
         return False
     try:

@@ -15,6 +15,7 @@ class Ayarlar(BaseSettings):
     ollama_model: str = "qwen2.5:7b"
     anthropic_api_key: str | None = None
     anthropic_model: str = "claude-opus-5-5"
+    vapid_konu: str = "mailto:bildirim@araba-takip.invalid"
 
 
 ayarlar = Ayarlar()
