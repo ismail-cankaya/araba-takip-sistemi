@@ -1,0 +1,11 @@
+.env
+backend/data/
+backend/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+.next/
+web/out/
+.playwright-mcp/
+.superpowers/

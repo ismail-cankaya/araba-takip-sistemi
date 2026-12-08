@@ -1,0 +1,15 @@
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Ayarlar(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    database_url: str = "postgresql+psycopg://araba:araba@127.0.0.1:5433/araba"
+    telegram_bot_token: str | None = None
+    telegram_chat_id: str | None = None
+    web_base_url: str = "http://127.0.0.1:3000"
+    hata_dizini: str = "data/hata_sayfalari"
+    saat_dilimi: str = "Europe/Istanbul"
+
+
+ayarlar = Ayarlar()

@@ -1,0 +1,136 @@
+from datetime import date, datetime
+
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    Date,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db import Base
+
+
+class Arama(Base):
+    __tablename__ = "aramalar"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    ad: Mapped[str] = mapped_column(String(200))
+    filtreler: Mapped[dict] = mapped_column(JSONB, default=dict)
+    # {"arabam_ozel": [...], "sahibinden": [...]}
+    linkler: Mapped[dict] = mapped_column(JSONB, default=dict)
+    saatler: Mapped[list] = mapped_column(JSONB, default=lambda: ["09:00", "20:00"])
+    bildirim: Mapped[bool] = mapped_column(Boolean, default=True)
+    aktif: Mapped[bool] = mapped_column(Boolean, default=True)
+    olusturma: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    guncelleme: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    yakalamalar: Mapped[list["Yakalama"]] = relationship(
+        back_populates="arama", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class Ilan(Base):
+    __tablename__ = "ilanlar"
+    __table_args__ = (UniqueConstraint("kaynak", "kaynak_ilan_no", name="uq_ilan_kaynak_no"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kaynak: Mapped[str] = mapped_column(String(20))
+    kaynak_ilan_no: Mapped[str] = mapped_column(String(40))
+    url: Mapped[str] = mapped_column(Text)
+    model_adi: Mapped[str | None] = mapped_column(String(300))
+    marka: Mapped[str | None] = mapped_column(String(100))
+    marka_anahtar: Mapped[str | None] = mapped_column(String(100), index=True)
+    model: Mapped[str | None] = mapped_column(String(100))
+    model_anahtar: Mapped[str | None] = mapped_column(String(100))
+    seri: Mapped[str | None] = mapped_column(String(200))
+    yil: Mapped[int | None] = mapped_column(Integer)
+    km: Mapped[int | None] = mapped_column(Integer)
+    yakit: Mapped[str | None] = mapped_column(String(20))
+    vites: Mapped[str | None] = mapped_column(String(20))
+    kasa: Mapped[str | None] = mapped_column(String(50))
+    renk: Mapped[str | None] = mapped_column(String(50))
+    il: Mapped[str | None] = mapped_column(String(100))
+    ilce: Mapped[str | None] = mapped_column(String(100))
+    satici_tipi: Mapped[str | None] = mapped_column(String(20))
+    resim_url: Mapped[str | None] = mapped_column(Text)
+    ilan_tarihi: Mapped[date | None] = mapped_column(Date)
+    ilk_gorulme: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    son_gorulme: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    son_fiyat: Mapped[int] = mapped_column(BigInteger)
+    takip: Mapped[bool] = mapped_column(Boolean, default=False)
+    ilgilenmiyorum: Mapped[bool] = mapped_column(Boolean, default=False)
+    notu: Mapped[str | None] = mapped_column(Text)
+
+    fiyatlar: Mapped[list["FiyatGoruntusu"]] = relationship(
+        back_populates="ilan",
+        cascade="all, delete-orphan",
+        order_by="FiyatGoruntusu.zaman",
+        passive_deletes=True,
+    )
+
+
+class FiyatGoruntusu(Base):
+    __tablename__ = "fiyat_goruntuleri"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    ilan_id: Mapped[int] = mapped_column(ForeignKey("ilanlar.id", ondelete="CASCADE"), index=True)
+    zaman: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    fiyat: Mapped[int] = mapped_column(BigInteger)
+
+    ilan: Mapped[Ilan] = relationship(back_populates="fiyatlar")
+
+
+class AramaIlan(Base):
+    __tablename__ = "arama_ilan"
+
+    arama_id: Mapped[int] = mapped_column(
+        ForeignKey("aramalar.id", ondelete="CASCADE"), primary_key=True
+    )
+    ilan_id: Mapped[int] = mapped_column(
+        ForeignKey("ilanlar.id", ondelete="CASCADE"), primary_key=True
+    )
+    ilk_eslesme: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    filtre_ici: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class Yakalama(Base):
+    __tablename__ = "yakalamalar"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    arama_id: Mapped[int] = mapped_column(
+        ForeignKey("aramalar.id", ondelete="CASCADE"), index=True
+    )
+    kaynak: Mapped[str] = mapped_column(String(20))
+    sayfa_url: Mapped[str] = mapped_column(Text)
+    sayfa_no: Mapped[int | None] = mapped_column(Integer)
+    site_toplam: Mapped[int | None] = mapped_column(Integer)
+    site_toplam_sayfa: Mapped[int | None] = mapped_column(Integer)
+    okunan: Mapped[int] = mapped_column(Integer, default=0)
+    yeni: Mapped[int] = mapped_column(Integer, default=0)
+    fiyat_degisen: Mapped[int] = mapped_column(Integer, default=0)
+    filtre_disi: Mapped[int] = mapped_column(Integer, default=0)
+    atlanan: Mapped[int] = mapped_column(Integer, default=0)
+    durum: Mapped[str] = mapped_column(String(10))  # tamam | hata
+    hata_turu: Mapped[str | None] = mapped_column(String(30))
+    hata_mesaji: Mapped[str | None] = mapped_column(Text)
+    zaman: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    arama: Mapped[Arama] = relationship(back_populates="yakalamalar")
+
+
+class MarkaModelAgaci(Base):
+    __tablename__ = "marka_model_agaci"
+
+    kaynak: Mapped[str] = mapped_column(String(20), primary_key=True)
+    guncelleme: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    agac: Mapped[dict] = mapped_column(JSONB)
