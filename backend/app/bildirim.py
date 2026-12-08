@@ -1,0 +1,77 @@
+"""Telegram mesajları. Bot ayarlanmamışsa hiçbir şey gönderilmez."""
+
+import logging
+from datetime import datetime
+
+import httpx
+
+from app.config import ayarlar
+from app.kayit import YakalamaSonucu
+from app.models import Arama, Ilan
+
+log = logging.getLogger(__name__)
+EN_COK_SATIR = 10
+
+
+def _binlik(n: int) -> str:
+    return f"{n:,}".replace(",", ".")
+
+
+def _ilan_satiri(i: Ilan) -> str:
+    parcalar = [i.model_adi or "?"]
+    if i.yil:
+        parcalar.append(str(i.yil))
+    if i.km is not None:
+        parcalar.append(f"{_binlik(i.km)} km")
+    parcalar.append(f"{_binlik(i.son_fiyat)} TL")
+    if i.il:
+        parcalar.append(i.il)
+    return " · ".join(parcalar) + f"\n{i.url}"
+
+
+def kayit_ozeti_metni(arama: Arama, sonuc: YakalamaSonucu) -> str | None:
+    if sonuc.ilk_kayit:
+        return f"{arama.ad} · ilk kayıt: {sonuc.yakalama.okunan} ilan kaydedildi"
+    yeniler = [i for i in sonuc.yeni_ilanlar if not i.ilgilenmiyorum]
+    dusenler = [d for d in sonuc.dusenler if not d[0].ilgilenmiyorum]
+    if not yeniler and not dusenler:
+        return None
+    bolumler = [arama.ad]
+    if yeniler:
+        satirlar = [f"{len(yeniler)} yeni ilan:"] + [_ilan_satiri(i) for i in yeniler[:EN_COK_SATIR]]
+        if len(yeniler) > EN_COK_SATIR:
+            satirlar.append(f"ve {len(yeniler) - EN_COK_SATIR} ilan daha: {ayarlar.web_base_url}/ilanlar?arama_id={arama.id}")
+        bolumler.append("\n".join(satirlar))
+    if dusenler:
+        satirlar = [f"Fiyatı düşen {len(dusenler)} ilan:"]
+        for ilan, eski, yeni in dusenler:
+            yuzde = f"{(eski - yeni) / eski * 100:.1f}".replace(".", ",")
+            satirlar.append(f"{ilan.model_adi}: {_binlik(eski)} → {_binlik(yeni)} TL (%{yuzde})\n{ilan.url}")
+        bolumler.append("\n".join(satirlar))
+    return "\n\n".join(bolumler)
+
+
+def hatirlatma_metni(arama: Arama, linkler: list[str], son_kayit: datetime | None, simdi: datetime) -> str:
+    if son_kayit is None:
+        durum = "henüz kayıt yok"
+    else:
+        saat = int((simdi - son_kayit).total_seconds() // 3600)
+        durum = f"son kayıt {saat} saat önce" if saat >= 1 else "son kayıt 1 saatten yeni"
+    satirlar = [f"{arama.ad}: bakma zamanı · {durum}", *linkler, f"{ayarlar.web_base_url}/aramalar/{arama.id}"]
+    return "\n".join(satirlar)
+
+
+def gonder(metin: str) -> bool:
+    if not ayarlar.telegram_bot_token or not ayarlar.telegram_chat_id:
+        return False
+    try:
+        r = httpx.post(
+            f"https://api.telegram.org/bot{ayarlar.telegram_bot_token}/sendMessage",
+            json={"chat_id": ayarlar.telegram_chat_id, "text": metin, "disable_web_page_preview": True},
+            timeout=15,
+        )
+        r.raise_for_status()
+        return True
+    except httpx.HTTPError as e:
+        log.warning("Telegram mesajı gönderilemedi: %s", type(e).__name__)
+        return False
