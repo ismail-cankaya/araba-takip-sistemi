@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Araba Fiyat Takip - Kaydet",
-  "version": "0.1.0",
-  "description": "Açık olan arabam.com / sahibinden.com sonuç sayfasını kendi bilgisayarınızdaki Araba Fiyat Takip sistemine kaydeder.",
+  "version": "0.2.0",
+  "description": "Açık olan arabam.com / sahibinden.com sonuç sayfasını ya da ilan açıklamasını kendi bilgisayarınızdaki Araba Fiyat Takip sistemine kaydeder.",
   "permissions": ["activeTab", "scripting", "storage"],
   "host_permissions": [
     "https://www.arabam.com/*",

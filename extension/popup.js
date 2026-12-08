@@ -13,6 +13,49 @@ function goster(id, metin, sinif = "") {
   el.className = `satir ${sinif}`;
 }
 
+function detaySayfasi(url) {
+  const yol = new URL(url).pathname;
+  return yol.startsWith("/ilan/");
+}
+
+function aciklamaOzeti(a) {
+  const p = [];
+  if (a.tramer_tutari) p.push(`tramer ${Number(a.tramer_tutari).toLocaleString("tr-TR")} TL`);
+  else if (a.hasar_kaydi === false) p.push("hasar kaydı yok");
+  else if (a.hasar_kaydi) p.push("hasar kaydı var");
+  if (a.agir_hasar) p.push("AĞIR HASAR");
+  if (a.degisen_parcalar && a.degisen_parcalar.length) p.push(`değişen: ${a.degisen_parcalar.join(", ")}`);
+  const boya = [...(a.boyali_parcalar || []), ...(a.lokal_boyali_parcalar || [])];
+  if (boya.length) p.push(`boyalı: ${boya.join(", ")}`);
+  else if (a.boyali_parcalar && a.degisen_parcalar && !a.degisen_parcalar.length) p.push("boyasız, değişensiz");
+  return p.length ? p.join(" · ") : "Açıklamada hasar bilgisi bulunamadı";
+}
+
+async function aciklamaModu(sekme, kaynak) {
+  $("arama").style.display = "none";
+  document.querySelector("label[for=arama]").style.display = "none";
+  $("kaydet").textContent = "Açıklamayı analiz et";
+  const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: sekme.id }, func: aciklamaOku });
+  if (!result || result.hata) {
+    goster("ozet", result ? result.hata : "Sayfa okunamadı.", "hata");
+    return;
+  }
+  goster("ozet", result.ozet, "soluk");
+  okunan = { mod: "aciklama", govde: { kaynak, sayfa_url: sekme.url, metin: result.metin } };
+  $("kaydet").disabled = false;
+}
+
+async function aciklamaGonder(api) {
+  goster("sonuc", "Analiz ediliyor… (ilk seferde 1-2 dakika sürebilir)");
+  const r = await fetch(`${api}/api/aciklamalar`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(okunan.govde),
+  });
+  const s = await r.json();
+  if (!r.ok) throw new Error(typeof s.detail === "string" ? s.detail : JSON.stringify(s.detail));
+  const not = s.durum === "tamam" ? "" : " (yerel model çalışmadı, yalnızca kural sonucu; tekrar deneyebilirsiniz)";
+  goster("sonuc", aciklamaOzeti(s.alanlar) + not, s.durum === "tamam" ? "tamam" : "hata");
+}
+
 function siteBul(url) {
   const host = new URL(url).hostname;
   if (host.endsWith("arabam.com")) return "arabam";
@@ -48,6 +91,10 @@ async function baslat() {
     return;
   }
   goster("site", kaynak === "arabam" ? "arabam.com" : "sahibinden.com");
+  if (detaySayfasi(sekme.url)) {
+    await aciklamaModu(sekme, kaynak);
+    return;
+  }
 
   const [{ result }] = await chrome.scripting.executeScript({
     target: { tabId: sekme.id },
@@ -78,6 +125,15 @@ async function baslat() {
 async function kaydet() {
   const api = await apiAdresi();
   $("kaydet").disabled = true;
+  if (okunan.mod === "aciklama") {
+    try {
+      await aciklamaGonder(api);
+    } catch (e) {
+      goster("sonuc", `Hata: ${e.message}`, "hata");
+      $("kaydet").disabled = false;
+    }
+    return;
+  }
   goster("sonuc", "Kaydediliyor…");
   try {
     const r = await fetch(`${api}/api/yakalamalar`, {

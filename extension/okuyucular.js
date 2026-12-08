@@ -53,3 +53,19 @@ function sahibindenOku() {
     ozet: `${satir} ilan`,
   };
 }
+
+/** İlan detay sayfası: yalnızca açıklama metni (satıcı adı, telefon, başlık alınmaz).
+ *  Bilinen bir açıklama kutusu bulunamazsa kullanıcının fareyle seçtiği metin kullanılır. */
+function aciklamaOku() {
+  const SECICILER = ["#classifiedDescription", "#tab-description", ".tab-description",
+    ".description-content", ".classified-description", "[data-testid='description']"];
+  for (const s of SECICILER) {
+    let el = null;
+    try { el = document.querySelector(s); } catch (e) { continue; }
+    const t = el ? String(el.innerText || el.textContent || "").trim() : "";
+    if (t.length >= 20) return { metin: t.slice(0, 20000), ozet: `Açıklama bulundu (${t.length} karakter)` };
+  }
+  const secim = String(window.getSelection ? window.getSelection() : "").trim();
+  if (secim.length >= 20) return { metin: secim.slice(0, 20000), ozet: `Seçili metin (${secim.length} karakter)` };
+  return { hata: "Açıklama bulunamadı. Açıklama metnini fareyle seçip eklentiyi yeniden açın." };
+}
