@@ -48,4 +48,36 @@ def test_api_modeller_ve_ozet(istemci, pazar):
                            "model_anahtar": "clio", "adet": 4}
     r = istemci.get("/api/piyasa", params={"marka_anahtar": "renault", "model_anahtar": "clio"})
     assert r.status_code == 200 and r.json()["kalkan_adet"] == 1
+    assert r.json()["egilim"]["durum"] in ("yetersiz", "yatay", "dusuyor", "yukseliyor")
     assert istemci.get("/api/piyasa", params={"marka_anahtar": "yok", "model_anahtar": "yok"}).json()["aktif_adet"] == 0
+
+
+def _haftalar(medyanlar, adet=20):
+    from datetime import date, timedelta
+    bas = date(2026, 10, 5)
+    return [{"hafta": bas + timedelta(weeks=n), "medyan": m, "adet": adet + n} for n, m in enumerate(medyanlar)]
+
+
+def test_egilim_dusen():
+    e = piyasa.egilim(_haftalar([500000 * 0.99 ** n for n in range(8)]))
+    assert e["durum"] == "dusuyor" and e["aylik_yuzde"] == pytest.approx(-4.3, abs=0.3)
+    assert e["adet_degisim"] == 7 and "beklemek" in e["yorum"]
+
+
+def test_egilim_yatay_ve_yukselen():
+    assert piyasa.egilim(_haftalar([400000, 401000, 399000, 400000, 400500, 399500]))["durum"] == "yatay"
+    assert piyasa.egilim(_haftalar([400000 * 1.01 ** n for n in range(6)]))["durum"] == "yukseliyor"
+
+
+def test_egilim_yetersiz():
+    e = piyasa.egilim(_haftalar([400000] * 5))
+    assert e["durum"] == "yetersiz" and e["aylik_yuzde"] is None and "6 hafta" in e["yorum"]
+
+
+def test_egilim_az_ilanli_haftalar_sayilmaz():
+    h = _haftalar([400000] * 8)
+    h[0]["medyan"], h[0]["adet"] = 250000, 2  # tek bir eski ucuz ilan
+    h[1]["medyan"], h[1]["adet"] = 260000, 3
+    e = piyasa.egilim(h)
+    assert e["durum"] == "yatay" and e["hafta_sayisi"] == 6
+    assert piyasa.egilim([{**x, "adet": 2} for x in _haftalar([400000] * 8)])["durum"] == "yetersiz"

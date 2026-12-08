@@ -6,6 +6,8 @@ Yarı elle toplamada her sayfa her gün okunmadığından "kalktı" bir tahmindi
 from datetime import date, datetime, time, timedelta, timezone
 from statistics import median
 
+import numpy as np
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
@@ -13,6 +15,9 @@ from app.models import Degerleme, Ilan
 
 KALKTI = timedelta(days=14)
 HAFTA_SAYISI = 26
+EGILIM_HAFTA = 8
+EGILIM_MIN = 6
+HAFTA_MIN_ILAN = 5
 
 
 def _pazartesi(g: date) -> date:
@@ -22,6 +27,31 @@ def _pazartesi(g: date) -> date:
 def _fiyat(ilan: Ilan, an: datetime) -> int:
     once = [f.fiyat for f in ilan.fiyatlar if f.zaman <= an]
     return once[-1] if once else (ilan.fiyatlar[0].fiyat if ilan.fiyatlar else ilan.son_fiyat)
+
+
+def egilim(haftalik: list[dict]) -> dict:
+    """Son 8 haftanın medyanlarına log-doğrusal eğim: aylık % değişim ve kısa yorum."""
+    son = [h for h in haftalik[-EGILIM_HAFTA:] if h["adet"] >= HAFTA_MIN_ILAN]  # az ilanlı hafta yanıltır
+    if len(son) < EGILIM_MIN:
+        return {"durum": "yetersiz", "aylik_yuzde": None, "adet_degisim": None, "hafta_sayisi": len(son),
+                "yorum": (f"Eğilim için en az {EGILIM_MIN} haftalık veri gerekiyor (şu an {len(son)} hafta; "
+                          f"en az {HAFTA_MIN_ILAN} ilanı olan haftalar sayılır).")}
+    x = np.array([(h["hafta"] - son[0]["hafta"]).days / 7 for h in son])
+    y = np.log(np.array([h["medyan"] for h in son], dtype=float))
+    egim = float(np.polyfit(x, y, 1, w=np.sqrt([h["adet"] for h in son]))[0])
+    aylik = round((np.exp(egim * 4.345) - 1) * 100, 1)
+    adet = son[-1]["adet"] - son[0]["adet"]
+    if abs(aylik) < 1:
+        durum, yorum = "yatay", "Fiyatlar yatay; beklemenin belirgin bir avantajı görünmüyor."
+    elif aylik < 0:
+        durum, yorum = "dusuyor", (f"Medyan ilan fiyatı ayda yaklaşık %{str(abs(aylik)).replace(".", ",")} düşüyor; acele etmeyip "
+                                    "beklemek avantajlı olabilir.")
+    else:
+        durum, yorum = "yukseliyor", (f"Medyan ilan fiyatı ayda yaklaşık %{str(aylik).replace(".", ",")} artıyor; beklemek "
+                                       "pahalıya gelebilir.")
+    if adet:
+        yorum += f" Yayındaki ilan sayısı {abs(adet)} {'arttı' if adet > 0 else 'azaldı'}."
+    return {"durum": durum, "aylik_yuzde": aylik, "adet_degisim": adet, "hafta_sayisi": len(son), "yorum": yorum}
 
 
 def ozet(session: Session, marka_anahtar: str, model_anahtar: str, simdi: datetime | None = None) -> dict:
@@ -51,6 +81,7 @@ def ozet(session: Session, marka_anahtar: str, model_anahtar: str, simdi: dateti
         "aktif_adet": len(aktif),
         "medyan_fiyat": int(median(i.son_fiyat for i, _ in aktif)) if aktif else None,
         "haftalik": haftalik,
+        "egilim": egilim(haftalik),
         "kalkan_adet": len(kalkan),
         "ortalama_yayin_gun": round(sum(sureler) / len(sureler)) if sureler else None,
         "dagilim": [{"ilan_id": i.id, "yil": i.yil, "km": i.km, "fiyat": i.son_fiyat,

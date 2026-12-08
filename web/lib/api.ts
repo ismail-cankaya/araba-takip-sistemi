@@ -101,6 +101,7 @@ export type PiyasaOzeti = {
   aktif_adet: number;
   medyan_fiyat: number | null;
   haftalik: { hafta: string; medyan: number; adet: number }[];
+  egilim: { durum: "yetersiz" | "yatay" | "dusuyor" | "yukseliyor"; aylik_yuzde: number | null; adet_degisim: number | null; hafta_sayisi: number; yorum: string };
   kalkan_adet: number;
   ortalama_yayin_gun: number | null;
   dagilim: { ilan_id: number; yil: number | null; km: number | null; fiyat: number; sapma_yuzde: number | null }[];
@@ -197,4 +198,20 @@ export type MaliyetAyarlari = {
   lpg_benzin_orani: number; trafik_sigortasi: number; kasko_orani: number; bakim: number;
   yuksek_km_esigi: number; yuksek_km_ek_bakim: number; lpg_bakim: number; muayene: number;
   deger_kaybi_orani: number;
+};
+
+export type PazarlikOnerisi = {
+  indirim_yuzde: number; acilis: number; hedef: number; vazgecme: number; gerekceler: string[];
+};
+
+export type SaticiSonucu =
+  | { yeterli: false; orneklem: number; gereken: number }
+  | {
+      yeterli: true; orneklem: number; adil_deger: number; alt: number; ust: number; fiyat: number | null;
+      sapma_yuzde: number; tahmini_gun: number | null; gun_orneklem: number; benzer_aktif: number; daha_ucuz_benzer: number;
+    };
+
+export type RaporSonucu = {
+  id: number; tur: "tramer" | "ekspertiz"; yorumlar: string[]; kaynak: string; durum: string; zaman: string;
+  alanlar: { toplam_tramer: number | null; km: number | null; parcalar: { parca: string; durum: string }[] };
 };

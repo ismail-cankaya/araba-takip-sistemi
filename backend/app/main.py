@@ -33,5 +33,5 @@ app.add_middleware(
     allow_headers=["*"],
 )
 for r in (aciklamalar.router, aramalar.router, ilanlar.router, yakalamalar.router, meta.router, piyasa.router,
-          maliyet.router):
+          maliyet.router, piyasa.satici_router):
     app.include_router(r)

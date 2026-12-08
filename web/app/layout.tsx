@@ -24,6 +24,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             <Link href="/aramalar">Aramalar</Link>
             <Link href="/kayitlar">Kayıtlar</Link>
             <Link href="/maliyet">Maliyet</Link>
+            <Link href="/satici">Satarsam</Link>
           </nav>
         </header>
         <main>{children}</main>
