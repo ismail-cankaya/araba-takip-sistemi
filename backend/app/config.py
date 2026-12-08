@@ -13,6 +13,8 @@ class Ayarlar(BaseSettings):
     degerleme_min_ornek: int = 30
     ollama_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen2.5:7b"
+    anthropic_api_key: str | None = None
+    anthropic_model: str = "claude-opus-5-5"
 
 
 ayarlar = Ayarlar()

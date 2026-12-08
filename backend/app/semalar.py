@@ -167,3 +167,9 @@ class IlanGuncelle(BaseModel):
     takip: bool | None = None
     ilgilenmiyorum: bool | None = None
     notu: str | None = None
+
+
+class SoruListesi(BaseModel):
+    kural: list[str]
+    ai: list[str] | None
+    ai_kullanilabilir: bool

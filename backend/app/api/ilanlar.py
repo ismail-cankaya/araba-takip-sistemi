@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
@@ -6,11 +7,13 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.db import get_session
+from app import ai, sorular
 from app import degerleme as dg
 from app.config import ayarlar
-from app.models import Arama, AramaIlan, Degerleme, FiyatGoruntusu, Ilan, IlanDetayi
+from app.models import AiYaniti, Arama, AramaIlan, Degerleme, FiyatGoruntusu, Ilan, IlanDetayi
 from app.semalar import (
     AciklamaBilgi, AramaKisa, DegerlemeBilgi, DegerlemeYetersiz, FiyatNoktasi, IlanDetay, IlanGuncelle, IlanListesi, IlanOzet,
+    SoruListesi,
 )
 
 router = APIRouter(prefix="/api/ilanlar", tags=["ilanlar"])
@@ -134,3 +137,46 @@ def guncelle(ilan_id: int, girdi: IlanGuncelle, session: Session = Depends(get_s
         setattr(ilan, ad, deger)
     session.commit()
     return _detay(session, ilan)
+
+
+def _soru_girdisi(session: Session, ilan: Ilan, simdi: datetime):
+    detay = session.get(IlanDetayi, ilan.id)
+    d = session.get(Degerleme, ilan.id)
+    alanlar = detay.alanlar if detay else None
+    girdi = sorular.ai_girdisi(ilan, alanlar, d, simdi)
+    return alanlar, d, girdi, sorular.girdi_ozeti(girdi)
+
+
+def _ai_kaydi(session: Session, ilan_id: int, ozet: str) -> AiYaniti | None:
+    return session.scalar(select(AiYaniti).where(
+        AiYaniti.ilan_id == ilan_id, AiYaniti.tur == "sorular", AiYaniti.girdi_ozeti == ozet,
+    ).order_by(AiYaniti.zaman.desc()).limit(1))
+
+
+@router.get("/{ilan_id}/sorular", response_model=SoruListesi)
+def soru_listesi(ilan_id: int, session: Session = Depends(get_session)):
+    ilan = _getir(session, ilan_id)
+    simdi = datetime.now(timezone.utc)
+    alanlar, d, _, ozet = _soru_girdisi(session, ilan, simdi)
+    kayit = _ai_kaydi(session, ilan.id, ozet)
+    return SoruListesi(kural=sorular.kural_sorulari(ilan, alanlar, d, simdi),
+                       ai=kayit.icerik["sorular"] if kayit else None, ai_kullanilabilir=ai.yapilandirildi())
+
+
+@router.post("/{ilan_id}/sorular/ai", response_model=SoruListesi)
+def ai_sorulari(ilan_id: int, session: Session = Depends(get_session)):
+    if not ai.yapilandirildi():
+        raise HTTPException(503, "Bulut AI kapalı: .env dosyasına ANTHROPIC_API_KEY ekleyin.")
+    ilan = _getir(session, ilan_id)
+    simdi = datetime.now(timezone.utc)
+    alanlar, d, girdi, ozet = _soru_girdisi(session, ilan, simdi)
+    if _ai_kaydi(session, ilan.id, ozet) is None:
+        try:
+            yanit = ai.json_iste(sorular.AI_SISTEM, json.dumps(girdi, ensure_ascii=False, default=str), sorular.AI_SEMA)
+        except Exception as e:
+            raise HTTPException(502, f"Bulut AI yanıt vermedi: {type(e).__name__}")
+        liste = [str(x).strip() for x in yanit.get("sorular", []) if str(x).strip()][:8]
+        session.add(AiYaniti(ilan_id=ilan.id, tur="sorular", girdi_ozeti=ozet, icerik={"sorular": liste},
+                             model=ayarlar.anthropic_model, zaman=simdi))
+        session.commit()
+    return soru_listesi(ilan_id, session)
