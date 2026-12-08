@@ -1,3 +1,4 @@
+import BildirimAyari from "@/components/BildirimAyari";
 import { api, sayi, tarihSaat, type Yakalama } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +14,7 @@ export default async function Sayfa() {
   return (
     <>
       <h1>Kayıtlar</h1>
+      <BildirimAyari />
       {hata && <p className="hata">{hata}</p>}
       {!hata && kayitlar.length === 0 && <div className="kart soluk">Henüz kayıt yok. Eklenti kurulumu aşağıda.</div>}
       {kayitlar.length > 0 && (

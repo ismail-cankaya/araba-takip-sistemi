@@ -199,3 +199,20 @@ class RaporAnalizi(Base):
     durum: Mapped[str] = mapped_column(String(20))
     hata: Mapped[str | None] = mapped_column(Text)
     zaman: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class SistemAnahtari(Base):
+    __tablename__ = "sistem_anahtarlari"
+
+    ad: Mapped[str] = mapped_column(String(50), primary_key=True)
+    deger: Mapped[str] = mapped_column(Text)
+
+
+class PushAboneligi(Base):
+    __tablename__ = "push_abonelikleri"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    endpoint: Mapped[str] = mapped_column(Text, unique=True)
+    p256dh: Mapped[str] = mapped_column(String(200))
+    auth: Mapped[str] = mapped_column(String(100))
+    zaman: Mapped[datetime] = mapped_column(DateTime(timezone=True))
