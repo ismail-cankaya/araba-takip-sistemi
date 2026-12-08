@@ -78,17 +78,21 @@ def mtv(cc: int | None, model_yili: int | None, yil: int, tablolar: dict) -> int
     return tablo[satir][sutun]
 
 
+def _o(x: float) -> str:
+    return f"{x:g}".replace(".", ",")
+
+
 def _yakit(ilan: Ilan, a: dict, km: int) -> tuple[int | None, str]:
     f, t = a["yakit_fiyatlari"], a["tuketim"]
     y = ilan.yakit
     if y == "benzin_lpg":
         b = a["lpg_benzin_orani"]
         tutar = km * (1 - b) / 100 * t["lpg"] * f["lpg"] + km * b / 100 * t["benzin"] * f["benzin"]
-        return round(tutar), f"LPG {t['lpg']} L/100 km, yolun %{round(b * 100)}'u benzinle"
+        return round(tutar), f"LPG {_o(t['lpg'])} L/100 km, yolun %{round(b * 100)}'u benzinle"
     if y in ("benzin", "dizel"):
-        return round(km / 100 * t[y] * f[y]), f"{t[y]} L/100 km × {f[y]} TL"
+        return round(km / 100 * t[y] * f[y]), f"{_o(t[y])} L/100 km × {_o(f[y])} TL"
     if y == "hibrit":
-        return round(km / 100 * t["hibrit"] * f["benzin"]), f"{t['hibrit']} L/100 km benzin"
+        return round(km / 100 * t["hibrit"] * f["benzin"]), f"{_o(t['hibrit'])} L/100 km benzin"
     return None, "yakıt türü için hesap yok"
 
 
@@ -114,7 +118,7 @@ def hesapla(ilan: Ilan, ayarlar: dict, simdi: datetime, yillik_km: int | None = 
         {"anahtar": "yakit", "ad": "Yakıt", "tutar": yakit, "aciklama": yakit_not},
         {"anahtar": "trafik", "ad": "Trafik sigortası", "tutar": a["trafik_sigortasi"], "aciklama": "tahmini"},
         {"anahtar": "kasko", "ad": "Kasko", "tutar": round(fiyat * a["kasko_orani"]),
-         "aciklama": f"araç değerinin %{a['kasko_orani'] * 100:g}'i, tahmini"},
+         "aciklama": f"araç değerinin %{_o(a['kasko_orani'] * 100)}'i, tahmini"},
         {"anahtar": "bakim", "ad": "Bakım", "tutar": bakim, "aciklama": " + ".join(bakim_not)},
         {"anahtar": "muayene", "ad": "Muayene", "tutar": a["muayene"], "aciklama": "2 yılda bir, yıllığa bölünmüş"},
     ]

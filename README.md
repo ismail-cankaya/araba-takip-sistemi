@@ -17,6 +17,7 @@ Ayrıntılı plan: [PLAN.md](PLAN.md) · Faz 1 tasarımı: [docs/superpowers/spe
    - **Açıklama analizi:** ilgilendiğiniz ilanın sayfasını açıp eklentiye tıklayın, **Açıklamayı analiz et** deyin. Hasar/tramer, boyalı ve değişen parçalar, takas/acil/pazarlık bilgisi bilgisayarınızdaki yerel modelle (Ollama) çıkarılır. Açıklama metninin kendisi saklanmaz, telefon numaraları modele bile gitmez.
    - **Satıcıya sorulacaklar:** ilan detayında araca göre (LPG, yüksek km, tramer, fiyat düşüşü…) soru listesi. `.env`'e `ANTHROPIC_API_KEY` eklerseniz düğmeyle bulut modelinden araca özel ek sorular da istenebilir; buluta yalnızca araç özellikleri ve fiyat bilgisi gider.
    - **Piyasa sayfası:** model seçip haftalık medyan ilan fiyatını, yayındaki ilan sayısını ve tahmini yayında kalma süresini görürsünüz.
+6. **Yıllık sahip olma maliyeti (Faz 3):** ilan detayında MTV (2026 tarifesi, motor hacmi ilan adından), yakıt (LPG'li araçta LPG + biraz benzin), trafik sigortası, kasko, bakım (yüksek km ve LPG bakımı dahil) ve muayene toplanır; aylık ve km başı maliyet gösterilir. Yıllık km'yi kartta değiştirebilirsiniz. Yakıt fiyatı, tüketim, sigorta ve bakım varsayımlarını **Maliyet** sayfasından kendi değerlerinizle güncelleyin; varsayılanlar tahminidir.
 
 Eklenti yalnızca siz tıkladığınızda ve yalnızca ekranda açık olan sayfayı okur. Kendi başına sayfa açmaz, tıklamaz, arka planda istek atmaz. Satıcı adı, telefon, plaka, galeri adı ve ilan başlığı saklanmaz.
 
@@ -110,4 +111,5 @@ Testler yalnızca elle yazılmış yapay örnekler kullanır; gerçek ilan veris
 
 - **Faz 1 (MVP):** yarı elle toplama, fiyat geçmişi, web arayüzü, Telegram hatırlatma ve özetleri.
 - **Faz 2 (Analiz):** adil piyasa değeri ve fırsat skoru, açıklama analizi (Ollama, qwen2.5:7b), satıcıya sorulacaklar (kural + isteğe bağlı bulut AI), piyasa panosu, PWA. Kapı 2 (fiyat modeli ve açıklama çıkarımı yeterince doğru mu) gerçek veriyle ölçülmeli: birkaç haftalık kayıttan sonra 20-30 ilanın açıklama analizini kendi okumanızla karşılaştırın.
+- **Faz 3 (Karar desteği):** toplam sahip olma maliyeti tamam. Sırada "ne zaman almalıyım" (mevsimsellik için en az birkaç aylık veri gerekir).
 - Otomatik zamanlanmış tarama, bir site görünmez tarayıcıya izin verirse eklenebilir; doğrulamayı aşacak bir yöntem kullanılmayacak.
