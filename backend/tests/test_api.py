@@ -223,3 +223,15 @@ def test_gece_degerleme_isi():
     zamanlayici.gece_isini_kur(sch)
     is_ = sch.get_job("degerleme-gece")
     assert is_ is not None and "hour='4'" in str(is_.trigger)
+
+
+def test_degerleme_hatasi_kaydi_bozmaz(istemci, arama_id, monkeypatch):
+    from app import degerleme
+
+    def patla(*a, **k):
+        raise ValueError("SVD did not converge")
+
+    monkeypatch.setattr(degerleme, "degerle", patla)
+    s = kaydet(istemci, arama_id, [arabam_lpg(1)])
+    assert s["durum"] == "tamam" and s["yeni"] == 1
+    assert istemci.get("/api/ilanlar").json()["toplam"] == 1

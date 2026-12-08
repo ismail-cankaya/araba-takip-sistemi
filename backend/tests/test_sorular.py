@@ -108,3 +108,9 @@ def test_json_iste_istek_ve_yanit(monkeypatch):
     monkeypatch.setattr(ai, "istemci", lambda: _sahte_anthropic("refusal", "", istekler))
     with pytest.raises(ai.AiHatasi):
         ai.json_iste("s", "k", sorular.AI_SEMA)
+
+
+def test_ai_onbellegi_gun_gectikce_bozulmaz():
+    g = {"arac": {"marka": "Renault"}, "fiyat_tl": 1, "yayinda_gun_en_az": 3}
+    assert sorular.girdi_ozeti(g) == sorular.girdi_ozeti({**g, "yayinda_gun_en_az": 9})
+    assert sorular.girdi_ozeti(g) != sorular.girdi_ozeti({**g, "fiyat_tl": 2})

@@ -64,6 +64,8 @@ def ai_girdisi(ilan: Ilan, detay: dict | None, d: Degerleme | None, simdi: datet
 
 
 def girdi_ozeti(girdi: dict) -> str:
+    """Önbellek anahtarı; yalnızca gün geçmesiyle değişen alan dışarıda tutulur."""
+    girdi = {k: v for k, v in girdi.items() if k != "yayinda_gun_en_az"}
     return hashlib.sha256(json.dumps(girdi, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()
 
 

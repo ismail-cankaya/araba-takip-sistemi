@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -8,6 +10,7 @@ from app.kayit import yakalama_isle
 from app.models import Arama, Degerleme, Ilan, Yakalama
 from app.semalar import YakalamaCikti, YakalamaGirdi, YakalamaSatiri
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/yakalamalar", tags=["yakalamalar"])
 
 
@@ -23,7 +26,11 @@ def kaydet(girdi: YakalamaGirdi, arka: BackgroundTasks, session: Session = Depen
             select(Ilan.marka_anahtar, Ilan.model_anahtar).distinct()
             .where(Ilan.son_gorulme == sonuc.yakalama.zaman, Ilan.marka_anahtar.is_not(None),
                    Ilan.model_anahtar.is_not(None)))}
-        degerleme.degerle(session, gruplar)
+        try:
+            with session.begin_nested():
+                degerleme.degerle(session, gruplar)
+        except Exception:  # değerleme hatası kaydı bozmasın; gece yeniden denenir
+            log.exception("değerleme başarısız")
         sapmalar = {iid: sapma for iid, sapma in session.execute(
             select(Degerleme.ilan_id, Degerleme.sapma_yuzde).where(
                 Degerleme.ilan_id.in_([i.id for i in sonuc.yeni_ilanlar])))}
