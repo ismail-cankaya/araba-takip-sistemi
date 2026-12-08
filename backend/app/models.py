@@ -173,3 +173,13 @@ class AiYaniti(Base):
     icerik: Mapped[dict] = mapped_column(JSONB)
     model: Mapped[str] = mapped_column(String(100))
     zaman: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class MaliyetAyari(Base):
+    """Tek satırlık ayar tablosu: kullanıcının değiştirdiği maliyet varsayımları."""
+
+    __tablename__ = "maliyet_ayarlari"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    degerler: Mapped[dict] = mapped_column(JSONB)
+    zaman: Mapped[datetime] = mapped_column(DateTime(timezone=True))
