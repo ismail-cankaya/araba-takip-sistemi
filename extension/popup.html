@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <h1>Araba Fiyat Takip</h1>
+  <div id="site" class="satir">Sayfa okunuyor…</div>
+  <div id="ozet" class="satir soluk"></div>
+  <label for="arama">Arama</label>
+  <select id="arama" disabled></select>
+  <button id="kaydet" disabled>Kaydet</button>
+  <div id="sonuc" class="satir"></div>
+  <details>
+    <summary>Ayarlar</summary>
+    <label for="api">Sistem adresi</label>
+    <input id="api" type="text">
+    <button id="apiKaydet" class="ikincil">Adresi kaydet</button>
+  </details>
+  <script src="okuyucular.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

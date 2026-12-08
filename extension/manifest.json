@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Araba Fiyat Takip - Kaydet",
+  "version": "0.1.0",
+  "description": "Açık olan arabam.com / sahibinden.com sonuç sayfasını kendi bilgisayarınızdaki Araba Fiyat Takip sistemine kaydeder.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": [
+    "https://www.arabam.com/*",
+    "https://www.sahibinden.com/*",
+    "http://127.0.0.1:8000/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Sayfayı kaydet",
+    "default_icon": {"16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png"}
+  },
+  "icons": {"16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png"}
+}

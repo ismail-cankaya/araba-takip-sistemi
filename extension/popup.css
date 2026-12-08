@@ -1,0 +1,12 @@
+body { font: 13px/1.4 system-ui, sans-serif; width: 320px; margin: 12px; color: #1d2433; }
+h1 { font-size: 15px; margin: 0 0 8px; }
+.satir { margin: 6px 0; }
+.soluk { color: #5b6475; }
+label { display: block; margin-top: 8px; font-weight: 600; }
+select, input { width: 100%; box-sizing: border-box; padding: 5px; margin-top: 4px; }
+button { width: 100%; margin-top: 10px; padding: 8px; border: 0; border-radius: 6px; background: #1f6feb; color: #fff; font-weight: 600; cursor: pointer; }
+button:disabled { background: #a9b4c4; cursor: default; }
+button.ikincil { background: #e7ebf1; color: #1d2433; }
+.hata { color: #b42318; }
+.tamam { color: #067647; }
+details { margin-top: 12px; }
