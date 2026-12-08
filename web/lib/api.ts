@@ -66,12 +66,44 @@ export type IlanOzet = {
   yeni: boolean;
   takip: boolean;
   ilgilenmiyorum: boolean;
+  adil_deger: number | null;
+  sapma_yuzde: number | null;
+};
+
+export type AciklamaAlanlari = {
+  hasar_kaydi: boolean | null;
+  tramer_tutari: number | null;
+  agir_hasar: boolean | null;
+  boyali_parcalar: string[] | null;
+  lokal_boyali_parcalar: string[] | null;
+  degisen_parcalar: string[] | null;
+  ekspertiz_var: boolean | null;
+  takas: boolean | null;
+  acil: boolean | null;
+  pazarlik: boolean | null;
+  sinyaller: string[];
 };
 
 export type IlanDetay = IlanOzet & {
   notu: string | null;
   fiyat_gecmisi: { zaman: string; fiyat: number }[];
   aramalar: { id: number; ad: string }[];
+  degerleme: { adil_deger: number; alt: number; ust: number; sapma_yuzde: number; orneklem: number; uyari: string | null } | null;
+  degerleme_yetersiz: { orneklem: number; gereken: number } | null;
+  aciklama: { durum: string; kaynak: string; alanlar: AciklamaAlanlari; hata: string | null; zaman: string } | null;
+};
+
+export type SoruListesi = { kural: string[]; ai: string[] | null; ai_kullanilabilir: boolean };
+
+export type ModelSatiri = { marka: string | null; model: string | null; marka_anahtar: string; model_anahtar: string; adet: number };
+
+export type PiyasaOzeti = {
+  aktif_adet: number;
+  medyan_fiyat: number | null;
+  haftalik: { hafta: string; medyan: number; adet: number }[];
+  kalkan_adet: number;
+  ortalama_yayin_gun: number | null;
+  dagilim: { ilan_id: number; yil: number | null; km: number | null; fiyat: number; sapma_yuzde: number | null }[];
 };
 
 export type IlanListesi = { toplam: number; ogeler: IlanOzet[] };

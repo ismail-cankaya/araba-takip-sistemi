@@ -34,10 +34,11 @@ def test_lpg_sorulari(session):
 def test_tramer_biliniyorsa_sorulmaz(session):
     ilan = ilan_ekle(session, 1, fiyat=400000)
     assert "tramer" in metin(sorular.kural_sorulari(ilan, None, None, SIMDI)).lower()
-    detay = {"hasar_kaydi": True, "tramer_tutari": 12500, "degisen_parcalar": ["kaput"]}
+    detay = {"hasar_kaydi": True, "tramer_tutari": 12500, "degisen_parcalar": ["kaput"],
+             "lokal_boyali_parcalar": ["sol ön çamurluk"]}
     s = metin(sorular.kural_sorulari(ilan, detay, None, SIMDI))
     assert "Tramer kaydı var mı" not in s
-    assert "12.500 TL" in s and "kaput" in s
+    assert "12.500 TL" in s and "kaput" in s and "sol ön çamurluk" in s
 
 
 def test_fiyat_dususunde_pazarlik_sorusu(session):

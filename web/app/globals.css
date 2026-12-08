@@ -58,7 +58,17 @@ tr.soluk-satir { opacity: .55; }
 .ozellikler dd { margin: 0; }
 .iki-sutun { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
 .sayfalama { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 12px; }
+.rozet.piyasa-ucuz { background: var(--yesil-zemin); color: var(--yesil); }
+.rozet.piyasa-pahali { background: #fdecec; color: var(--kirmizi); }
+.rozet.piyasa-normal { background: #eef2f7; color: var(--soluk); }
+.uyari-kutu { background: #fff4e5; border: 1px solid #f5c26b; color: #7a4b00; border-radius: 8px; padding: 8px 10px; margin-top: 10px; }
+.kutucuklar { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.kutucuk .deger { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kutucuk .etiket-adi { color: var(--soluk); font-size: 12px; }
+ol.sorular { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
 @media (max-width: 800px) {
+  .ust { flex-wrap: wrap; gap: 8px 16px; padding: 10px 12px; }
+  .ust nav { gap: 12px; flex-wrap: wrap; }
   main { padding: 12px; }
   .iki-sutun { grid-template-columns: 1fr; }
   .gizle-mobil { display: none; }

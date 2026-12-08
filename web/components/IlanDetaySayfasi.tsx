@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import FiyatGrafigi from "@/components/FiyatGrafigi";
+import { AciklamaKarti, PiyasaKarti, SorularKarti } from "@/components/IlanAnalizi";
 import { api, type IlanDetay, sayi, tarihSaat, tl } from "@/lib/api";
 
 const ADLAR: Record<string, string> = {
@@ -52,6 +53,9 @@ export default function IlanDetaySayfasi({ id }: { id: string }) {
               </tbody>
             </table>
           </div>
+          <PiyasaKarti ilan={ilan} />
+          <AciklamaKarti ilan={ilan} />
+          <SorularKarti id={ilan.id} />
           <div className="kart" style={{ marginTop: 16 }}>
             <h2 style={{ marginTop: 0 }}>Notum</h2>
             <textarea value={not} onChange={(e) => setNot(e.target.value)} placeholder="ör. aradım, tramer 12.000 TL" />

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import PiyasaRozeti from "@/components/PiyasaRozeti";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, type Arama, type IlanListesi, type IlanOzet, sayi, tl } from "@/lib/api";
@@ -22,6 +23,7 @@ const SIRALAMALAR: [string, string][] = [
   ["km", "Km (az)"],
   ["yil", "Yıl (yeni)"],
   ["dusus", "En çok düşen"],
+  ["firsat", "Fırsat (piyasanın en altında)"],
 ];
 
 function sorguMetni(s: IlanSorgusu) {
@@ -143,6 +145,7 @@ export default function IlanlarSayfasi({ baslangic }: { baslangic: IlanSorgusu }
                   {i.dusus_yuzde != null && i.dusus_yuzde > 0 && (
                     <span className="rozet dusus">↓%{i.dusus_yuzde.toLocaleString("tr-TR")}</span>
                   )}
+                  <PiyasaRozeti sapma={i.sapma_yuzde} />
                   <span className="rozet kaynak">{i.kaynak}</span>
                 </td>
                 <td className="sayi">{i.yil ?? "—"}</td>

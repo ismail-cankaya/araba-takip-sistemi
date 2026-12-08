@@ -19,7 +19,8 @@ def kural_sorulari(ilan: Ilan, detay: dict | None, d: Degerleme | None, simdi: d
         s.append(f"{_binlik(a['tramer_tutari'])} TL'lik tramer kaydı hangi kazadan, hangi parçalar onarıldı?")
     elif a.get("hasar_kaydi"):
         s.append("Hasar kaydının tutarı ve onarılan parçalar neler?")
-    parcalar = (a.get("degisen_parcalar") or []) + (a.get("boyali_parcalar") or [])
+    parcalar = [*(a.get("degisen_parcalar") or []), *(a.get("boyali_parcalar") or []),
+                *(a.get("lokal_boyali_parcalar") or [])]
     if parcalar:
         s.append(f"Değişen/boyalı parçalar ({', '.join(parcalar)}) orijinal mi, nerede yapıldı?")
     elif a.get("boyali_parcalar") is None or a.get("degisen_parcalar") is None:
