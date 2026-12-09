@@ -122,3 +122,86 @@ def test_bos_gun(session):
     v = ozet.topla(session, GUN, SIMDI)
     assert v["kayit"]["adet"] == 0
     assert ozet.metin(v, None) == "Günlük özet · 9 Aralık\nBugün kayıt yapılmadı."
+
+
+# --- Task 2: model yorumu ---
+import json  # noqa: E402
+
+import pytest  # noqa: E402
+
+from app import aciklama, ai  # noqa: E402
+from app.config import ayarlar  # noqa: E402
+from tests.test_aciklama import ollama_sahte  # noqa: E402
+
+
+def ornek_veri(session):
+    a = arama_ekle(session, "Clio")
+    yakalama_ekle(session, a)
+    i = ilan_ekle(session, 1, fiyat=500000, yil=2016, km=98000)
+    sapma_ekle(session, i, -9.4)
+    return ozet.topla(session, GUN, SIMDI)
+
+
+def test_sayilar_tutarli(session):
+    g = ozet.yorum_girdisi(ornek_veri(session))
+    assert ozet.sayilar_tutarli("2016 Clio 98.000 km'de, 500.000 TL ile piyasanın %9 altında.", g)
+    assert ozet.sayilar_tutarli("Piyasanın %9,4 altındaki Clio'ya bugün bakın.", g)
+    assert ozet.sayilar_tutarli("Tek fırsat var, iki ilanı karşılaştırın.", g)
+    assert not ozet.sayilar_tutarli("Clio 450.000 TL'ye inebilir.", g)
+    assert not ozet.sayilar_tutarli("Fiyat %25 düşük.", g)
+
+
+def test_yorum_girdisinde_link_yok(session):
+    g = ozet.yorum_girdisi(ornek_veri(session))
+    metin = json.dumps(g, ensure_ascii=False)
+    assert "http" not in metin and '"id"' not in metin
+    assert g["piyasanin_altinda"][0]["ad"] == "Renault Clio" and g["piyasanin_altinda"][0]["sapma"] == -9.4
+
+
+@pytest.fixture
+def anahtarsiz(monkeypatch):
+    monkeypatch.setattr(ayarlar, "anthropic_api_key", None)
+
+
+def test_yorum_ollama(session, monkeypatch, anahtarsiz):
+    cagrilar = []
+    monkeypatch.setattr(aciklama, "ollama_istemcisi",
+                        lambda: ollama_sahte({"yorum": "Önce %9 altındaki Clio'yu arayın."}, cagrilar=cagrilar))
+    yorum, kaynak = ozet.yorum_uret(ornek_veri(session))
+    assert yorum == "Önce %9 altındaki Clio'yu arayın."
+    assert kaynak == f"ollama:{ayarlar.ollama_model}"
+    assert "http" not in cagrilar[0]["messages"][1]["content"]
+
+
+def test_yorum_uydurma_sayi_atilir(session, monkeypatch, anahtarsiz):
+    monkeypatch.setattr(aciklama, "ollama_istemcisi",
+                        lambda: ollama_sahte({"yorum": "Clio 420.000 TL'ye iner."}))
+    yorum, kaynak = ozet.yorum_uret(ornek_veri(session))
+    assert yorum is None and kaynak == f"ollama:{ayarlar.ollama_model} (sayı tutmadı, atıldı)"
+
+
+def test_yorum_ollama_hatasi_none(session, monkeypatch, anahtarsiz):
+    monkeypatch.setattr(aciklama, "ollama_istemcisi", lambda: ollama_sahte("x", durum=500))
+    assert ozet.yorum_uret(ornek_veri(session)) == (None, None)
+
+
+def test_yorum_bulut_once(session, monkeypatch):
+    monkeypatch.setattr(ayarlar, "anthropic_api_key", "k")
+    monkeypatch.setattr(ai, "json_iste", lambda s, k, sema: {"yorum": "Clio'yu bugün arayın."})
+    monkeypatch.setattr(aciklama, "ollama_istemcisi", lambda: pytest.fail("Ollama çağrılmamalı"))
+    assert ozet.yorum_uret(ornek_veri(session)) == ("Clio'yu bugün arayın.", f"bulut:{ayarlar.anthropic_model}")
+
+
+def test_yorum_bulut_hatasinda_ollama(session, monkeypatch):
+    monkeypatch.setattr(ayarlar, "anthropic_api_key", "k")
+
+    def patla(*_):
+        raise ai.AiHatasi("x")
+    monkeypatch.setattr(ai, "json_iste", patla)
+    monkeypatch.setattr(aciklama, "ollama_istemcisi", lambda: ollama_sahte({"yorum": "Clio'ya bakın."}))
+    assert ozet.yorum_uret(ornek_veri(session))[0] == "Clio'ya bakın."
+
+
+def test_yorum_bos_gunde_cagrilmaz(session, monkeypatch, anahtarsiz):
+    monkeypatch.setattr(aciklama, "ollama_istemcisi", lambda: pytest.fail("çağrılmamalı"))
+    assert ozet.yorum_uret(ozet.topla(session, GUN, SIMDI)) == (None, None)

@@ -3,12 +3,16 @@
 Sayılar ve ilan listesi her zaman koddan gelir; model yalnızca 2-3 cümlelik yorum yazar ve
 yorumda girdide olmayan bir sayı geçerse yorum atılır.
 """
+import json
+import logging
+import re
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app import aciklama, ai
 from app.config import ayarlar
 from app.degerleme import piyasa_metni
 from app.models import Arama, Degerleme, FiyatGoruntusu, Ilan, IlanDetayi, Yakalama
@@ -16,6 +20,9 @@ from app.models import Arama, Degerleme, FiyatGoruntusu, Ilan, IlanDetayi, Yakal
 FIRSAT_SINIRI = -8.0
 COK_UCUZ = -15.0
 EN_COK = 5
+log = logging.getLogger(__name__)
+SERBEST_SAYI = 10  # "2 ilan", "3 fırsat" gibi küçük sayılar her zaman serbest
+EN_UZUN_YORUM = 600
 AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim",
          "Kasım", "Aralık"]
 
@@ -138,3 +145,108 @@ def metin(veri: dict, yorum: str | None) -> str:
     if yorum:
         bolumler.append(f"Yorum: {yorum}")
     return "\n\n".join(bolumler)
+
+
+# --- Model yorumu ---
+
+YORUM_SISTEM = (
+    "Türkiye'de ikinci el araba arayan bir kişiye günün ilan özetini yorumluyorsun. Sana verilen JSON, "
+    "günün kayıtlarından çıkarılmış gerçeklerdir. 2-3 kısa Türkçe cümleyle bugün önce hangi ilanlara "
+    "bakması ve satıcıya neyi sorması gerektiğini söyle. Yalnızca girdideki bilgileri kullan; yeni bir sayı, "
+    "fiyat veya tahmin uydurma. Sayı yazacaksan girdideki değeri aynen yaz (ör. 500.000 TL, %9). "
+    "Listeyi tekrar etme, öncelik ve gerekçe ver."
+)
+YORUM_SEMA = {
+    "type": "object",
+    "properties": {"yorum": {"type": "string"}},
+    "required": ["yorum"],
+    "additionalProperties": False,
+}
+_SAYI = re.compile(r"\d+(?:[.,]\d+)*")
+
+
+def yorum_girdisi(veri: dict) -> dict:
+    """Modele gidecek girdi: ilan kimliği ve link yok, yalnızca araç özellikleri, fiyatlar ve uyarılar."""
+    def sade(s: dict, ek: tuple[str, ...]) -> dict:
+        return {k: s[k] for k in ("ad", "yil", "km", "fiyat", "sapma", "yeni", "takip", *ek, "uyarilar")}
+    return {
+        "kayit_adedi": veri["kayit"]["adet"],
+        "aramalar": veri["kayit"]["aramalar"],
+        "yeni_ilan": veri["yeni"],
+        "piyasanin_altinda_sayisi": veri["firsat_sayisi"],
+        "piyasanin_altinda": [sade(f, ()) for f in veri["firsatlar"]],
+        "fiyati_dusen_sayisi": veri["dusen_sayisi"],
+        "fiyati_dusenler": [sade(d, ("eski", "dusus_yuzde")) for d in veri["dusenler"]],
+    }
+
+
+def _sayi_coz(s: str) -> float:
+    if re.fullmatch(r"\d{1,3}(?:\.\d{3})+", s):
+        return float(s.replace(".", ""))
+    return float(s.replace(".", "", s.count(".") - 1 if "," in s else 0).replace(",", "."))
+
+
+def _girdi_sayilari(deger, kume: set[float]) -> None:
+    if isinstance(deger, bool) or deger is None:
+        return
+    if isinstance(deger, (int, float)):
+        a = abs(deger)
+        kume.update({round(a, 2), round(a, 1), float(round(a))})
+    elif isinstance(deger, str):
+        for m in _SAYI.findall(deger):
+            kume.add(round(_sayi_coz(m), 2))
+    elif isinstance(deger, dict):
+        for v in deger.values():
+            _girdi_sayilari(v, kume)
+    elif isinstance(deger, list):
+        for v in deger:
+            _girdi_sayilari(v, kume)
+
+
+def sayilar_tutarli(yorum: str, girdi: dict) -> bool:
+    """Yorumdaki her sayı girdide (ya da küçük sayma sayısı) olmalı; yoksa model uydurmuş sayılır."""
+    izinli: set[float] = set()
+    _girdi_sayilari(girdi, izinli)
+    for m in _SAYI.findall(yorum):
+        n = round(_sayi_coz(m), 2)
+        if n not in izinli and not (n.is_integer() and n <= SERBEST_SAYI):
+            return False
+    return True
+
+
+def _ollama(kullanici: str) -> dict:
+    with aciklama.ollama_istemcisi() as c:
+        r = c.post(f"{ayarlar.ollama_url.rstrip('/')}/api/chat", json={
+            "model": ayarlar.ollama_model,
+            "messages": [{"role": "system", "content": YORUM_SISTEM}, {"role": "user", "content": kullanici}],
+            "format": YORUM_SEMA, "stream": False, "options": {"temperature": 0.2},
+        })
+        r.raise_for_status()
+        return json.loads(r.json()["message"]["content"])
+
+
+def yorum_uret(veri: dict) -> tuple[str | None, str | None]:
+    """Bulut anahtarı varsa bulut, yoksa (ya da hata verirse) yerel model. Hiçbiri olmazsa (None, None)."""
+    if not (veri["firsatlar"] or veri["dusenler"]):
+        return None, None
+    girdi = yorum_girdisi(veri)
+    kullanici = json.dumps(girdi, ensure_ascii=False)
+    denemeler = []
+    if ai.yapilandirildi():
+        denemeler.append((f"bulut:{ayarlar.anthropic_model}",
+                          lambda: ai.json_iste(YORUM_SISTEM, kullanici, YORUM_SEMA)))
+    denemeler.append((f"ollama:{ayarlar.ollama_model}", lambda: _ollama(kullanici)))
+    for kaynak, cagir in denemeler:
+        try:
+            ham = cagir()
+        except Exception as e:  # model kapalı, zaman aşımı, bozuk JSON: sıradakine geç
+            log.warning("özet yorumu alınamadı (%s): %s", kaynak, type(e).__name__)
+            continue
+        yorum = ham.get("yorum") if isinstance(ham, dict) else None
+        if not isinstance(yorum, str) or not yorum.strip():
+            continue
+        yorum = " ".join(yorum.split())
+        if len(yorum) > EN_UZUN_YORUM or not sayilar_tutarli(yorum, girdi):
+            return None, f"{kaynak} (sayı tutmadı, atıldı)"
+        return yorum, kaynak
+    return None, None
