@@ -1,6 +1,8 @@
 from datetime import date, datetime, timedelta, timezone
 
 from app import ozet
+from sqlalchemy import func, select
+
 from app.models import Arama, Degerleme, IlanDetayi, Yakalama
 from tests.yardimci import SIMDI, ilan_ekle
 
@@ -205,3 +207,62 @@ def test_yorum_bulut_hatasinda_ollama(session, monkeypatch):
 def test_yorum_bos_gunde_cagrilmaz(session, monkeypatch, anahtarsiz):
     monkeypatch.setattr(aciklama, "ollama_istemcisi", lambda: pytest.fail("çağrılmamalı"))
     assert ozet.yorum_uret(ozet.topla(session, GUN, SIMDI)) == (None, None)
+
+
+# --- Task 3: kaydetme, zamanlama, API ---
+from apscheduler.schedulers.background import BackgroundScheduler  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app import bildirim, zamanlayici  # noqa: E402
+from app.db import get_session  # noqa: E402
+from app.main import app  # noqa: E402
+from app.models import GunlukOzet  # noqa: E402
+
+
+@pytest.fixture
+def gonderilenler(monkeypatch, anahtarsiz):
+    liste = []
+    monkeypatch.setattr(bildirim, "gonder", lambda metin, session=None: liste.append(metin) or True)
+    monkeypatch.setattr(aciklama, "ollama_istemcisi", lambda: ollama_sahte("x", durum=500))
+    return liste
+
+
+def test_olustur_gonderir_ve_tek_satir(session, gonderilenler):
+    ornek_veri(session)
+    o = ozet.olustur(session, GUN, SIMDI, gonder=True)
+    assert o.gonderildi is True and gonderilenler == [o.metin]
+    assert o.metin.startswith("Günlük özet · 9 Aralık") and o.yorum is None
+    ozet.olustur(session, GUN, SIMDI, gonder=False)
+    assert session.scalar(select(func.count()).select_from(GunlukOzet)) == 1
+    assert session.get(GunlukOzet, GUN).gonderildi is True  # yeniden oluşturmak gönderim bilgisini silmez
+
+
+def test_kayit_yoksa_gonderilmez(session, gonderilenler):
+    o = ozet.olustur(session, GUN, SIMDI, gonder=True)
+    assert gonderilenler == [] and o.gonderildi is False
+    assert o.metin.endswith("Bugün kayıt yapılmadı.")
+
+
+def test_api_liste_ve_olustur(session, gonderilenler):
+    app.dependency_overrides[get_session] = lambda: session
+    try:
+        c = TestClient(app)
+        ornek_veri(session)
+        r = c.post("/api/ozetler", json={"gonder": False})
+        assert r.status_code == 200
+        assert r.json()["metin"].startswith("Günlük özet") and gonderilenler == []
+        liste = c.get("/api/ozetler").json()
+        assert len(liste) == 1 and liste[0]["veri"]["firsat_sayisi"] == 1
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_zamanlayici_isi(monkeypatch):
+    sch = BackgroundScheduler(timezone="Europe/Istanbul")
+    monkeypatch.setattr(ayarlar, "gunluk_ozet_saati", "21:30")
+    zamanlayici.ozet_isini_kur(sch)
+    is_ = sch.get_job("gunluk-ozet")
+    assert is_ is not None and str(is_.trigger.fields[5]) == "21" and str(is_.trigger.fields[6]) == "30"
+    monkeypatch.setattr(ayarlar, "gunluk_ozet_saati", "")
+    zamanlayici.ozet_isini_kur(sch)
+    assert sch.get_job("gunluk-ozet") is None

@@ -15,11 +15,12 @@ from sqlalchemy.orm import Session
 from app import aciklama, ai
 from app.config import ayarlar
 from app.degerleme import piyasa_metni
-from app.models import Arama, Degerleme, FiyatGoruntusu, Ilan, IlanDetayi, Yakalama
+from app.models import Arama, Degerleme, FiyatGoruntusu, GunlukOzet, Ilan, IlanDetayi, Yakalama
 
 FIRSAT_SINIRI = -8.0
 COK_UCUZ = -15.0
 EN_COK = 5
+TELEGRAM_SINIRI = 4096
 log = logging.getLogger(__name__)
 SERBEST_SAYI = 10  # "2 ilan", "3 fırsat" gibi küçük sayılar her zaman serbest
 EN_UZUN_YORUM = 600
@@ -250,3 +251,23 @@ def yorum_uret(veri: dict) -> tuple[str | None, str | None]:
             return None, f"{kaynak} (sayı tutmadı, atıldı)"
         return yorum, kaynak
     return None, None
+
+
+# --- Kaydetme ve gönderme ---
+
+def olustur(session: Session, gun: date, simdi: datetime, gonder: bool) -> GunlukOzet:
+    """Günün özetini oluşturur ya da yeniler; o gün kayıt varsa ve istenirse bildirim gönderir."""
+    from app import bildirim  # bildirim -> kayit -> ... döngüsünü önlemek için burada
+
+    veri = topla(session, gun, simdi)
+    yorum, kaynak = yorum_uret(veri) if veri["kayit"]["adet"] else (None, None)
+    m = metin(veri, yorum)
+    o = session.get(GunlukOzet, gun)
+    if o is None:
+        o = GunlukOzet(tarih=gun, gonderildi=False)
+        session.add(o)
+    o.veri, o.metin, o.yorum, o.yorum_kaynagi, o.zaman = veri, m, yorum, kaynak, simdi
+    session.flush()
+    if gonder and veri["kayit"]["adet"]:
+        o.gonderildi = bildirim.gonder(m, session) or o.gonderildi
+    return o
