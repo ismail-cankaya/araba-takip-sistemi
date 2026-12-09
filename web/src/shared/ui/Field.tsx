@@ -36,7 +36,7 @@ type CheckboxProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & { eti
 
 export function Checkbox({ etiket, className, ...rest }: CheckboxProps) {
   return (
-    <label className={cn("inline-flex min-h-11 cursor-pointer items-center gap-2.5 text-[15px]", className)}>
+    <label className={cn("flex min-h-11 cursor-pointer items-center gap-2.5 text-[15px]", className)}>
       <input type="checkbox" className="size-5 shrink-0 accent-[var(--plaka)]" {...rest} />
       <span>{etiket}</span>
     </label>

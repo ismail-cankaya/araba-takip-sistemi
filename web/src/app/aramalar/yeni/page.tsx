@@ -1,4 +1,4 @@
-import AramaFormu from "@/legacy/components/AramaFormu";
+import { AramaFormu } from "@/features/aramalar";
 
 export default function Sayfa() {
   return <AramaFormu />;
