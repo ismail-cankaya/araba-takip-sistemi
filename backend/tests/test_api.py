@@ -235,3 +235,46 @@ def test_degerleme_hatasi_kaydi_bozmaz(istemci, arama_id, monkeypatch):
     s = kaydet(istemci, arama_id, [arabam_lpg(1)])
     assert s["durum"] == "tamam" and s["yeni"] == 1
     assert istemci.get("/api/ilanlar").json()["toplam"] == 1
+
+
+def _uc_ilan(session):
+    from datetime import datetime, timedelta, timezone
+
+    from tests.yardimci import ilan_ekle
+
+    simdi = datetime.now(timezone.utc)
+    once = simdi - timedelta(days=3)
+    yeni = ilan_ekle(session, 1, fiyat=400000, ilk=simdi, gorulme=simdi, il="İzmir")
+    dusen = ilan_ekle(session, 2, fiyat=450000, ilk=once, gorulme=simdi,
+                      fiyatlar=[(once, 500000), (simdi - timedelta(days=1), 450000)])
+    sabit = ilan_ekle(session, 3, fiyat=300000, ilk=once, gorulme=simdi, marka="Fiat", model="Egea")
+    return yeni, dusen, sabit
+
+
+def test_ilan_durum_filtresi(istemci, session):
+    from app import degerleme
+    from tests.yardimci import ilan_ekle, pazar_ekle, sentetik_fiyat
+
+    yeni, dusen, _ = _uc_ilan(session)
+    r = istemci.get("/api/ilanlar?durum=yeni").json()
+    assert [i["id"] for i in r["ogeler"]] == [yeni.id] and r["toplam"] == 1
+    r = istemci.get("/api/ilanlar?durum=dusen").json()
+    assert [i["id"] for i in r["ogeler"]] == [dusen.id] and r["toplam"] == 1
+
+    pazar_ekle(session, 35)
+    ucuz = ilan_ekle(session, 9, yil=2015, km=120000, fiyat=int(sentetik_fiyat(2015, 120000) * 0.7))
+    degerleme.degerle(session)
+    r = istemci.get("/api/ilanlar?durum=firsat&adet=200").json()
+    assert ucuz.id in [i["id"] for i in r["ogeler"]]
+    assert r["toplam"] == len(r["ogeler"]) and all(i["sapma_yuzde"] <= -8 for i in r["ogeler"])
+    assert istemci.get("/api/ilanlar?durum=xyz").status_code == 422
+
+
+def test_ilan_metin_aramasi(istemci, session):
+    yeni, _, sabit = _uc_ilan(session)
+    r = istemci.get("/api/ilanlar?q=izmir").json()
+    assert [i["id"] for i in r["ogeler"]] == [yeni.id] and r["toplam"] == 1
+    assert [i["id"] for i in istemci.get("/api/ilanlar?q=İZMİR").json()["ogeler"]] == [yeni.id]
+    assert len(istemci.get("/api/ilanlar?q=clio").json()["ogeler"]) == 2
+    assert [i["id"] for i in istemci.get("/api/ilanlar?q=EGEA").json()["ogeler"]] == [sabit.id]
+    assert [i["id"] for i in istemci.get("/api/ilanlar?q= 3 ").json()["ogeler"]] == [sabit.id]

@@ -4,11 +4,11 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.db import get_session
-from app import ai, arac, pazarlik, rapor, sorular, tercih
+from app import ai, arac, ozet, pazarlik, rapor, sorular, tercih
 from app import degerleme as dg
 from app.config import ayarlar
 from app.models import (AiYaniti, Arama, AramaIlan, Degerleme, FiyatGoruntusu, Ilan, IlanDetayi,
@@ -22,6 +22,29 @@ router = APIRouter(prefix="/api/ilanlar", tags=["ilanlar"])
 
 YENI_SURESI = timedelta(hours=48)
 Siralama = Literal["yeni", "fiyat_artan", "fiyat_azalan", "km", "yil", "dusus", "firsat", "kisisel"]
+Durum = Literal["yeni", "dusen", "firsat"]
+_TR_HARF, _TR_SADE = "çÇğĞıIİöÖşŞüÜ", "ccggiiioossuu"
+
+
+def durum_kosulu(durum: Durum, ilk, simdi: datetime):
+    """İlan listesi ve ana sayfa için ortak durum koşulu. `ilk`: `_ilk_fiyatlar()` alt sorgusu."""
+    if durum == "yeni":
+        return Ilan.ilk_gorulme >= simdi - YENI_SURESI
+    if durum == "dusen":
+        return Ilan.son_fiyat < ilk.c.ilk_fiyat
+    return Degerleme.sapma_yuzde <= ozet.FIRSAT_SINIRI
+
+
+def _sade(ifade):
+    return func.lower(func.translate(ifade, _TR_HARF, _TR_SADE))
+
+
+def metin_kosulu(q: str):
+    """Model adı, il, ilçe içinde geçen metin (Türkçe harf ve büyük/küçük duyarsız) ya da ilan no."""
+    q = q.strip()
+    desen = f"%{q.translate(str.maketrans(_TR_HARF, _TR_SADE)).lower()}%"
+    return or_(_sade(Ilan.model_adi).like(desen), _sade(func.coalesce(Ilan.il, "")).like(desen),
+               _sade(func.coalesce(Ilan.ilce, "")).like(desen), Ilan.kaynak_ilan_no == q)
 
 
 def _ilk_fiyatlar():
@@ -62,6 +85,8 @@ def listele(
     kaynak: str | None = None,
     sadece_takip: bool = False,
     ilgilenmiyorum_gizle: bool = True,
+    durum: Durum | None = None,
+    q: str | None = None,
     sayfa: int = 1,
     adet: int = 50,
     session: Session = Depends(get_session),
@@ -78,6 +103,10 @@ def listele(
         sorgu = sorgu.where(Ilan.takip.is_(True))
     if ilgilenmiyorum_gizle:
         sorgu = sorgu.where(Ilan.ilgilenmiyorum.is_(False))
+    if durum:
+        sorgu = sorgu.where(durum_kosulu(durum, ilk, datetime.now(timezone.utc)))
+    if q and q.strip():
+        sorgu = sorgu.where(metin_kosulu(q))
 
     toplam = session.scalar(select(func.count()).select_from(sorgu.subquery()))
     dusus = (ilk.c.ilk_fiyat - Ilan.son_fiyat) * 1.0 / ilk.c.ilk_fiyat
