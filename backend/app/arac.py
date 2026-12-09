@@ -188,6 +188,11 @@ def gecmis(session: Session, ilan: Ilan) -> Gecmis:
                   fiyatlar=fiyatlar, ilan_sayisi=len(grup))
 
 
+def grup_anahtari(i: Ilan) -> tuple[str, int]:
+    """Aynı araca ait ilanlar için ortak anahtar; araca bağlı olmayan ilan kendi başına bir araçtır."""
+    return ("a", i.arac_id) if i.arac_id is not None else ("i", i.id)
+
+
 def tekil(ilanlar: list[Ilan]) -> list[Ilan]:
     """Her araçtan tek ilan (en son görüleni) bırakır; araca bağlı olmayanlar olduğu gibi kalır."""
     secilen: dict[int, Ilan] = {}

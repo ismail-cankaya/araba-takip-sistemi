@@ -11,6 +11,7 @@ import numpy as np
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.arac import grup_anahtari, tekil
 from app.models import Degerleme, Ilan
 
 KALKTI = timedelta(days=14)
@@ -62,8 +63,14 @@ def ozet(session: Session, marka_anahtar: str, model_anahtar: str, simdi: dateti
         .options(selectinload(Ilan.fiyatlar))
     ).all()
     ilanlar = [i for i, _ in satirlar]
-    aktif = [(i, d) for i, d in satirlar if i.son_gorulme >= simdi - KALKTI]
-    kalkan = [i for i in ilanlar if i.son_gorulme < simdi - KALKTI]
+    temsilciler = {i.id for i in tekil(ilanlar)}  # her araçtan en son görülen ilan
+    aktif = [(i, d) for i, d in satirlar if i.id in temsilciler and i.son_gorulme >= simdi - KALKTI]
+    kalkan = [i for i in ilanlar if i.id in temsilciler and i.son_gorulme < simdi - KALKTI]
+    ilk_tarih: dict = {}
+    for i in ilanlar:
+        a = grup_anahtari(i)
+        t = min(i.ilan_tarihi or i.ilk_gorulme.date(), i.ilk_gorulme.date())
+        ilk_tarih[a] = min(ilk_tarih.get(a, t), t)
 
     haftalik = []
     bu_hafta = _pazartesi(simdi.date())
@@ -71,12 +78,15 @@ def ozet(session: Session, marka_anahtar: str, model_anahtar: str, simdi: dateti
         bas_g = bu_hafta - timedelta(weeks=n)
         bas = datetime.combine(bas_g, time.min, tzinfo=timezone.utc)
         son = bas + timedelta(days=7) - timedelta(microseconds=1)
-        fiyatlar = [_fiyat(i, son) for i in ilanlar if i.ilk_gorulme <= son and i.son_gorulme >= bas]
+        hafta = {}  # aynı araç o hafta iki ilanla görünse de bir kez sayılır
+        for i in sorted(ilanlar, key=lambda x: (x.son_gorulme, x.id)):
+            if i.ilk_gorulme <= son and i.son_gorulme >= bas:
+                hafta[grup_anahtari(i)] = _fiyat(i, son)
+        fiyatlar = list(hafta.values())
         if fiyatlar:
             haftalik.append({"hafta": bas_g, "medyan": int(median(fiyatlar)), "adet": len(fiyatlar)})
 
-    sureler = [(i.son_gorulme.date() - min(i.ilan_tarihi or i.ilk_gorulme.date(), i.ilk_gorulme.date())).days
-               for i in kalkan]
+    sureler = [(i.son_gorulme.date() - ilk_tarih[grup_anahtari(i)]).days for i in kalkan]
     return {
         "aktif_adet": len(aktif),
         "medyan_fiyat": int(median(i.son_fiyat for i, _ in aktif)) if aktif else None,

@@ -224,3 +224,68 @@ def test_gunluk_ozet_yeniden_yayini_yeni_saymaz(session):
     ilan_ekle(session, 9, fiyat=1, km=50000)
     assert ozet.topla(session, date(2026, 12, 9), SIMDI)["yeni"] == 1
     assert e.arac_id == y.arac_id
+
+
+# --- Task 3: analizler ---
+from app import degerleme, pazarlik, piyasa, satici, sorular  # noqa: E402
+from app.models import Degerleme  # noqa: E402
+from tests.yardimci import pazar_ekle  # noqa: E402
+
+
+def iki_sitede(session, no=500, **k):
+    a = ilan_ekle(session, no, fiyat=700000, km=98000, renk="Beyaz", ilk=SIMDI - timedelta(days=3), **k)
+    b = ilan_ekle(session, no + 1, fiyat=700000, km=98000, renk="Beyaz", kaynak="sahibinden",
+                  ilk=SIMDI - timedelta(days=2), **k)
+    assert arac.eslestir(session, b) == a
+    return a, b
+
+
+def test_degerleme_araci_bir_kez_sayar(session):
+    pazar_ekle(session, adet=28)
+    a, b = iki_sitede(session)
+    assert degerleme.grup_ornek_sayisi(session, "renault", "clio", SIMDI) == 29
+    assert degerleme.degerle(session, None, SIMDI) == 0
+    ilan_ekle(session, 900, fiyat=650000, yil=2016, km=120000)
+    assert degerleme.degerle(session, None, SIMDI) == 31
+    assert session.get(Degerleme, a.id) is not None and session.get(Degerleme, b.id) is not None
+    assert session.get(Degerleme, a.id).orneklem <= 30
+
+
+def test_piyasa_araci_bir_kez_sayar(session):
+    iki_sitede(session)
+    ilan_ekle(session, 9, fiyat=600000, km=50000)
+    o = piyasa.ozet(session, "renault", "clio", SIMDI)
+    assert o["aktif_adet"] == 2 and len(o["dagilim"]) == 2
+    assert o["haftalik"][-1]["adet"] == 2
+
+
+def test_piyasa_yeniden_yayin_kalkmis_sayilmaz(session):
+    eski_ilan(session)       # 20 gündür görülmüyor ama aynı araç yeniden yayında
+    y = yeni_ilan(session)
+    arac.eslestir(session, y)
+    o = piyasa.ozet(session, "renault", "clio", SIMDI)
+    assert o["kalkan_adet"] == 0 and o["aktif_adet"] == 1
+
+
+def test_satici_kalkan_ve_gun(session):
+    e = eski_ilan(session, ilk=SIMDI - timedelta(days=100), gorulme=SIMDI - timedelta(days=70))
+    y = yeni_ilan(session, ilk=SIMDI - timedelta(days=60), gorulme=SIMDI - timedelta(days=30))
+    arac.eslestir(session, y)
+    kalkanlar = satici.kalkan_araclar(session, "renault", "clio", SIMDI)
+    assert [(i.id, g) for i, g in kalkanlar] == [(y.id, 70)]
+    assert e.arac_id == y.arac_id
+
+
+def test_pazarlik_ve_sorular_arac_gecmisini_kullanir(session):
+    e = eski_ilan(session, ilk=SIMDI - timedelta(days=70), gorulme=SIMDI - timedelta(days=10),
+                  fiyatlar=[(SIMDI - timedelta(days=70), 540000), (SIMDI - timedelta(days=10), 500000)])
+    y = yeni_ilan(session)
+    arac.eslestir(session, y)
+    g = arac.gecmis(session, y)
+    o = pazarlik.oneri(y, None, None, SIMDI, g)
+    assert any("en az 70 gündür" in x for x in o["gerekceler"])
+    assert any("2 kez düşürülmüş" in x for x in o["gerekceler"])
+    s = sorular.kural_sorulari(y, None, None, SIMDI, g)
+    assert any("540.000 → 480.000" in x for x in s)
+    assert sorular.ai_girdisi(y, None, None, SIMDI, g)["fiyat_gecmisi_tl"] == [540000, 500000, 480000]
+    assert e.id != y.id

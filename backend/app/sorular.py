@@ -3,6 +3,7 @@ import hashlib
 import json
 from datetime import datetime
 
+from app.arac import Gecmis
 from app.models import Degerleme, Ilan
 
 
@@ -10,7 +11,8 @@ def _binlik(n: int) -> str:
     return f"{n:,}".replace(",", ".")
 
 
-def kural_sorulari(ilan: Ilan, detay: dict | None, d: Degerleme | None, simdi: datetime) -> list[str]:
+def kural_sorulari(ilan: Ilan, detay: dict | None, d: Degerleme | None, simdi: datetime,
+                   gecmis: Gecmis | None = None) -> list[str]:
     a = detay or {}
     s: list[str] = []
     if a.get("hasar_kaydi") is None and a.get("tramer_tutari") is None:
@@ -38,9 +40,9 @@ def kural_sorulari(ilan: Ilan, detay: dict | None, d: Degerleme | None, simdi: d
         s.append("Araç galeriye ne zaman, kimden geldi? Fatura ve garanti veriliyor mu?")
     else:
         s.append("Araç sizin adınıza mı kayıtlı, kaçıncı sahibisiniz?")
-    fiyatlar = [f.fiyat for f in ilan.fiyatlar]
+    fiyatlar = gecmis.fiyat_listesi() if gecmis else [f.fiyat for f in ilan.fiyatlar]
     dusus = sum(1 for x, y in zip(fiyatlar, fiyatlar[1:]) if y < x)
-    gun = (simdi - ilan.ilk_gorulme).days
+    gun = (simdi - (gecmis or ilan).ilk_gorulme).days
     if dusus:
         s.append(f"Fiyat {dusus} kez düşürülmüş ({_binlik(fiyatlar[0])} → {_binlik(ilan.son_fiyat)} TL); "
                  "son fiyatta pazarlık payı var mı?")
@@ -51,13 +53,14 @@ def kural_sorulari(ilan: Ilan, detay: dict | None, d: Degerleme | None, simdi: d
     return s
 
 
-def ai_girdisi(ilan: Ilan, detay: dict | None, d: Degerleme | None, simdi: datetime) -> dict:
+def ai_girdisi(ilan: Ilan, detay: dict | None, d: Degerleme | None, simdi: datetime,
+               gecmis: Gecmis | None = None) -> dict:
     return {
         "arac": {k: getattr(ilan, k) for k in
                  ("marka", "model", "seri", "yil", "km", "yakit", "vites", "kasa", "renk", "il", "satici_tipi")},
         "fiyat_tl": ilan.son_fiyat,
-        "fiyat_gecmisi_tl": [f.fiyat for f in ilan.fiyatlar],
-        "yayinda_gun_en_az": (simdi - ilan.ilk_gorulme).days,
+        "fiyat_gecmisi_tl": gecmis.fiyat_listesi() if gecmis else [f.fiyat for f in ilan.fiyatlar],
+        "yayinda_gun_en_az": (simdi - (gecmis or ilan).ilk_gorulme).days,
         "piyasa": {"adil_deger_tl": d.adil_deger, "sapma_yuzde": d.sapma_yuzde} if d else None,
         "aciklamadan_cikarilanlar": detay,
     }

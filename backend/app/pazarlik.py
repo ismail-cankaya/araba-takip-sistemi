@@ -1,6 +1,7 @@
 """Pazarlık asistanı: kural tabanlı teklif aralığı ve gerekçeleri."""
 from datetime import datetime
 
+from app.arac import Gecmis
 from app.degerleme import piyasa_metni
 from app.models import Degerleme, Ilan
 
@@ -12,18 +13,21 @@ def _bin(n: float) -> int:
     return int(round(n, -3))
 
 
-def yayin_gunu(ilan: Ilan, simdi: datetime) -> int:
-    bas = ilan.ilk_gorulme.date()
-    if ilan.ilan_tarihi and ilan.ilan_tarihi < bas:
-        bas = ilan.ilan_tarihi
+def yayin_gunu(ilan: Ilan, simdi: datetime, gecmis: Gecmis | None = None) -> int:
+    kaynak = gecmis or ilan
+    bas = kaynak.ilk_gorulme.date()
+    if kaynak.ilan_tarihi and kaynak.ilan_tarihi < bas:
+        bas = kaynak.ilan_tarihi
     return (simdi.date() - bas).days
 
 
-def oneri(ilan: Ilan, d: Degerleme | None, detay: dict | None, simdi: datetime) -> dict:
+def oneri(ilan: Ilan, d: Degerleme | None, detay: dict | None, simdi: datetime,
+          gecmis: Gecmis | None = None) -> dict:
+    """`gecmis` verilirse yayın süresi ve fiyat düşüşleri aracın tüm ilanlarından hesaplanır."""
     a = detay or {}
     indirim = TABAN
     g = [f"İlan fiyatı ile satış fiyatı arasında genelde pay vardır (taban %{TABAN:g})."]
-    gun = yayin_gunu(ilan, simdi)
+    gun = yayin_gunu(ilan, simdi, gecmis)
     if gun >= 30:
         indirim += 2
         g.append(f"İlan en az {gun} gündür yayında; satıcı sabırsızlanmış olabilir (+%2).")
@@ -39,7 +43,7 @@ def oneri(ilan: Ilan, d: Degerleme | None, detay: dict | None, simdi: datetime) 
     if a.get("tramer_tutari") or a.get("hasar_kaydi") or a.get("agir_hasar"):
         indirim += 3
         g.append("Hasar/tramer kaydı fiyatı düşürür (+%3).")
-    fiyatlar = [f.fiyat for f in ilan.fiyatlar]
+    fiyatlar = gecmis.fiyat_listesi() if gecmis else [f.fiyat for f in ilan.fiyatlar]
     dusus = sum(1 for x, y in zip(fiyatlar, fiyatlar[1:]) if y < x)
     if dusus:
         ek = min(dusus, 3)
