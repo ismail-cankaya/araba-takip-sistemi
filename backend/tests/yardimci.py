@@ -7,12 +7,13 @@ SIMDI = datetime(2026, 12, 9, 12, 0, tzinfo=timezone.utc)
 
 
 def ilan_ekle(session, no, *, fiyat, yil=2014, km=150000, marka="Renault", model="Clio",
-              vites="duz", yakit="benzin_lpg", gorulme=None, ilk=None, kaynak="arabam", fiyatlar=None, **diger):
+              vites="duz", yakit="benzin_lpg", gorulme=None, ilk=None, kaynak="arabam", fiyatlar=None, il="Ankara",
+              **diger):
     gorulme = gorulme or SIMDI
     ilk = ilk or gorulme
     i = Ilan(kaynak=kaynak, kaynak_ilan_no=str(no), url=f"https://www.arabam.com/ilan/x-{no}",
              model_adi=f"{marka} {model}", marka=marka, marka_anahtar=marka.lower(), model=model,
-             model_anahtar=model.lower(), yil=yil, km=km, yakit=yakit, vites=vites, il="Ankara",
+             model_anahtar=model.lower(), yil=yil, km=km, yakit=yakit, vites=vites, il=il,
              ilk_gorulme=ilk, son_gorulme=gorulme, son_fiyat=fiyat, **diger)
     session.add(i)
     session.flush()
