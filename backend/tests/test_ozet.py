@@ -244,7 +244,15 @@ def test_kayit_yoksa_gonderilmez(session, gonderilenler):
     assert o.metin.endswith("Bugün kayıt yapılmadı.")
 
 
-def test_api_liste_ve_olustur(session, gonderilenler):
+def test_api_liste_ve_olustur(session, gonderilenler, monkeypatch):
+    from app.api import ozetler
+
+    class SabitSaat(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return SIMDI
+
+    monkeypatch.setattr(ozetler, "datetime", SabitSaat)  # örnek veri SIMDI gününde; gerçek saate bağlı kalmasın
     app.dependency_overrides[get_session] = lambda: session
     try:
         c = TestClient(app)
