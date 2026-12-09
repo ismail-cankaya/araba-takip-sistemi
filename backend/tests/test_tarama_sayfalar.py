@@ -82,3 +82,10 @@ def test_aciklama_bul_kisa_none():
 def test_aciklama_bul_uzun_kesilir():
     html = f'<div id="tab-description">{"a" * 25000}</div>'
     assert len(aciklama_bul("arabam", html)) == 20000
+
+
+def test_arabam_liste_gercek_yapi():
+    # 9 Aralık 2026'da görülen yapı: veri `<script id="model-data">` içinde `var model = {...}`
+    html = ('<script id="model-data" data-recompile="true" type="text/javascript">\n'
+            '    var model = {"BreadCrumb":[],"Total":852,"TotalPages":18,"Documents":[{"Id":1}]};</script>')
+    assert sayfa_turu("arabam", "https://www.arabam.com/ikinci-el/otomobil?fuel=LPG", "LPG", "", html) == "liste"

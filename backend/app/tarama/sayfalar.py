@@ -28,7 +28,7 @@ def sayfa_turu(site: str, url: str, baslik: str, metin_basi: str, html: str) -> 
         return "dogrulama"
     agac = HTMLParser(html or "")
     if site == "arabam":
-        if "window.model" in html and '"Documents"' in html:
+        if ("window.model" in html or "id=\"model-data\"" in html) and "\"Documents\"" in html:
             return "liste"
         if "/ilan/" in yol and agac.css_first("#tab-description") is not None:
             return "detay"
