@@ -27,6 +27,9 @@ export type AramaGirdi = {
   saatler: string[];
   bildirim: boolean;
   aktif: boolean;
+  otomatik: boolean;
+  program: ProgramSatiri[];
+  tarama_ayarlari: AramaTaramaAyarlari;
 };
 
 export type Arama = AramaGirdi & {
@@ -249,3 +252,93 @@ export type Tercihler = {
   kurallar: { renkler: string[]; iller: string[]; satici_tipleri: string[]; km_ust: number | null; sapma_ust: number | null; hasarli: boolean };
   nedenler: Record<string, number>; takip_sayisi: number; red_sayisi: number; puan_hazir: boolean; gereken: number;
 };
+
+// --- Otomatik tarama ---
+
+export type TaramaSitesi = "arabam" | "sahibinden";
+export type TaramaModu = "hizli" | "detayli";
+export type DetaySecimi = "yeni" | "fiyat_degisen" | "analizsiz" | "hepsi";
+
+export type ProgramSatiri = { gunler: number[]; saat: string; mod: TaramaModu; siteler: TaramaSitesi[] };
+
+export type AramaTaramaAyarlari = {
+  azami_sayfa: number;
+  azami_detay: number;
+  detay_secimi: DetaySecimi[];
+  erken_dur: boolean;
+};
+
+export const varsayilanTaramaAyarlari = (): AramaTaramaAyarlari => ({
+  azami_sayfa: 3, azami_detay: 50, detay_secimi: ["yeni", "fiyat_degisen", "analizsiz"], erken_dur: true,
+});
+
+export type GenelTaramaAyarlari = {
+  siteler: Record<string, boolean>;
+  sayfa_bekleme: [number, number];
+  detay_bekleme: [number, number];
+  en_az_aralik_saat: number;
+  gunluk_sayfa: number;
+  gunluk_detay: number;
+  sessiz_baslangic: string;
+  sessiz_bitis: string;
+  kullanici_bekleme_dk: number;
+};
+
+export type TaramaIsi = {
+  id: number;
+  arama_id: number | null;
+  arama_adi: string | null;
+  site: TaramaSitesi;
+  mod: TaramaModu | "giris";
+  tetikleyen: "program" | "elle" | "kacan";
+  durum: "bekliyor" | "calisiyor" | "kullanici_bekleniyor" | "bitti" | "hata" | "atlandi" | "iptal";
+  sebep: string | null;
+  ilerleme: string | null;
+  devam_istendi: boolean;
+  iptal_istendi: boolean;
+  planlanan: string;
+  baslangic: string | null;
+  bitis: string | null;
+  sayfa_sayisi: number;
+  ilan_okunan: number;
+  yeni: number;
+  fiyat_degisen: number;
+  detay_acilan: number;
+  analiz_edilen: number;
+  aciklama_okunamayan: number;
+};
+
+export type SiteOturumu = {
+  bilgiler_var: boolean;
+  basarisiz: boolean;
+  son_giris?: string;
+  son_deneme?: string;
+  giris_istendi?: string;
+};
+
+export const CANLI_GORUNUM = "http://127.0.0.1:6080/vnc.html?autoconnect=1&resize=scale";
+export const GUN_ADLARI = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
+export const SITE_ADLARI: Record<string, string> = { arabam: "arabam.com", sahibinden: "sahibinden.com" };
+export const MOD_ADLARI: Record<string, string> = { hizli: "Hızlı", detayli: "Detaylı", giris: "Giriş" };
+export const TETIK_ADLARI: Record<string, string> = { program: "program", elle: "elle", kacan: "kaçan" };
+export const DURUM_ADLARI: Record<string, string> = {
+  bekliyor: "sırada", calisiyor: "çalışıyor", kullanici_bekleniyor: "sizi bekliyor", bitti: "bitti",
+  hata: "hata", atlandi: "atlandı", iptal: "iptal",
+};
+
+/** Elle tarama: 409'da "yine de tara" gerekip gerekmediğini de döndürür. */
+export async function taramaBaslat(arama_id: number, mod: TaramaModu, siteler: TaramaSitesi[], zorla = false):
+  Promise<{ tamam: true } | { tamam: false; mesaj: string; zorla_gerekli: boolean }> {
+  const r = await fetch("/api/taramalar", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ arama_id, mod, siteler, zorla }),
+  });
+  if (r.ok) return { tamam: true };
+  let govde: { detail?: unknown; zorla_gerekli?: boolean } = {};
+  try { govde = await r.json(); } catch {}
+  return {
+    tamam: false,
+    mesaj: typeof govde.detail === "string" ? govde.detail : `${r.status}: ${r.statusText}`,
+    zorla_gerekli: !!govde.zorla_gerekli,
+  };
+}
