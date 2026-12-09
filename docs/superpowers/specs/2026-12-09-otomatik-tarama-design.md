@@ -116,11 +116,22 @@ web (Next.js) ──▶ api (FastAPI + APScheduler) ──▶ PostgreSQL
 
 ## sahibinden girişi ve canlı görünüm
 
+Kullanıcının kendi tarayıcısındaki gözlemi: sahibinden önce "Tarayıcınız kontrol ediliyor" ekranı gösteriyor, kendiliğinden açılıyor, ardından giriş istiyor.
+
+**Otomatik giriş (kullanıcı isteği, birincil yol).** Kullanıcı `.env`'e `SAHIBINDEN_EPOSTA` ve `SAHIBINDEN_SIFRE` yazar (`.env` git'e girmez). İşçi bir sahibinden sayfasında giriş sayfasına (`secure.sahibinden.com/giris`) düşerse:
+- Önce "kontrol ediliyor" ekranı varsa en çok 30 sn **kendiliğinden geçmesini bekler**; düğmeye basmaz.
+- Giriş formunu `.env`'deki bilgilerle doldurur, "Oturum açık kalsın"ı işaretler, gönderir.
+- Sonuç giriş sayfası değilse devam eder. Hâlâ giriş sayfasıysa, doğrulama kodu (SMS/e-posta), CAPTCHA ya da "şifre hatalı" görünüyorsa **tekrar denemez**: iş `kullanici_bekleniyor` olur, bildirim gider, kullanıcı canlı görünümden tamamlar.
+- Hesap kilitlenmesin diye otomatik giriş denemesi 6 saatte en çok 1 kez; başarısız deneme sonrası kullanıcı canlı görünümden giriş yapana kadar otomatik giriş durur.
+- Bilgiler yalnızca `tarayici` konteynerine verilir (API ve web görmez), log'a, veritabanına, hata sayfası kayıtlarına yazılmaz (giriş sayfası HTML'i hata kaydı olarak saklanmaz).
+- Bilgiler boşsa yalnızca aşağıdaki elle giriş yolu çalışır.
+
+**Elle giriş (yedek yol).**
 - Ayarlar → Tarama'da **"sahibinden'e giriş yap"** düğmesi. Basınca API işçiye "oturum aç" işi verir; işçi sahibinden profiliyle Chromium'u açıp giriş sayfasına gider.
 - Web arayüzü açılan sayfada konteynerin ekranını **canlı görünüm** olarak gösterir (noVNC, `127.0.0.1:6080`, yalnızca yerel; web sayfasında gömülü ya da yeni sekmede). Kullanıcı yeni hesabıyla giriş yapar, "Oturum açık kalsın"ı işaretler, **Bitti**'ye basar. İşçi sayfanın artık giriş sayfası olmadığını doğrular, tarayıcıyı kapatır; oturum profil klasöründe kalır.
 - Taramada giriş/doğrulama sayfasına düşülürse (adres `secure.sahibinden.com/giris`, arabam "Bir dakika lütfen" başlığı, ya da beklenen tablo/`window.model` yok): iş `kullanici_bekleniyor` olur, push bildirimi "sahibinden giriş istiyor — canlı görünümü aç" gider, tarayıcı açık bekler. Kullanıcı canlı görünümden çözer ve **Devam**'a basar ya da bekleme süresi dolar.
 - Canlı görünüm her zaman açılabilir (bir taramayı izlemek için de).
-- Şifre sistemde saklanmaz; yalnızca tarayıcının kendi profilindeki oturum çerezleri volume'de durur.
+- Şifre yalnızca `.env`'de durur (otomatik giriş için); veritabanına ve profile yazılmaz. Oturum, tarayıcının kendi profilindeki çerezlerle volume'de durur.
 
 ## Veri
 
