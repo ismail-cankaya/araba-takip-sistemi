@@ -5,10 +5,10 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Araba Fiyat Takip",
     short_name: "Araba Takip",
     description: "Kişisel araba ilanı fiyat takibi",
-    start_url: "/ilanlar",
+    start_url: "/",
     display: "standalone",
-    background_color: "#f5f6f8",
-    theme_color: "#1f6feb",
+    background_color: "#ECEFF1",
+    theme_color: "#1C2630",
     lang: "tr",
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png" },

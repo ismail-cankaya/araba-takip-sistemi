@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import Link from "next/link";
 import SwKayit from "@/legacy/components/SwKayit";
+import { AktifTaramaDurumu } from "@/features/taramalar";
 import { SorguSaglayici } from "@/shared/api/sorgu";
+import { AppShell } from "@/shared/layout/AppShell";
 import "@fontsource/barlow/400.css";
 import "@fontsource/barlow/500.css";
 import "@fontsource/barlow/600.css";
@@ -18,28 +19,15 @@ export const metadata: Metadata = {
   icons: { apple: "/icon-192.png" },
 };
 
-export const viewport: Viewport = { themeColor: "#1f6feb", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#1C2630", width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="tr">
       <body>
-        <header className="ust">
-          <Link href="/ilanlar" className="logo">Araba Fiyat Takip</Link>
-          <nav>
-            <Link href="/ilanlar">İlanlar</Link>
-            <Link href="/piyasa">Piyasa</Link>
-            <Link href="/aramalar">Aramalar</Link>
-            <Link href="/taramalar">Taramalar</Link>
-            <Link href="/kayitlar">Kayıtlar</Link>
-            <Link href="/maliyet">Maliyet</Link>
-            <Link href="/satici">Satarsam</Link>
-            <Link href="/ozet">Özet</Link>
-            <Link href="/tercihler">Tercihler</Link>
-            <Link href="/ayarlar">Ayarlar</Link>
-          </nav>
-        </header>
-        <main><SorguSaglayici>{children}</SorguSaglayici></main>
+        <SorguSaglayici>
+          <AppShell durum={<AktifTaramaDurumu yerlesim="yan" />}>{children}</AppShell>
+        </SorguSaglayici>
         <SwKayit />
       </body>
     </html>
