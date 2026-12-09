@@ -1,0 +1,30 @@
+import { describe, expect, it } from "vitest";
+import { apiSorgusu, filtreyiOku, filtreyiYaz, VARSAYILAN_FILTRE } from "./filtre";
+
+describe("ilan filtresi URL'de", () => {
+  it("geçersiz değer varsayılana düşer", () => {
+    const f = filtreyiOku(new URLSearchParams("durum=dusen&siralama=xx&arama_id=abc&kaynak=ebay"));
+    expect(f.durum).toBe("dusen");
+    expect(f.siralama).toBe("yeni");
+    expect(f.arama_id).toBeNull();
+    expect(f.kaynak).toBeNull();
+  });
+
+  it("varsayılanlar yazılmaz", () => {
+    expect(filtreyiYaz(VARSAYILAN_FILTRE)).toBe("");
+  });
+
+  it("gidiş-dönüş eşit", () => {
+    const f = { ...VARSAYILAN_FILTRE, arama_id: 3, durum: "firsat" as const, sadece_takip: true, kaynak: "arabam",
+      siralama: "km" as const, q: "clio izmir", ilgilenmiyorum_gizle: false };
+    expect(filtreyiOku(new URLSearchParams(filtreyiYaz(f)))).toEqual(f);
+  });
+
+  it("API sorgusu sayfa ve adet içerir", () => {
+    const s = new URLSearchParams(apiSorgusu({ ...VARSAYILAN_FILTRE, q: " egea " }, 2, 30));
+    expect(s.get("sayfa")).toBe("2");
+    expect(s.get("adet")).toBe("30");
+    expect(s.get("q")).toBe("egea");
+    expect(s.get("ilgilenmiyorum_gizle")).toBe("true");
+  });
+});

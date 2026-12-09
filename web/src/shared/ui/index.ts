@@ -3,6 +3,7 @@ export { Button, dugmeSinifi, type ButtonVaryant } from "./Button";
 export { Card } from "./Card";
 export { Chip, ChipGrubu } from "./Chip";
 export { EmptyState, HataKutusu } from "./EmptyState";
+export { Foto } from "./Foto";
 export { Checkbox, Field, Input, Select, Textarea } from "./Field";
 export { IconButton } from "./IconButton";
 export { PiyasaGostergesi } from "./PiyasaGostergesi";
