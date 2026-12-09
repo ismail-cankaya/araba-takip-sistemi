@@ -1,10 +1,5 @@
-import TaramaListesi from "@/legacy/components/TaramaListesi";
+import { TaramalarEkrani } from "@/features/taramalar";
 
 export default function Sayfa() {
-  return (
-    <>
-      <h1>Taramalar</h1>
-      <TaramaListesi />
-    </>
-  );
+  return <TaramalarEkrani />;
 }

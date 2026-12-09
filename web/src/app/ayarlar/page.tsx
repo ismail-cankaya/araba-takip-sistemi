@@ -1,10 +1,5 @@
-import TaramaAyarlari from "@/legacy/components/TaramaAyarlari";
+import { AyarlarEkrani } from "@/features/ayarlar";
 
 export default function Sayfa() {
-  return (
-    <>
-      <h1>Ayarlar</h1>
-      <TaramaAyarlari />
-    </>
-  );
+  return <AyarlarEkrani />;
 }
