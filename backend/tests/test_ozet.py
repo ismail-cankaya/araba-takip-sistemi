@@ -1,0 +1,124 @@
+from datetime import date, datetime, timedelta, timezone
+
+from app import ozet
+from app.models import Arama, Degerleme, IlanDetayi, Yakalama
+from tests.yardimci import SIMDI, ilan_ekle
+
+GUN = date(2026, 12, 9)  # SIMDI = 9 Aralık 15:00 (İstanbul)
+DUN = SIMDI - timedelta(days=1)
+
+
+def arama_ekle(session, ad="Clio"):
+    a = Arama(ad=ad, filtreler={}, linkler={}, saatler=[])
+    session.add(a)
+    session.flush()
+    return a
+
+
+def yakalama_ekle(session, arama, zaman=SIMDI, durum="tamam"):
+    session.add(Yakalama(arama_id=arama.id, kaynak="arabam", sayfa_url="https://www.arabam.com/x", okunan=20,
+                         durum=durum, zaman=zaman))
+    session.flush()
+
+
+def sapma_ekle(session, ilan, sapma):
+    adil = round(ilan.son_fiyat / (1 + sapma / 100))
+    session.add(Degerleme(ilan_id=ilan.id, adil_deger=adil, alt=adil - 1, ust=adil + 1, sapma_yuzde=sapma,
+                          orneklem=40, zaman=SIMDI))
+    session.flush()
+
+
+def detay_ekle(session, ilan, **alanlar):
+    session.add(IlanDetayi(ilan_id=ilan.id, metin_ozeti="x" * 64, alanlar=alanlar, kaynak="kural", durum="tamam",
+                           zaman=SIMDI))
+    session.flush()
+
+
+def test_topla_yeni_firsat_dusen(session):
+    a = arama_ekle(session, "Clio")
+    yakalama_ekle(session, a)
+    yakalama_ekle(session, a, durum="hata")
+    yeni1 = ilan_ekle(session, 1, fiyat=500000)
+    ilan_ekle(session, 2, fiyat=510000)
+    eski = ilan_ekle(session, 3, fiyat=450000, ilk=DUN - timedelta(days=10),
+                     fiyatlar=[(DUN - timedelta(days=10), 480000), (SIMDI, 450000)])
+    sapma_ekle(session, yeni1, -12.0)
+    sapma_ekle(session, eski, -5.0)
+
+    v = ozet.topla(session, GUN, SIMDI)
+
+    assert v["gun"] == "2026-12-09"
+    assert v["kayit"] == {"adet": 1, "aramalar": ["Clio"]}
+    assert v["yeni"] == 2
+    assert v["firsat_sayisi"] == 1 and [f["id"] for f in v["firsatlar"]] == [yeni1.id]
+    assert v["firsatlar"][0]["sapma"] == -12.0 and v["firsatlar"][0]["yeni"] is True
+    assert v["dusen_sayisi"] == 1
+    d = v["dusenler"][0]
+    assert d["id"] == eski.id and d["eski"] == 480000 and d["fiyat"] == 450000 and d["dusus_yuzde"] == 6.2
+
+
+def test_ilgilenmiyorum_haric(session):
+    a = arama_ekle(session)
+    yakalama_ekle(session, a)
+    i = ilan_ekle(session, 1, fiyat=400000, ilgilenmiyorum=True, ilk=DUN - timedelta(days=3),
+                  fiyatlar=[(DUN - timedelta(days=3), 420000), (SIMDI, 400000)])
+    sapma_ekle(session, i, -20.0)
+    v = ozet.topla(session, GUN, SIMDI)
+    assert v["firsat_sayisi"] == 0 and v["dusen_sayisi"] == 0
+
+
+def test_yerel_gun_siniri(session):
+    # 8 Aralık 22:00 UTC = 9 Aralık 01:00 İstanbul (bugün); 20:00 UTC = 8 Aralık 23:00 (dün)
+    a = arama_ekle(session)
+    yakalama_ekle(session, a, zaman=datetime(2026, 12, 8, 22, 0, tzinfo=timezone.utc))
+    yakalama_ekle(session, a, zaman=datetime(2026, 12, 8, 20, 0, tzinfo=timezone.utc))
+    ilan_ekle(session, 1, fiyat=1, gorulme=datetime(2026, 12, 8, 22, 0, tzinfo=timezone.utc))
+    ilan_ekle(session, 2, fiyat=1, gorulme=datetime(2026, 12, 8, 20, 0, tzinfo=timezone.utc))
+    v = ozet.topla(session, GUN, SIMDI)
+    assert v["kayit"]["adet"] == 1 and v["yeni"] == 1
+
+
+def test_uyarilar(session):
+    a = arama_ekle(session)
+    yakalama_ekle(session, a)
+    okunmamis = ilan_ekle(session, 1, fiyat=300000)
+    tramersiz = ilan_ekle(session, 2, fiyat=300000)
+    hasarli = ilan_ekle(session, 3, fiyat=300000)
+    for i, s in ((okunmamis, -9.0), (tramersiz, -10.0), (hasarli, -18.0)):
+        sapma_ekle(session, i, s)
+    detay_ekle(session, tramersiz, hasar_kaydi=None, tramer_tutari=None)
+    detay_ekle(session, hasarli, hasar_kaydi=True, tramer_tutari=42000, agir_hasar=True,
+               degisen_parcalar=["kaput", "sol ön çamurluk"])
+    v = ozet.topla(session, GUN, SIMDI)
+    u = {f["id"]: f["uyarilar"] for f in v["firsatlar"]}
+    assert [f["id"] for f in v["firsatlar"]] == [hasarli.id, tramersiz.id, okunmamis.id]
+    assert u[okunmamis.id] == ["açıklama okunmadı"]
+    assert u[tramersiz.id] == ["tramer bilgisi yok, sorun"]
+    assert u[hasarli.id] == ["ağır hasar kaydı", "42.000 TL tramer", "değişen: kaput, sol ön çamurluk",
+                             "piyasanın çok altında, nedenini sorun"]
+
+
+def test_metin_linkli(session):
+    a = arama_ekle(session, "Clio")
+    yakalama_ekle(session, a)
+    i = ilan_ekle(session, 1, fiyat=500000, yil=2016, km=98000)
+    sapma_ekle(session, i, -9.4)
+    eski = ilan_ekle(session, 2, fiyat=450000, ilk=DUN - timedelta(days=10),
+                     fiyatlar=[(DUN - timedelta(days=10), 480000), (SIMDI, 450000)])
+    m = ozet.metin(ozet.topla(session, GUN, SIMDI), "Önce Clio'ya bakın.")
+    satirlar = m.split("\n")
+    assert satirlar[0] == "Günlük özet · 9 Aralık"
+    assert satirlar[1] == "1 kayıt (Clio) · 1 yeni ilan · 1 fiyat düşüşü"
+    assert "Piyasanın altında (1):" in m
+    assert "- Renault Clio 2016 · 98.000 km · 500.000 TL · piyasanın %9 altında · açıklama okunmadı" in m
+    assert f"/ilanlar/{i.id}" in m and "arabam.com" not in m
+    assert "Fiyatı düşenler (1):" in m
+    assert "- Renault Clio 2014: 480.000 → 450.000 TL (%6,2)" in m
+    assert f"/ilanlar/{eski.id}" in m
+    assert m.endswith("Yorum: Önce Clio'ya bakın.")
+
+
+def test_bos_gun(session):
+    v = ozet.topla(session, GUN, SIMDI)
+    assert v["kayit"]["adet"] == 0
+    assert ozet.metin(v, None) == "Günlük özet · 9 Aralık\nBugün kayıt yapılmadı."
