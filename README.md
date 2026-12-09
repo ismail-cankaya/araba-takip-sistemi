@@ -1,16 +1,18 @@
 # Araba Fiyat Takip
 
-arabam.com ve sahibinden.com'daki araba ilanlarını kendi kriterlerime göre takip eden, fiyat geçmişini tutan kişisel bir sistem. İleride adil piyasa değeri ve fırsat skoru da hesaplayacak (Faz 2).
+arabam.com ve sahibinden.com'daki araba ilanlarını kendi kriterlerime göre takip eden, fiyat geçmişini tutan kişisel bir sistem. Siteleri belirlediğiniz programa göre kendisi tarar, ilan açıklamalarını yerel yapay zekâyla analiz eder, adil piyasa değeri ve fırsat skoru hesaplar.
 
 Ayrıntılı plan: [PLAN.md](PLAN.md) · Faz 1 tasarımı: [docs/superpowers/specs/2026-12-08-faz1-mvp-design.md](docs/superpowers/specs/2026-12-08-faz1-mvp-design.md) · Canlı doküman: https://claude.ai/artifact/TMPMAcaaCik8mPdjb9N4tY
 
 ## Nasıl çalışır
 
-İki site de otomatik erişimi doğrulama ekranıyla engelliyor ve sistem bu engelleri aşmaya çalışmıyor. Bu yüzden toplama **yarı elle** yapılır:
-
-1. Arayüzde bir **arama** tanımlarsınız (marka, model, yıl, km, fiyat, yakıt, vites, il…). Sistem arabam.com linkini filtrelerden kendisi üretir. sahibinden.com'da filtreyi sitede kendiniz yapıp linki aramaya yapıştırırsınız.
-2. Belirlediğiniz saatlerde (varsayılan 09:00 ve 20:00) Telegram'a **"bakma zamanı"** mesajı gelir; mesajda arama linkleri vardır.
-3. Linki kendi Chrome'unuzda açar, tarayıcı eklentisine tıklayıp **Kaydet** dersiniz. Ekrandaki sonuç sayfası sisteme kaydedilir: "50 ilan okundu · 7 yeni · 2 fiyat düştü".
+1. Arayüzde bir **arama** tanımlarsınız (marka, model, yıl, km, fiyat, yakıt, vites, il…). Sistem arabam.com linkini filtrelerden kendisi üretir. sahibinden.com'da filtreyi sitede kendiniz yapıp linki aramaya bir kez yapıştırırsınız.
+2. **Otomatik tarama:** aramanın **Otomatik tarama** bölümünde program satırları eklersiniz: hangi günler, saat kaçta, hangi mod, hangi siteler (ör. "hafta içi 09:00 hızlı, iki site" + "Cumartesi 11:00 detaylı"). Sistem o saatlerde siteleri kendisi tarar; ekranınızda hiçbir şey açılmaz.
+   - **Hızlı:** yalnızca sonuç sayfaları okunur (yeni ilan, fiyat değişimi).
+   - **Detaylı:** ayrıca yeni, fiyatı değişen ve hiç analiz edilmemiş ilanlara tek tek girilir, açıklama yerel yapay zekâyla analiz edilir (hasar, tramer, boya, değişen, takas…). Kaç ilana girileceğini ve hangilerine girileceğini arama ayarından seçersiniz.
+   - Her aramada **Şimdi tara: Hızlı / Detaylı** düğmeleri vardır. **Taramalar** sayfasında sırayı, çalışan taramanın ilerlemesini ve geçmişi görürsünüz.
+   - Hız ve sınırlar **Ayarlar** sayfasında: sayfalar arası bekleme (varsayılan 20–40 sn), ilanlar arası bekleme (15–30 sn), aynı arama için en az 3 saat aralık, site başına günlük 40 sayfa ve 200 ilan detayı, 00:00–07:00 sessiz saatler. Bilgisayar programlı saatte kapalıysa açılınca son 12 saat içinde kaçan tarama bir kez yapılır.
+3. **Doğrulama ve giriş:** sistem doğrulama kutularına tıklamaz, kendini gizlemez. Site doğrulama ya da giriş isterse tarama bekler ve telefonunuza bildirim gelir; **canlı görünümden** (http://127.0.0.1:6080/vnc.html) sayfayı kendiniz geçip Taramalar sayfasında **Devam** dersiniz. 30 dakika içinde geçilmezse o site atlanır. sahibinden.com için `.env`'e e-posta ve şifre yazarsanız giriş sayfası otomatik doldurulur (6 saatte en çok bir deneme; doğrulama kodu ya da hata çıkarsa yeniden denenmez, sizi bekler).
 4. Sistem her ilanın fiyat geçmişini tutar. Arayüzde yeni ilanları, fiyatı düşenleri ve fiyat grafiğini görürsünüz. Her kayıttan sonra Telegram'a özet gider.
 5. **Analiz (Faz 2):**
    - **Piyasa değeri ve fırsat:** aynı marka ve modelden en az 30 ilan biriktiğinde her ilana tahmini adil değer hesaplanır; listede "piyasa −%9" gibi rozet görünür, "Fırsat" sıralaması piyasanın en altındakileri öne alır. Çok ucuz ilanlarda "neden olabilir" uyarısı çıkar. Tahmin ilan fiyatlarına göredir, satış fiyatı değildir.
@@ -23,7 +25,9 @@ Ayrıntılı plan: [PLAN.md](PLAN.md) · Faz 1 tasarımı: [docs/superpowers/spe
 9. **Aracımı satarsam:** kendi aracınızın modelini, yılını, km'sini ve isterseniz düşündüğünüz fiyatı girin; tahmini piyasa değeri, benzer ilanlar ve (yeterince kalkmış ilan biriktiğinde) tahmini yayında kalma süresi gösterilir.
 10. **Ne zaman almalı:** Piyasa sayfasında modelin son 8 haftadaki fiyat eğilimi (ayda % değişim) ve yorum. En az 6 hafta, haftada en az 5 ilan gerekir; mevsimsellik için en az bir yıllık veri gerekir.
 
-Eklenti yalnızca siz tıkladığınızda ve yalnızca ekranda açık olan sayfayı okur. Kendi başına sayfa açmaz, tıklamaz, arka planda istek atmaz. Satıcı adı, telefon, plaka, galeri adı ve ilan başlığı saklanmaz.
+**Elle yol (eklenti):** isterseniz siteyi kendi Chrome'unuzda açıp eklentiye **Kaydet** diyerek de kayıt yapabilirsiniz. Eklenti yalnızca siz tıkladığınızda ve yalnızca ekranda açık olan sayfayı okur. Otomatik taramada da eklentide olduğu gibi satıcı adı, telefon, plaka, galeri adı ve ilan başlığı saklanmaz; açıklama metni analiz edilir ama kendisi saklanmaz.
+
+**Bilmeniz gereken:** sahibinden.com 2024'te fiyat geçmişi eklentisi kullanan hesapların girişini engelledi; arabam.com sözleşmesi toplu veri çekmeyi yasaklıyor. Yavaş tarama ve günlük sınırlar riski azaltır ama sıfırlamaz. sahibinden için ana hesabınızı değil ayrı bir hesap kullanın. 9 Aralık 2026 denemesinde sahibinden konteynerdeki tarayıcıya "Gerçek kişi olduğunuzu doğrulayın" kutusu gösterdi; bu kutuyu her çıktığında canlı görünümden sizin işaretlemeniz gerekir.
 
 ## Kurulum (bir kez)
 
@@ -37,9 +41,10 @@ Gerekenler: Docker Desktop, Google Chrome (ya da Edge).
    docker compose up -d --build
    ```
 
-   Üç servis açılır ve bilgisayar yeniden başlayınca kendiliğinden geri gelir:
+   Dört servis açılır ve bilgisayar yeniden başlayınca kendiliğinden geri gelir:
    - Arayüz: http://127.0.0.1:3000
    - API: http://127.0.0.1:8000 (eklenti buraya gönderir)
+   - Tarayıcı (otomatik tarama işçisi): ekranda görünmeyen bir Chromium; canlı görünüm http://127.0.0.1:6080/vnc.html. Site oturumları `tarayici_profil` Docker biriminde saklanır.
    - Veritabanı: PostgreSQL, `127.0.0.1:5433` (bu bilgisayardaki diğer PostgreSQL 5432'yi kullandığı için)
 
    Servisler yalnızca bu bilgisayardan erişilebilir. Telefondan erişim için aşağıdaki "Telefondan erişim" bölümüne bakın.
@@ -64,7 +69,9 @@ Gerekenler: Docker Desktop, Google Chrome (ya da Edge).
 
    Ollama oturum açınca kendiliğinden başlar (görev çubuğunda lama simgesi). API konteyneri ona `host.docker.internal:11434` üzerinden ulaşır. Ollama kapalıysa analiz yine çalışır ama yalnızca basit kurallarla yapılır; arayüz bunu belirtir. İlk analiz modelin yüklenmesi yüzünden 1 dakikayı bulabilir, sonrakiler birkaç saniyedir.
 
-7. **Bulut AI (isteğe bağlı):** `.env` içindeki `ANTHROPIC_API_KEY=` satırına Anthropic API anahtarınızı yazıp `docker compose up -d` çalıştırın. Boş bırakılırsa yalnızca kural tabanlı sorular görünür. Her ilan için yalnızca düğmeye bastığınızda bir çağrı yapılır ve sonuç saklanır.
+7. **sahibinden.com girişi (isteğe bağlı):** ayrı bir sahibinden hesabı açıp `.env` içine `SAHIBINDEN_EPOSTA=` ve `SAHIBINDEN_SIFRE=` yazın, `docker compose up -d` çalıştırın. Bilgiler yalnızca tarayıcı konteynerine verilir, veritabanına ve log'a yazılmaz. Yazmazsanız **Ayarlar → sahibinden'e giriş yap** düğmesine basıp canlı görünümden bir kez elle giriş yapabilirsiniz; oturum saklanır.
+
+8. **Bulut AI (isteğe bağlı):** `.env` içindeki `ANTHROPIC_API_KEY=` satırına Anthropic API anahtarınızı yazıp `docker compose up -d` çalıştırın. Boş bırakılırsa yalnızca kural tabanlı sorular görünür. Her ilan için yalnızca düğmeye bastığınızda bir çağrı yapılır ve sonuç saklanır.
 
 ## Telefondan erişim (PWA + Tailscale)
 
@@ -86,6 +93,10 @@ Servisler internete açılmaz. Telefondan erişmek için ücretsiz Tailscale ki�
 Not: Telegram mesajlarındaki linklerin telefonda da açılması için `.env` içindeki `WEB_BASE_URL`'yi bu adresle değiştirebilirsiniz.
 
 ## Günlük kullanım
+
+Otomatik tarama açık aramalarda yapmanız gereken bir şey yok: bildirimlere ve **İlanlar** sayfasına bakın. "Tarama sizi bekliyor" bildirimi gelirse canlı görünümü açıp doğrulamayı geçin ve **Taramalar** sayfasında **Devam** deyin.
+
+Elle kayıt için:
 
 1. Telegram'daki hatırlatmadaki ya da arayüzdeki **Aramalar** sayfasındaki "arabam.com'da aç" linkine tıklayın.
 2. Sayfa açılınca eklenti simgesine tıklayın, aramanın doğru seçildiğini görün, **Kaydet** deyin.
@@ -124,4 +135,4 @@ Testler yalnızca elle yazılmış yapay örnekler kullanır; gerçek ilan veris
 - **Aynı araç:** silinip yeniden yayınlanan ya da iki sitede duran aynı araç kesin kuralla (aynı marka/model/yıl/yakıt/vites/il, km farkı ≤ 1.000, renk/ilçe çelişmiyor, aynı sitedeyse aynı anda yayında değil) tek araca bağlanır. Fiyat geçmişi birleşir, "yeni ilan" yerine "yeniden yayınlanan" diye bildirilir, takip/ilgilenmiyorum işareti devralınır, piyasa modeli aracı bir kez sayar. Kesin olmayan benzerler ilan sayfasında "Aynı araç olabilir" diye önerilir; yanlış birleşeni **Aynı araç değil** ile ayırabilirsiniz.
 - **Günlük özet:** PLAN.md'deki "gelişmiş AI rapor" adımı; kural tabanlı özet + sayı denetimli model yorumu.
 - **Faz 4 (Genişleme):** web push bildirimi. Ayrı mobil uygulama yapılmadı (PWA aynı işi görüyor); ek ilan siteleri, sayfa yapısı sizinle birlikte gerçek sayfada doğrulanarak eklenmeli.
-- Otomatik zamanlanmış tarama, bir site görünmez tarayıcıya izin verirse eklenebilir; doğrulamayı aşacak bir yöntem kullanılmayacak.
+- **Otomatik tarama:** Docker içinde sanal ekranlı normal Chromium (gizleme yok), hızlı/detaylı mod, arama başına program, kaçan tarama, günlük sınırlar, canlı görünüm, sahibinden otomatik girişi. arabam.com gerçek sitede doğrulandı (liste + açıklama analizi). sahibinden.com'da konteynerden Cloudflare doğrulama kutusu çıkıyor; giriş formu, açıklama kutusu ve sayfalama gerçek sayfada henüz doğrulanmadı. Sürekli engellenirse sahibinden için Windows'ta ayrı bir Chrome profiliyle çalışan yol ayrıca tasarlanacak. Tasarım: [docs/superpowers/specs/2026-12-09-otomatik-tarama-design.md](docs/superpowers/specs/2026-12-09-otomatik-tarama-design.md).
