@@ -138,3 +138,89 @@ def test_hepsini_eslestir(session):
     y = yeni_ilan(session)
     assert arac.hepsini_eslestir(session) == 1
     assert e.arac_id == y.arac_id is not None
+
+
+def test_ayni_sitede_ayni_anda_yayinda_olan_eslesmez(session):
+    e = eski_ilan(session, 1, gorulme=SIMDI)  # hâlâ yayında
+    # diğer sitedeyse aynı anda yayında olması normal
+    s = yeni_ilan(session, 3, kaynak="sahibinden")
+    assert arac.eslestir(session, s) == e
+    # aynı sitede aynı anda yayında olan benzer ilan farklı araçtır (gruptaki her ilanla uyuşmalı)
+    assert arac.eslestir(session, yeni_ilan(session, 2)) is None
+
+
+# --- Task 2: kayıt, bildirim, günlük özet ---
+from datetime import date, datetime, timezone  # noqa: E402
+
+from app import bildirim, ozet  # noqa: E402
+from app.kayit import YakalamaSonucu, yakalama_isle  # noqa: E402
+from app.models import Arama, Ilan, Yakalama  # noqa: E402
+from tests.ornekler import arabam_lpg, arabam_sayfa  # noqa: E402
+
+T0 = datetime(2026, 11, 10, 9, 0, tzinfo=timezone.utc)
+T1 = T0 + timedelta(days=20)
+URL = "https://www.arabam.com/ikinci-el/otomobil?fuel=LPG"
+
+
+def kayit_aramasi(session):
+    a = Arama(ad="LPG", filtreler={}, linkler={}, saatler=[], bildirim=True, aktif=True)
+    session.add(a)
+    session.flush()
+    return a
+
+
+def no(session, n):
+    return session.scalars(select(Ilan).where(Ilan.kaynak_ilan_no == str(n))).one()
+
+
+def test_kayitta_yeniden_yayin_yeni_sayilmaz(session):
+    a = kayit_aramasi(session)
+    yakalama_isle(session, a, "arabam", URL, arabam_sayfa([arabam_lpg(1)]), simdi=T0)
+    s = yakalama_isle(session, a, "arabam", URL, arabam_sayfa([arabam_lpg(2)]), simdi=T1)
+    i1, i2 = no(session, 1), no(session, 2)
+    assert s.yeni_ilanlar == [] and s.yakalama.yeni == 0
+    assert s.tekrar == [(i2, i1)]
+    assert i2.arac_id == i1.arac_id is not None
+
+
+def test_kayitta_yeniden_yayin_ucuzsa_dusus(session):
+    a = kayit_aramasi(session)
+    yakalama_isle(session, a, "arabam", URL, arabam_sayfa([arabam_lpg(1, fiyat=450000)]), simdi=T0)
+    s = yakalama_isle(session, a, "arabam", URL, arabam_sayfa([arabam_lpg(2, fiyat=430000)]), simdi=T1)
+    assert s.dusenler == [(no(session, 2), 450000, 430000)] and s.tekrar == []
+
+
+def test_kayitta_isaretler_devralinir(session):
+    a = kayit_aramasi(session)
+    yakalama_isle(session, a, "arabam", URL, arabam_sayfa([arabam_lpg(1)]), simdi=T0)
+    no(session, 1).ilgilenmiyorum = True
+    no(session, 1).takip = True
+    yakalama_isle(session, a, "arabam", URL, arabam_sayfa([arabam_lpg(2)]), simdi=T1)
+    assert no(session, 2).ilgilenmiyorum is True and no(session, 2).takip is True
+
+
+def _bildirim_ilani(n, kaynak="arabam", fiyat=455000, ilgilenmiyorum=False):
+    return Ilan(id=n, kaynak=kaynak, kaynak_ilan_no=str(n), url=f"https://x/{n}", model_adi="Renault Clio 1.2 Joy",
+                yil=2014, km=168000, son_fiyat=fiyat, ilgilenmiyorum=ilgilenmiyorum)
+
+
+def test_bildirim_tekrar_bolumu():
+    ar = Arama(id=7, ad="LPG", filtreler={}, linkler={}, saatler=[])
+    yeniden = (_bildirim_ilani(2, fiyat=460000), _bildirim_ilani(1, fiyat=455000))
+    diger_site = (_bildirim_ilani(3, kaynak="sahibinden"), _bildirim_ilani(1))
+    gizli = (_bildirim_ilani(4, ilgilenmiyorum=True), _bildirim_ilani(1))
+    s = YakalamaSonucu(yakalama=Yakalama(okunan=3, durum="tamam"), tekrar=[yeniden, diger_site, gizli])
+    m = bildirim.kayit_ozeti_metni(ar, s)
+    assert "Yeniden yayınlanan 1 ilan:" in m
+    assert "Renault Clio 1.2 Joy: önceki ilan 455.000 TL, şimdi 460.000 TL\nhttps://x/2" in m
+    assert "1 ilan diğer sitede zaten vardı" in m
+    assert "https://x/4" not in m
+
+
+def test_gunluk_ozet_yeniden_yayini_yeni_saymaz(session):
+    e = eski_ilan(session)
+    y = yeni_ilan(session)
+    arac.eslestir(session, y)
+    ilan_ekle(session, 9, fiyat=1, km=50000)
+    assert ozet.topla(session, date(2026, 12, 9), SIMDI)["yeni"] == 1
+    assert e.arac_id == y.arac_id

@@ -42,6 +42,8 @@ def kesin_mi(a: Ilan, b: Ilan) -> bool:
         and a.il and b.il and anahtar(a.il) == anahtar(b.il)
         and _celismez(a.renk, b.renk) and _celismez(a.ilce, b.ilce)
         and _ara(a, b) <= KESIN_ARA
+        # aynı sitede aynı anda yayında olan iki benzer ilan farklı araçtır (ör. galerinin iki aynı aracı)
+        and (a.kaynak != b.kaynak or _ara(a, b) > timedelta(0))
     )
 
 
@@ -138,7 +140,7 @@ def eslestir(session: Session, ilan: Ilan, simdi: datetime | None = None) -> Ila
     if len(gruplar) != 1:
         return None
     hedef = adaylar[0]
-    if any(_ayrimli(session, ilan.id, u.id) for u in uyeler(session, hedef)):
+    if not all(kesin_mi(ilan, u) and not _ayrimli(session, ilan.id, u.id) for u in uyeler(session, hedef)):
         return None
     birlestir(session, hedef, ilan, simdi)
     return max(kardesler(session, ilan), key=lambda i: (i.son_gorulme, i.id))

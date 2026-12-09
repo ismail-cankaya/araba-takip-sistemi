@@ -9,6 +9,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import arac
 from app.config import ayarlar
 from app.filtreler import AramaFiltreleri, IlanVerisi, filtre_disi_nedenleri
 from app.kaynaklar import arabam, sahibinden
@@ -26,6 +27,8 @@ class YakalamaSonucu:
     yakalama: Yakalama
     yeni_ilanlar: list[Ilan] = field(default_factory=list)
     dusenler: list[tuple[Ilan, int, int]] = field(default_factory=list)
+    # (yeni ilan, aynı aracın önceki ilanı): yeniden yayınlanan ya da diğer sitede zaten olan araçlar
+    tekrar: list[tuple[Ilan, Ilan]] = field(default_factory=list)
     ilk_kayit: bool = False
 
 
@@ -111,6 +114,7 @@ def yakalama_isle(
     for v in sayfa.ilanlar:
         yakalama.okunan += 1
         dusus: tuple[Ilan, int, int] | None = None
+        onceki: Ilan | None = None
         ilan = session.scalar(
             select(Ilan).where(Ilan.kaynak == v.kaynak, Ilan.kaynak_ilan_no == v.kaynak_ilan_no)
         )
@@ -121,6 +125,13 @@ def yakalama_isle(
             session.add(ilan)
             session.flush()
             session.add(FiyatGoruntusu(ilan_id=ilan.id, zaman=simdi, fiyat=v.fiyat))
+            onceki = arac.eslestir(session, ilan, simdi)
+            if onceki is not None:
+                grup = arac.kardesler(session, ilan)
+                ilan.takip = any(i.takip for i in grup)
+                ilan.ilgilenmiyorum = any(i.ilgilenmiyorum for i in grup)
+                if v.fiyat < onceki.son_fiyat:
+                    dusus = (ilan, onceki.son_fiyat, v.fiyat)
         else:
             _alanlari_yaz(ilan, v)
             ilan.son_gorulme = max(ilan.son_gorulme, simdi)
@@ -140,7 +151,10 @@ def yakalama_isle(
         bag = session.get(AramaIlan, (arama.id, ilan.id))
         if bag is None:
             session.add(AramaIlan(arama_id=arama.id, ilan_id=ilan.id, ilk_eslesme=simdi, filtre_ici=filtre_ici))
-            if filtre_ici:
+            if filtre_ici and onceki is not None:
+                if dusus is None:
+                    sonuc.tekrar.append((ilan, onceki))
+            elif filtre_ici:
                 yakalama.yeni += 1
                 sonuc.yeni_ilanlar.append(ilan)
         else:
