@@ -41,7 +41,10 @@ def kayit_ozeti_metni(arama: Arama, sonuc: YakalamaSonucu, sapmalar: dict[int, f
         return f"{arama.ad} · ilk kayıt: {sonuc.yakalama.okunan} ilan kaydedildi"
     yeniler = [i for i in sonuc.yeni_ilanlar if not i.ilgilenmiyorum]
     dusenler = [d for d in sonuc.dusenler if not d[0].ilgilenmiyorum]
-    if not yeniler and not dusenler:
+    tekrar = [t for t in sonuc.tekrar if not t[0].ilgilenmiyorum]
+    yeniden = [t for t in tekrar if t[0].kaynak == t[1].kaynak]
+    diger_site = len(tekrar) - len(yeniden)
+    if not yeniler and not dusenler and not tekrar:
         return None
     bolumler = [arama.ad]
     if yeniler:
@@ -60,6 +63,14 @@ def kayit_ozeti_metni(arama: Arama, sonuc: YakalamaSonucu, sapmalar: dict[int, f
                 f"{ayarlar.web_base_url}/ilanlar?arama_id={arama.id}&siralama=dusus"
             )
         bolumler.append("\n".join(satirlar))
+    if yeniden:
+        satirlar = [f"Yeniden yayınlanan {len(yeniden)} ilan:"]
+        for i, o in yeniden[:EN_COK_SATIR]:
+            satirlar.append(f"{i.model_adi}: önceki ilan {_binlik(o.son_fiyat)} TL, "
+                            f"şimdi {_binlik(i.son_fiyat)} TL\n{i.url}")
+        bolumler.append("\n".join(satirlar))
+    if diger_site:
+        bolumler.append(f"{diger_site} ilan diğer sitede zaten vardı")
     metin = "\n\n".join(bolumler)
     return metin if len(metin) <= TELEGRAM_SINIRI else metin[: TELEGRAM_SINIRI - 1] + "…"
 

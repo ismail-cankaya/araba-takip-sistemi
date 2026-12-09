@@ -11,6 +11,7 @@ import numpy as np
 from sqlalchemy import delete, select, tuple_
 from sqlalchemy.orm import Session
 
+from app.arac import tekil
 from app.config import ayarlar
 from app.models import Degerleme, Ilan
 
@@ -29,8 +30,8 @@ def _aday_sorgusu(simdi: datetime):
 
 def grup_ornek_sayisi(session: Session, marka_anahtar: str, model_anahtar: str, simdi: datetime | None = None) -> int:
     simdi = simdi or datetime.now(timezone.utc)
-    return len(session.scalars(_aday_sorgusu(simdi).where(
-        Ilan.marka_anahtar == marka_anahtar, Ilan.model_anahtar == model_anahtar)).all())
+    return len(tekil(session.scalars(_aday_sorgusu(simdi).where(
+        Ilan.marka_anahtar == marka_anahtar, Ilan.model_anahtar == model_anahtar)).all()))
 
 
 def _otomatik(vites: str | None) -> float:
@@ -71,6 +72,7 @@ class GrupModeli:
 
     @classmethod
     def uydur(cls, ilanlar: list[Ilan]) -> "GrupModeli":
+        ilanlar = tekil(ilanlar)  # aynı aracın iki ilanı modeli iki kez etkilemesin
         yil = np.array([i.yil for i in ilanlar], dtype=float)
         km = np.log(np.array([max(i.km, 1000) for i in ilanlar], dtype=float))
         otomatik = np.array([_otomatik(i.vites) for i in ilanlar])
@@ -140,7 +142,7 @@ def degerle(session: Session, gruplar: set[tuple[str, str]] | None = None, simdi
 
     yazilan = 0
     for ilanlar in adaylar.values():
-        if len(ilanlar) < ayarlar.degerleme_min_ornek:
+        if len(tekil(ilanlar)) < ayarlar.degerleme_min_ornek:
             continue
         session.add_all(_grup_degerle(ilanlar, simdi))
         yazilan += len(ilanlar)

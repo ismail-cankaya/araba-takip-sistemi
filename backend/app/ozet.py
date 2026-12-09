@@ -10,7 +10,7 @@ from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app import aciklama, ai
 from app.config import ayarlar
@@ -85,8 +85,10 @@ def topla(session: Session, gun: date, simdi: datetime) -> dict:
     kayitlar = session.execute(
         select(Yakalama.id, Arama.ad).join(Arama)
         .where(Yakalama.durum == "tamam", Yakalama.zaman >= bas, Yakalama.zaman < son)).all()
+    onceki = aliased(Ilan)
     yeni = session.scalar(select(func.count(Ilan.id)).where(
-        Ilan.ilgilenmiyorum.is_(False), Ilan.ilk_gorulme >= bas, Ilan.ilk_gorulme < son))
+        Ilan.ilgilenmiyorum.is_(False), Ilan.ilk_gorulme >= bas, Ilan.ilk_gorulme < son,
+        ~select(onceki.id).where(onceki.arac_id == Ilan.arac_id, onceki.ilk_gorulme < bas).exists()))
     firsatlar = session.execute(
         select(Ilan, Degerleme.sapma_yuzde).join(Degerleme, Degerleme.ilan_id == Ilan.id)
         .where(Ilan.ilgilenmiyorum.is_(False), Ilan.son_gorulme >= bas, Ilan.son_gorulme < son,

@@ -9,6 +9,7 @@ import numpy as np
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.arac import gecmis, tekil
 from app.config import ayarlar
 from app.degerleme import GrupModeli, grup_ilanlari
 from app.models import Ilan
@@ -18,16 +19,26 @@ KOMSU = 10
 MIN_KALKAN = 5
 
 
-def _gun(i: Ilan) -> int:
-    bas = i.ilk_gorulme.date()
-    if i.ilan_tarihi and i.ilan_tarihi < bas:
-        bas = i.ilan_tarihi
-    return (i.son_gorulme.date() - bas).days
+def kalkan_araclar(session: Session, marka_anahtar: str, model_anahtar: str, simdi: datetime) -> list[tuple[Ilan, int]]:
+    """14 gündür hiçbir ilanı görülmeyen araçlar: (en son görülen ilanı, ilk ilandan son görülmeye gün)."""
+    ilanlar = session.scalars(select(Ilan).where(
+        Ilan.marka_anahtar == marka_anahtar, Ilan.model_anahtar == model_anahtar,
+        Ilan.yil.is_not(None), Ilan.km.is_not(None)).order_by(Ilan.id)).all()
+    sonuc = []
+    for i in tekil(list(ilanlar)):
+        if i.son_gorulme >= simdi - KALKTI:
+            continue
+        g = gecmis(session, i)
+        bas = g.ilk_gorulme.date()
+        if g.ilan_tarihi and g.ilan_tarihi < bas:
+            bas = g.ilan_tarihi
+        sonuc.append((i, (i.son_gorulme.date() - bas).days))
+    return sonuc
 
 
 def degerle(session: Session, marka_anahtar: str, model_anahtar: str, yil: int, km: int,
             vites: str | None, fiyat: int | None, simdi: datetime) -> dict:
-    ilanlar = grup_ilanlari(session, marka_anahtar, model_anahtar, simdi)
+    ilanlar = tekil(grup_ilanlari(session, marka_anahtar, model_anahtar, simdi))
     if len(ilanlar) < ayarlar.degerleme_min_ornek:
         return {"yeterli": False, "orneklem": len(ilanlar), "gereken": ayarlar.degerleme_min_ornek}
     m = GrupModeli.uydur(ilanlar)
@@ -36,13 +47,10 @@ def degerle(session: Session, marka_anahtar: str, model_anahtar: str, yil: int, 
     hedef = fiyat or adil
     sapma = round((hedef - ham) / ham * 100, 1)
 
-    kalkan = session.scalars(select(Ilan).where(
-        Ilan.marka_anahtar == marka_anahtar, Ilan.model_anahtar == model_anahtar,
-        Ilan.son_gorulme < simdi - KALKTI, Ilan.yil.is_not(None), Ilan.km.is_not(None))).all()
     noktalar = []
-    for i in kalkan:
+    for i, gun in kalkan_araclar(session, marka_anahtar, model_anahtar, simdi):
         t = float(np.exp(m.log_tahmin(i.yil, i.km, i.vites)))
-        noktalar.append(((i.son_fiyat - t) / t * 100, _gun(i)))
+        noktalar.append(((i.son_fiyat - t) / t * 100, gun))
     tahmini_gun, gun_orneklem = None, 0
     if len(noktalar) >= MIN_KALKAN:
         yakin = sorted(noktalar, key=lambda n: abs(n[0] - sapma))[:KOMSU]

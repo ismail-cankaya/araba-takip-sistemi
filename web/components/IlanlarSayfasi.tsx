@@ -147,6 +147,11 @@ export default function IlanlarSayfasi({ baslangic }: { baslangic: IlanSorgusu }
                   )}
                   <PiyasaRozeti sapma={i.sapma_yuzde} />
                   <span className="rozet kaynak">{i.kaynak}</span>
+                  {i.arac_ilan_sayisi > 1 && (
+                    <span className="rozet kaynak" title="Aynı aracın başka ilanları da var (yeniden yayın ya da diğer site)">
+                      +{i.arac_ilan_sayisi - 1} ilan
+                    </span>
+                  )}
                 </td>
                 <td className="sayi">{i.yil ?? "—"}</td>
                 <td className="sayi">{sayi(i.km)}</td>

@@ -64,10 +64,12 @@ def yenile_hepsi() -> None:
 
 
 def gece_degerleme() -> None:
-    from app import degerleme
+    from app import arac, degerleme
     from app.db import SessionLocal
 
     with SessionLocal() as s:
+        birlesen = arac.hepsini_eslestir(s)
+        log.info("gece eşleştirmesi: %s ilan aynı araca bağlandı", birlesen)
         adet = degerleme.degerle(s)
         s.commit()
     log.info("gece değerlemesi: %s ilan", adet)

@@ -8,13 +8,13 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.db import get_session
-from app import ai, pazarlik, rapor, sorular
+from app import ai, arac, pazarlik, rapor, sorular
 from app import degerleme as dg
 from app.config import ayarlar
 from app.models import (AiYaniti, Arama, AramaIlan, Degerleme, FiyatGoruntusu, Ilan, IlanDetayi,
                         RaporAnalizi)
 from app.semalar import (
-    AciklamaBilgi, AramaKisa, DegerlemeBilgi, DegerlemeYetersiz, FiyatNoktasi, IlanDetay, IlanGuncelle, IlanListesi, IlanOzet,
+    AciklamaBilgi, AracIlani, AramaKisa, DegerlemeBilgi, DegerlemeYetersiz, FiyatNoktasi, IlanDetay, IlanGuncelle, IlanListesi, IlanOzet,
     SoruListesi,
 )
 
@@ -94,7 +94,11 @@ def listele(
         sorgu.options(selectinload(Ilan.fiyatlar)).order_by(*sira).offset((max(sayfa, 1) - 1) * adet).limit(adet)
     ).all()
     simdi = datetime.now(timezone.utc)
-    return IlanListesi(toplam=toplam or 0, ogeler=[IlanOzet(**_ozet_alanlari(i, simdi, d)) for i, d in satirlar])
+    arac_idleri = {i.arac_id for i, _ in satirlar if i.arac_id is not None}
+    sayilar = dict(session.execute(select(Ilan.arac_id, func.count()).where(
+        Ilan.arac_id.in_(arac_idleri)).group_by(Ilan.arac_id)).all()) if arac_idleri else {}
+    return IlanListesi(toplam=toplam or 0, ogeler=[
+        IlanOzet(**_ozet_alanlari(i, simdi, d), arac_ilan_sayisi=sayilar.get(i.arac_id, 1)) for i, d in satirlar])
 
 
 def _detay(session: Session, ilan: Ilan) -> IlanDetay:
@@ -108,14 +112,23 @@ def _detay(session: Session, ilan: Ilan) -> IlanDetay:
         yetersiz = DegerlemeYetersiz(
             orneklem=dg.grup_ornek_sayisi(session, ilan.marka_anahtar, ilan.model_anahtar),
             gereken=ayarlar.degerleme_min_ornek)
+    simdi = datetime.now(timezone.utc)
+    g = arac.gecmis(session, ilan)
+    kaynaklar = {i.id: i.kaynak for i in arac.uyeler(session, ilan)}
+    kardesler = arac.kardesler(session, ilan)
     return IlanDetay(
-        **_ozet_alanlari(ilan, datetime.now(timezone.utc), d),
+        **_ozet_alanlari(ilan, simdi, d),
+        arac_ilan_sayisi=g.ilan_sayisi,
+        ayni_arac=[AracIlani.model_validate(i, from_attributes=True) for i in kardesler],
+        olasi_ayni=[AracIlani.model_validate(i, from_attributes=True) for i in arac.olasi(session, ilan)],
+        arac_gun=(simdi - g.ilk_gorulme).days,
         degerleme=DegerlemeBilgi(adil_deger=d.adil_deger, alt=d.alt, ust=d.ust, sapma_yuzde=d.sapma_yuzde,
                                  orneklem=d.orneklem, uyari=dg.uyari(d)) if d else None,
         degerleme_yetersiz=yetersiz,
         aciklama=AciklamaBilgi.model_validate(a, from_attributes=True) if (a := session.get(IlanDetayi, ilan.id)) else None,
         notu=ilan.notu,
-        fiyat_gecmisi=[FiyatNoktasi(zaman=f.zaman, fiyat=f.fiyat) for f in ilan.fiyatlar],
+        fiyat_gecmisi=[FiyatNoktasi(zaman=f.zaman, fiyat=f.fiyat, ilan_id=f.ilan_id, kaynak=kaynaklar.get(f.ilan_id))
+                       for f in g.fiyatlar],
         aramalar=[AramaKisa(id=i, ad=ad) for i, ad in aramalar],
     )
 
@@ -145,8 +158,9 @@ def _soru_girdisi(session: Session, ilan: Ilan, simdi: datetime):
     detay = session.get(IlanDetayi, ilan.id)
     d = session.get(Degerleme, ilan.id)
     alanlar = detay.alanlar if detay else None
-    girdi = sorular.ai_girdisi(ilan, alanlar, d, simdi)
-    return alanlar, d, girdi, sorular.girdi_ozeti(girdi)
+    g = arac.gecmis(session, ilan)
+    girdi = sorular.ai_girdisi(ilan, alanlar, d, simdi, g)
+    return alanlar, d, girdi, sorular.girdi_ozeti(girdi), g
 
 
 def _ai_kaydi(session: Session, ilan_id: int, ozet: str) -> AiYaniti | None:
@@ -159,9 +173,9 @@ def _ai_kaydi(session: Session, ilan_id: int, ozet: str) -> AiYaniti | None:
 def soru_listesi(ilan_id: int, session: Session = Depends(get_session)):
     ilan = _getir(session, ilan_id)
     simdi = datetime.now(timezone.utc)
-    alanlar, d, _, ozet = _soru_girdisi(session, ilan, simdi)
+    alanlar, d, _, ozet, g = _soru_girdisi(session, ilan, simdi)
     kayit = _ai_kaydi(session, ilan.id, ozet)
-    return SoruListesi(kural=sorular.kural_sorulari(ilan, alanlar, d, simdi),
+    return SoruListesi(kural=sorular.kural_sorulari(ilan, alanlar, d, simdi, g),
                        ai=kayit.icerik["sorular"] if kayit else None, ai_kullanilabilir=ai.yapilandirildi())
 
 
@@ -171,7 +185,7 @@ def ai_sorulari(ilan_id: int, session: Session = Depends(get_session)):
         raise HTTPException(503, "Bulut AI kapalı: .env dosyasına ANTHROPIC_API_KEY ekleyin.")
     ilan = _getir(session, ilan_id)
     simdi = datetime.now(timezone.utc)
-    alanlar, d, girdi, ozet = _soru_girdisi(session, ilan, simdi)
+    alanlar, d, girdi, ozet, _ = _soru_girdisi(session, ilan, simdi)
     if _ai_kaydi(session, ilan.id, ozet) is None:
         try:
             yanit = ai.json_iste(sorular.AI_SISTEM, json.dumps(girdi, ensure_ascii=False, default=str), sorular.AI_SEMA)
@@ -189,7 +203,31 @@ def pazarlik_onerisi(ilan_id: int, session: Session = Depends(get_session)) -> d
     ilan = _getir(session, ilan_id)
     detay = session.get(IlanDetayi, ilan.id)
     return pazarlik.oneri(ilan, session.get(Degerleme, ilan.id), detay.alanlar if detay else None,
-                          datetime.now(timezone.utc))
+                          datetime.now(timezone.utc), arac.gecmis(session, ilan))
+
+
+class AyniAracGirdisi(BaseModel):
+    diger_id: int
+
+
+@router.post("/{ilan_id}/ayni-arac", response_model=IlanDetay)
+def ayni_arac(ilan_id: int, girdi: AyniAracGirdisi, session: Session = Depends(get_session)):
+    """Kullanıcı iki ilanın aynı araç olduğunu onaylar."""
+    if girdi.diger_id == ilan_id:
+        raise HTTPException(400, "İlan kendisiyle birleştirilemez")
+    ilan, diger = _getir(session, ilan_id), _getir(session, girdi.diger_id)
+    arac.birlestir(session, ilan, diger)
+    session.commit()
+    return _detay(session, ilan)
+
+
+@router.delete("/{ilan_id}/arac", response_model=IlanDetay)
+def araci_ayir(ilan_id: int, session: Session = Depends(get_session)):
+    """İlanı bağlı olduğu araçtan çıkarır ("aynı araç değil"); bu çift bir daha otomatik birleşmez."""
+    ilan = _getir(session, ilan_id)
+    arac.ayir(session, ilan)
+    session.commit()
+    return _detay(session, ilan)
 
 
 class RaporGirdisi(BaseModel):

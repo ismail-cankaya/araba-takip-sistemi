@@ -71,6 +71,7 @@ class Ilan(Base):
     takip: Mapped[bool] = mapped_column(Boolean, default=False)
     ilgilenmiyorum: Mapped[bool] = mapped_column(Boolean, default=False)
     notu: Mapped[str | None] = mapped_column(Text)
+    arac_id: Mapped[int | None] = mapped_column(ForeignKey("araclar.id", ondelete="SET NULL"), index=True)
 
     fiyatlar: Mapped[list["FiyatGoruntusu"]] = relationship(
         back_populates="ilan",
@@ -229,4 +230,23 @@ class GunlukOzet(Base):
     yorum: Mapped[str | None] = mapped_column(Text)
     yorum_kaynagi: Mapped[str | None] = mapped_column(String(100))
     gonderildi: Mapped[bool] = mapped_column(Boolean, default=False)
+    zaman: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class Arac(Base):
+    """Aynı fiziksel aracı temsil eder; yeniden yayınlanan ya da iki sitedeki ilanlar buna bağlanır."""
+
+    __tablename__ = "araclar"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    olusturma: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class AracAyrimi(Base):
+    """Kullanıcının "aynı araç değil" dediği ilan çifti (ilan_a < ilan_b); bir daha otomatik birleşmez."""
+
+    __tablename__ = "arac_ayrimlari"
+
+    ilan_a: Mapped[int] = mapped_column(ForeignKey("ilanlar.id", ondelete="CASCADE"), primary_key=True)
+    ilan_b: Mapped[int] = mapped_column(ForeignKey("ilanlar.id", ondelete="CASCADE"), primary_key=True)
     zaman: Mapped[datetime] = mapped_column(DateTime(timezone=True))
