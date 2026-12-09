@@ -155,7 +155,7 @@ YORUM_SISTEM = (
     "günün kayıtlarından çıkarılmış gerçeklerdir. 2-3 kısa Türkçe cümleyle bugün önce hangi ilanlara "
     "bakması ve satıcıya neyi sorması gerektiğini söyle. Yalnızca girdideki bilgileri kullan; yeni bir sayı, "
     "fiyat veya tahmin uydurma. Sayı yazacaksan girdideki değeri aynen yaz (ör. 500.000 TL, %9). "
-    "Listeyi tekrar etme, öncelik ve gerekçe ver."
+    "Kullanıcıya 'siz' diye hitap et. Listeyi tekrar etme, öncelik ve gerekçe ver."
 )
 YORUM_SEMA = {
     "type": "object",
@@ -169,7 +169,10 @@ _SAYI = re.compile(r"\d+(?:[.,]\d+)*")
 def yorum_girdisi(veri: dict) -> dict:
     """Modele gidecek girdi: ilan kimliği ve link yok, yalnızca araç özellikleri, fiyatlar ve uyarılar."""
     def sade(s: dict, ek: tuple[str, ...]) -> dict:
-        return {k: s[k] for k in ("ad", "yil", "km", "fiyat", "sapma", "yeni", "takip", *ek, "uyarilar")}
+        ad = {"ad": "arac", "yil": "model_yili", "fiyat": "guncel_fiyat_tl", "sapma": "piyasa_degerine_gore_yuzde",
+              "yeni": "bugun_ilk_kez_goruldu", "takip": "kullanici_takip_ediyor", "eski": "onceki_fiyat_tl",
+              "dusus_yuzde": "bugunku_dusus_yuzde"}
+        return {ad.get(k, k): s[k] for k in ("ad", "yil", "km", "fiyat", "sapma", "yeni", "takip", *ek, "uyarilar")}
     return {
         "kayit_adedi": veri["kayit"]["adet"],
         "aramalar": veri["kayit"]["aramalar"],

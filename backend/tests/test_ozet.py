@@ -157,7 +157,8 @@ def test_yorum_girdisinde_link_yok(session):
     g = ozet.yorum_girdisi(ornek_veri(session))
     metin = json.dumps(g, ensure_ascii=False)
     assert "http" not in metin and '"id"' not in metin
-    assert g["piyasanin_altinda"][0]["ad"] == "Renault Clio" and g["piyasanin_altinda"][0]["sapma"] == -9.4
+    assert g["piyasanin_altinda"][0]["arac"] == "Renault Clio"
+    assert g["piyasanin_altinda"][0]["piyasa_degerine_gore_yuzde"] == -9.4
 
 
 @pytest.fixture

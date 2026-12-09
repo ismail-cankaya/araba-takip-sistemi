@@ -81,6 +81,7 @@ Servisler internete açılmaz. Telefondan erişmek için ücretsiz Tailscale ki�
 3. Telefonda bu adresi açın, tarayıcı menüsünden **Ana ekrana ekle** deyin; uygulama gibi açılır.
 
 4. **Bildirimler (Telegram'sız da):** telefonda uygulamayı açıp **Kayıtlar** sayfasında **Bu cihazda bildirim al** deyin ve izin verin; Telegram'a giden mesajların aynısı (kayıt özeti, bakma zamanı) bildirim olarak gelir. **Deneme bildirimi** ile kontrol edin. iPhone'da bildirim için uygulama önce ana ekrana eklenmiş olmalı (iOS 16.4+). Bilgisayardaki tarayıcıda da 127.0.0.1 adresinde çalışır.
+5. **Günlük özet:** her akşam 21:30'da (`GUNLUK_OZET_SAATI`) o gün kayıt yaptıysanız tek bir özet gelir: kaç yeni ilan, piyasanın %8+ altındakiler, fiyatı düşenler ve her biri için "tramer bilgisi yok, sorun" gibi uyarılar. Sayılar ilanlardan hesaplanır; sonuna yapay zekâ 2-3 cümlelik bir yorum ekler (anahtar varsa bulut modeli, yoksa Ollama). Yorumda ilanlarda olmayan bir sayı geçerse yorum atılır. Geçmiş özetler ve **Bugünün özetini oluştur** düğmesi **Özet** sayfasında.
 
 Not: Telegram mesajlarındaki linklerin telefonda da açılması için `.env` içindeki `WEB_BASE_URL`'yi bu adresle değiştirebilirsiniz.
 
@@ -118,5 +119,6 @@ Testler yalnızca elle yazılmış yapay örnekler kullanır; gerçek ilan veris
 - **Faz 1 (MVP):** yarı elle toplama, fiyat geçmişi, web arayüzü, Telegram hatırlatma ve özetleri.
 - **Faz 2 (Analiz):** adil piyasa değeri ve fırsat skoru, açıklama analizi (Ollama, qwen2.5:7b), satıcıya sorulacaklar (kural + isteğe bağlı bulut AI), piyasa panosu, PWA. Kapı 2 (fiyat modeli ve açıklama çıkarımı yeterince doğru mu) gerçek veriyle ölçülmeli: birkaç haftalık kayıttan sonra 20-30 ilanın açıklama analizini kendi okumanızla karşılaştırın.
 - **Faz 3 (Asistan):** toplam sahip olma maliyeti, pazarlık asistanı, tramer/ekspertiz yorumlama, satıcı modu, fiyat eğilimi ("ne zaman almalı"). Mevsimsellik bir yıllık veri biriktiğinde eklenebilir.
+- **Günlük özet:** PLAN.md'deki "gelişmiş AI rapor" adımı; kural tabanlı özet + sayı denetimli model yorumu.
 - **Faz 4 (Genişleme):** web push bildirimi. Ayrı mobil uygulama yapılmadı (PWA aynı işi görüyor); ek ilan siteleri, sayfa yapısı sizinle birlikte gerçek sayfada doğrulanarak eklenmeli.
 - Otomatik zamanlanmış tarama, bir site görünmez tarayıcıya izin verirse eklenebilir; doğrulamayı aşacak bir yöntem kullanılmayacak.
