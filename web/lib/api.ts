@@ -68,6 +68,7 @@ export type IlanOzet = {
   ilgilenmiyorum: boolean;
   adil_deger: number | null;
   sapma_yuzde: number | null;
+  arac_ilan_sayisi: number;
 };
 
 export type AciklamaAlanlari = {
@@ -86,8 +87,11 @@ export type AciklamaAlanlari = {
 
 export type IlanDetay = IlanOzet & {
   notu: string | null;
-  fiyat_gecmisi: { zaman: string; fiyat: number }[];
+  fiyat_gecmisi: { zaman: string; fiyat: number; ilan_id: number | null; kaynak: string | null }[];
   aramalar: { id: number; ad: string }[];
+  ayni_arac: AracIlani[];
+  olasi_ayni: AracIlani[];
+  arac_gun: number | null;
   degerleme: { adil_deger: number; alt: number; ust: number; sapma_yuzde: number; orneklem: number; uyari: string | null } | null;
   degerleme_yetersiz: { orneklem: number; gereken: number } | null;
   aciklama: { durum: string; kaynak: string; alanlar: AciklamaAlanlari; hata: string | null; zaman: string } | null;
@@ -226,4 +230,9 @@ export type GunlukOzet = {
     gun: string; kayit: { adet: number; aramalar: string[] }; yeni: number;
     firsat_sayisi: number; firsatlar: OzetIlani[]; dusen_sayisi: number; dusenler: OzetIlani[];
   };
+};
+
+export type AracIlani = {
+  id: number; kaynak: string; url: string; model_adi: string | null; yil: number | null; km: number | null;
+  renk: string | null; il: string | null; son_fiyat: number; ilk_gorulme: string; son_gorulme: string;
 };

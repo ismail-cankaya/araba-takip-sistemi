@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import FiyatGrafigi from "@/components/FiyatGrafigi";
+import AracKarti from "@/components/AracKarti";
 import { AciklamaKarti, PiyasaKarti, SorularKarti } from "@/components/IlanAnalizi";
 import MaliyetKarti from "@/components/MaliyetKarti";
 import PazarlikKarti from "@/components/PazarlikKarti";
@@ -46,12 +47,19 @@ export default function IlanDetaySayfasi({ id }: { id: string }) {
         <div>
           <div className="kart">
             <h2 style={{ marginTop: 0 }}>Fiyat geçmişi</h2>
+            {ilan.arac_ilan_sayisi > 1 && (
+              <p className="soluk" style={{ marginTop: 0 }}>Bu aracın {ilan.arac_ilan_sayisi} ilanının birleşik geçmişi.</p>
+            )}
             <FiyatGrafigi noktalar={ilan.fiyat_gecmisi} sonGorulme={ilan.son_gorulme} />
             <table style={{ marginTop: 12 }}>
-              <thead><tr><th>Zaman</th><th className="sayi">Fiyat</th></tr></thead>
+              <thead><tr><th>Zaman</th>{ilan.arac_ilan_sayisi > 1 && <th>İlan</th>}<th className="sayi">Fiyat</th></tr></thead>
               <tbody>
-                {ilan.fiyat_gecmisi.map((f) => (
-                  <tr key={f.zaman}><td>{tarihSaat(f.zaman)}</td><td className="sayi">{tl(f.fiyat)}</td></tr>
+                {ilan.fiyat_gecmisi.map((f, n) => (
+                  <tr key={n}>
+                    <td>{tarihSaat(f.zaman)}</td>
+                    {ilan.arac_ilan_sayisi > 1 && <td>{f.ilan_id === ilan.id ? "bu ilan" : f.kaynak}</td>}
+                    <td className="sayi">{tl(f.fiyat)}</td>
+                  </tr>
                 ))}
               </tbody>
             </table>
@@ -89,6 +97,7 @@ export default function IlanDetaySayfasi({ id }: { id: string }) {
             <dt>Kaynak</dt><dd>{ilan.kaynak} · #{ilan.kaynak_ilan_no}</dd>
             <dt>İlan tarihi</dt><dd>{ilan.ilan_tarihi ?? "—"}</dd>
             <dt>İlk görülme</dt><dd>{tarihSaat(ilan.ilk_gorulme)} ({ilan.gun} gün)</dd>
+            {ilan.arac_ilan_sayisi > 1 && <><dt>Araç ilk görülme</dt><dd>{ilan.arac_gun} gün önce (önceki ilanlarıyla)</dd></>}
             <dt>Son görülme</dt><dd>{tarihSaat(ilan.son_gorulme)}</dd>
             <dt>Aramalar</dt><dd>{ilan.aramalar.map((a) => a.ad).join(", ") || "—"}</dd>
           </dl>
@@ -99,6 +108,7 @@ export default function IlanDetaySayfasi({ id }: { id: string }) {
               {ilan.ilgilenmiyorum ? "↺ İlgilenmiyorum'u kaldır" : "✕ İlgilenmiyorum"}
             </button>
           </p>
+          <AracKarti ilan={ilan} onDegisti={setIlan} />
         </div>
       </div>
     </>
