@@ -26,7 +26,7 @@ def kalkan_araclar(session: Session, marka_anahtar: str, model_anahtar: str, sim
         Ilan.yil.is_not(None), Ilan.km.is_not(None)).order_by(Ilan.id)).all()
     sonuc = []
     for i in tekil(list(ilanlar)):
-        if i.son_gorulme >= simdi - KALKTI:
+        if i.son_gorulme >= simdi - KALKTI and not i.satildi:  # "satılmış" işareti kalkmayı beklemez
             continue
         g = gecmis(session, i)
         bas = g.ilk_gorulme.date()

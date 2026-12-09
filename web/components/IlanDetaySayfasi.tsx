@@ -8,7 +8,7 @@ import { AciklamaKarti, PiyasaKarti, SorularKarti } from "@/components/IlanAnali
 import MaliyetKarti from "@/components/MaliyetKarti";
 import PazarlikKarti from "@/components/PazarlikKarti";
 import RaporKarti from "@/components/RaporKarti";
-import { api, type IlanDetay, sayi, tarihSaat, tl } from "@/lib/api";
+import { api, type IlanDetay, NEDENLER, sayi, tarihSaat, tl } from "@/lib/api";
 
 const ADLAR: Record<string, string> = {
   benzin: "Benzin", benzin_lpg: "Benzin + LPG", dizel: "Dizel", hibrit: "Hibrit", elektrik: "Elektrik",
@@ -21,6 +21,7 @@ export default function IlanDetaySayfasi({ id }: { id: string }) {
   const [ilan, setIlan] = useState<IlanDetay | null>(null);
   const [not, setNot] = useState("");
   const [durum, setDurum] = useState<string | null>(null);
+  const [neden, setNeden] = useState("");
 
   useEffect(() => {
     api<IlanDetay>(`/api/ilanlar/${id}`)
@@ -104,10 +105,25 @@ export default function IlanDetaySayfasi({ id }: { id: string }) {
           <p><a className="dugme ana" href={ilan.url} target="_blank" rel="noreferrer">İlanı sitede aç ↗</a></p>
           <p style={{ display: "flex", gap: 8 }}>
             <button onClick={() => guncelle({ takip: !ilan.takip })}>{ilan.takip ? "★ Takipte" : "☆ Takip et"}</button>
-            <button onClick={() => guncelle({ ilgilenmiyorum: !ilan.ilgilenmiyorum })}>
-              {ilan.ilgilenmiyorum ? "↺ İlgilenmiyorum'u kaldır" : "✕ İlgilenmiyorum"}
-            </button>
+            {ilan.ilgilenmiyorum && (
+              <button onClick={() => guncelle({ ilgilenmiyorum: false })}>↺ İlgilenmiyorum&apos;u kaldır</button>
+            )}
           </p>
+          {!ilan.ilgilenmiyorum && (
+            <p style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <select value={neden} onChange={(e) => setNeden(e.target.value)} aria-label="Neden">
+                <option value="">Neden? (isteğe bağlı)</option>
+                {NEDENLER.map(([k, ad]) => <option key={k} value={k}>{ad}</option>)}
+              </select>
+              <button onClick={() => guncelle(neden ? { ilgilenmiyorum: true, ilgilenmeme_nedeni: neden } : { ilgilenmiyorum: true })}>
+                ✕ İlgilenmiyorum
+              </button>
+            </p>
+          )}
+          {ilan.ilgilenmiyorum && ilan.ilgilenmeme_nedeni && (
+            <p className="soluk">Neden: {NEDENLER.find(([k]) => k === ilan.ilgilenmeme_nedeni)?.[1]}</p>
+          )}
+          {ilan.satildi && <p className="soluk">Satıldı olarak işaretli (satıcı modunda kullanılır).</p>}
           <AracKarti ilan={ilan} onDegisti={setIlan} />
         </div>
       </div>
