@@ -107,3 +107,13 @@ def test_tarama_islerini_yenile():
 def test_otomatik_aramada_hatirlatma_yok():
     sch = BackgroundScheduler(timezone="Europe/Istanbul")
     assert hatirlatmalari_yenile(sch, [_arama(1, otomatik=True, program=PROGRAM)]) == []
+
+
+def test_elle_tarama_kapali_siteyi_atlar(istemci, arama_id):
+    a = istemci.get("/api/taramalar/ayarlar").json()
+    istemci.put("/api/taramalar/ayarlar", json={**a, "siteler": {"arabam": True, "sahibinden": False}})
+    r = istemci.post("/api/taramalar", json={"arama_id": arama_id, "mod": "hizli", "siteler": ["arabam", "sahibinden"]})
+    assert r.status_code == 200, r.text
+    assert [i["site"] for i in r.json()] == ["arabam"]
+    r = istemci.post("/api/taramalar", json={"arama_id": arama_id, "mod": "hizli", "siteler": ["sahibinden"]})
+    assert r.status_code == 409

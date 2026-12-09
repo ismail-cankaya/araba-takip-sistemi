@@ -39,8 +39,10 @@ def baslat(girdi: ElleTaramaGirdi, session: Session = Depends(get_session)):
         raise HTTPException(404, "Arama bulunamadı")
     simdi = datetime.now(timezone.utc)
     isler = []
+    acik = genel_oku(session).siteler
+    siteler = [s for s in dict.fromkeys(girdi.siteler) if acik.get(s, True)] or list(dict.fromkeys(girdi.siteler))
     try:
-        for site in dict.fromkeys(girdi.siteler):
+        for site in siteler:
             isler.append(sira.is_ekle(session, arama, site, girdi.mod, "elle", simdi, zorla=girdi.zorla))
     except sira.EklenemezHatasi as e:
         session.rollback()
