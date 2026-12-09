@@ -16,6 +16,7 @@ class Ayarlar(BaseSettings):
     anthropic_api_key: str | None = None
     anthropic_model: str = "claude-opus-5-5"
     vapid_konu: str = "mailto:bildirim@araba-takip.invalid"
+    gunluk_ozet_saati: str = "21:30"  # boşsa günlük özet kapalı
 
 
 ayarlar = Ayarlar()

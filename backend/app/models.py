@@ -216,3 +216,17 @@ class PushAboneligi(Base):
     p256dh: Mapped[str] = mapped_column(String(200))
     auth: Mapped[str] = mapped_column(String(100))
     zaman: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class GunlukOzet(Base):
+    """Günün kayıtlarından çıkarılan özet; gün başına tek satır."""
+
+    __tablename__ = "gunluk_ozetler"
+
+    tarih: Mapped[date] = mapped_column(Date, primary_key=True)
+    veri: Mapped[dict] = mapped_column(JSONB)
+    metin: Mapped[str] = mapped_column(Text)
+    yorum: Mapped[str | None] = mapped_column(Text)
+    yorum_kaynagi: Mapped[str | None] = mapped_column(String(100))
+    gonderildi: Mapped[bool] = mapped_column(Boolean, default=False)
+    zaman: Mapped[datetime] = mapped_column(DateTime(timezone=True))

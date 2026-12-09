@@ -75,3 +75,30 @@ def gece_degerleme() -> None:
 
 def gece_isini_kur(scheduler: BaseScheduler) -> None:
     scheduler.add_job(gece_degerleme, CronTrigger(hour=4, minute=0), id="degerleme-gece", replace_existing=True)
+
+
+OZET_ISI = "gunluk-ozet"
+
+
+def gunluk_ozet_gonder() -> None:
+    from zoneinfo import ZoneInfo
+
+    from app import ozet
+    from app.db import SessionLocal
+
+    simdi = datetime.now(timezone.utc)
+    with SessionLocal() as s:
+        o = ozet.olustur(s, simdi.astimezone(ZoneInfo(ayarlar.saat_dilimi)).date(), simdi, gonder=True)
+        s.commit()
+        log.info("günlük özet: %s, gönderildi=%s", o.tarih, o.gonderildi)
+
+
+def ozet_isini_kur(scheduler: BaseScheduler) -> None:
+    """GUNLUK_OZET_SAATI boşsa işi kaldırır; doluysa her gün o saatte özet gönderir."""
+    if scheduler.get_job(OZET_ISI):
+        scheduler.remove_job(OZET_ISI)
+    if not ayarlar.gunluk_ozet_saati:
+        return
+    ss, dd = ayarlar.gunluk_ozet_saati.split(":")
+    scheduler.add_job(gunluk_ozet_gonder, CronTrigger(hour=int(ss), minute=int(dd), timezone=ayarlar.saat_dilimi),
+                      id=OZET_ISI, replace_existing=True, misfire_grace_time=3600, coalesce=True)
