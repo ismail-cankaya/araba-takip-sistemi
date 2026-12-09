@@ -7,6 +7,7 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -30,6 +31,10 @@ class Arama(Base):
     saatler: Mapped[list] = mapped_column(JSONB, default=lambda: ["09:00", "20:00"])
     bildirim: Mapped[bool] = mapped_column(Boolean, default=True)
     aktif: Mapped[bool] = mapped_column(Boolean, default=True)
+    otomatik: Mapped[bool] = mapped_column(Boolean, default=False)
+    # [{"gunler": [0..6], "saat": "09:00", "mod": "hizli|detayli", "siteler": [...]}]
+    program: Mapped[list] = mapped_column(JSONB, default=list)
+    tarama_ayarlari: Mapped[dict] = mapped_column(JSONB, default=dict)
     olusturma: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     guncelleme: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -253,3 +258,32 @@ class AracAyrimi(Base):
     ilan_a: Mapped[int] = mapped_column(ForeignKey("ilanlar.id", ondelete="CASCADE"), primary_key=True)
     ilan_b: Mapped[int] = mapped_column(ForeignKey("ilanlar.id", ondelete="CASCADE"), primary_key=True)
     zaman: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class TaramaIsi(Base):
+    """Otomatik ya da elle başlatılan bir tarama (bir arama + bir site) ya da site oturumu açma işi."""
+
+    __tablename__ = "tarama_isleri"
+    __table_args__ = (Index("ix_tarama_isleri_site_durum", "site", "durum"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    arama_id: Mapped[int | None] = mapped_column(ForeignKey("aramalar.id", ondelete="CASCADE"), index=True)
+    site: Mapped[str] = mapped_column(String(20))
+    mod: Mapped[str] = mapped_column(String(10))  # hizli | detayli | giris
+    tetikleyen: Mapped[str] = mapped_column(String(10))  # program | elle | kacan
+    # bekliyor | calisiyor | kullanici_bekleniyor | bitti | hata | atlandi | iptal
+    durum: Mapped[str] = mapped_column(String(25), default="bekliyor")
+    sebep: Mapped[str | None] = mapped_column(Text)
+    ilerleme: Mapped[str | None] = mapped_column(String(200))
+    devam_istendi: Mapped[bool] = mapped_column(Boolean, default=False)
+    iptal_istendi: Mapped[bool] = mapped_column(Boolean, default=False)
+    planlanan: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    baslangic: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    bitis: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    sayfa_sayisi: Mapped[int] = mapped_column(Integer, default=0)
+    ilan_okunan: Mapped[int] = mapped_column(Integer, default=0)
+    yeni: Mapped[int] = mapped_column(Integer, default=0)
+    fiyat_degisen: Mapped[int] = mapped_column(Integer, default=0)
+    detay_acilan: Mapped[int] = mapped_column(Integer, default=0)
+    analiz_edilen: Mapped[int] = mapped_column(Integer, default=0)
+    aciklama_okunamayan: Mapped[int] = mapped_column(Integer, default=0)

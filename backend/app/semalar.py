@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 from app.filtreler import AramaFiltreleri
+from app.tarama.ayarlar import AramaTaramaAyarlari, ProgramSatiri
 
 _SAAT = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
@@ -23,6 +24,9 @@ class AramaGirdi(BaseModel):
     saatler: list[str] = ["09:00", "20:00"]
     bildirim: bool = True
     aktif: bool = True
+    otomatik: bool = False
+    program: list[ProgramSatiri] = []
+    tarama_ayarlari: AramaTaramaAyarlari = AramaTaramaAyarlari()
 
     @field_validator("saatler")
     @classmethod

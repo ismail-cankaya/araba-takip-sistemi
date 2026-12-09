@@ -34,6 +34,7 @@ def _cikti(session: Session, arama: Arama) -> AramaCikti:
     return AramaCikti(
         id=arama.id, ad=arama.ad, filtreler=arama.filtreler or {}, linkler=arama.linkler or {},
         saatler=arama.saatler or [], bildirim=arama.bildirim, aktif=arama.aktif,
+        otomatik=arama.otomatik, program=arama.program or [], tarama_ayarlari=arama.tarama_ayarlari or {},
         arabam_linkleri=arabam_linkleri(session, arama),
         yerel_filtreler=arabam.yerel_filtreler(AramaFiltreleri.model_validate(arama.filtreler or {})),
         son_kayit=son, ilan_sayisi=sayi or 0,
@@ -54,6 +55,9 @@ def _yaz(arama: Arama, girdi: AramaGirdi) -> None:
     arama.saatler = girdi.saatler
     arama.bildirim = girdi.bildirim
     arama.aktif = girdi.aktif
+    arama.otomatik = girdi.otomatik
+    arama.program = [s.model_dump() for s in girdi.program]
+    arama.tarama_ayarlari = girdi.tarama_ayarlari.model_dump()
 
 
 @router.get("", response_model=list[AramaCikti])
