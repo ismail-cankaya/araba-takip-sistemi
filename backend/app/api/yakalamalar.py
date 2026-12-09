@@ -49,7 +49,7 @@ def kaydet(girdi: YakalamaGirdi, arka: BackgroundTasks, session: Session = Depen
     )
     session.commit()
     if metin and arama.bildirim:
-        arka.add_task(bildirim.gonder, metin)
+        arka.add_task(bildirim.kayit_bildirimi_gonder, metin)
     return cikti
 
 

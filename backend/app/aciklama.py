@@ -192,13 +192,16 @@ def analiz_et(session: Session, ilan: Ilan, metin: str, simdi: datetime | None =
     if d is not None and d.metin_ozeti == ozet and d.durum == "tamam":
         return d
     kural = kural_cikar(temiz)
+    ilan_id = ilan.id
+    session.commit()  # model saniyeler sürebilir: beklerken veritabanı işlemi açık kalmasın
     try:
         alanlar = tutarlilik(birlestir(kural, ollama_cikar(temiz)), temiz)
         kaynak, durum, hata = f"ollama:{ayarlar.ollama_model}", "tamam", None
     except Exception as e:  # Ollama kapalı, zaman aşımı, geçersiz JSON...
         alanlar, kaynak, durum, hata = kural, "kural", "hata", f"Ollama: {type(e).__name__}: {str(e)[:200]}"
+    d = session.get(IlanDetayi, ilan_id)
     if d is None:
-        d = IlanDetayi(ilan_id=ilan.id)
+        d = IlanDetayi(ilan_id=ilan_id)
         session.add(d)
     d.metin_ozeti, d.alanlar, d.kaynak, d.durum, d.hata, d.zaman = ozet, alanlar, kaynak, durum, hata, simdi
     session.flush()

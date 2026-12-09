@@ -12,6 +12,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.arac import grup_anahtari, tekil
+from app.config import ayarlar
+from app.degerleme import GrupModeli
 from app.models import Degerleme, Ilan
 
 KALKTI = timedelta(days=14)
@@ -38,17 +40,23 @@ def egilim(haftalik: list[dict]) -> dict:
                 "yorum": (f"Eğilim için en az {EGILIM_MIN} haftalık veri gerekiyor (şu an {len(son)} hafta; "
                           f"en az {HAFTA_MIN_ILAN} ilanı olan haftalar sayılır).")}
     x = np.array([(h["hafta"] - son[0]["hafta"]).days / 7 for h in son])
-    y = np.log(np.array([h["medyan"] for h in son], dtype=float))
+    # Endeks varsa (yıl/km/vitese göre düzeltilmiş fiyat) onu kullan: o hafta yayındaki araçların daha yeni
+    # ya da daha az km'li olması fiyat artışı gibi görünmesin.
+    duzeltilmis = all(h.get("endeks") for h in son)
+    ad = "Yıl ve km farkı düzeltilmiş ilan fiyatları" if duzeltilmis else "Medyan ilan fiyatı"
+    y = np.log(np.array([h["endeks"] if duzeltilmis else h["medyan"] for h in son], dtype=float))
     egim = float(np.polyfit(x, y, 1, w=np.sqrt([h["adet"] for h in son]))[0])
     aylik = round((np.exp(egim * 4.345) - 1) * 100, 1)
     adet = son[-1]["adet"] - son[0]["adet"]
     if abs(aylik) < 1:
         durum, yorum = "yatay", "Fiyatlar yatay; beklemenin belirgin bir avantajı görünmüyor."
+        if duzeltilmis:
+            yorum += " (Yıl ve km farkı düzeltildi.)"
     elif aylik < 0:
-        durum, yorum = "dusuyor", (f"Medyan ilan fiyatı ayda yaklaşık %{str(abs(aylik)).replace(".", ",")} düşüyor; acele etmeyip "
+        durum, yorum = "dusuyor", (f"{ad} ayda yaklaşık %{str(abs(aylik)).replace(".", ",")} düşüyor; acele etmeyip "
                                     "beklemek avantajlı olabilir.")
     else:
-        durum, yorum = "yukseliyor", (f"Medyan ilan fiyatı ayda yaklaşık %{str(aylik).replace(".", ",")} artıyor; beklemek "
+        durum, yorum = "yukseliyor", (f"{ad} ayda yaklaşık %{str(aylik).replace(".", ",")} artıyor; beklemek "
                                        "pahalıya gelebilir.")
     if adet:
         yorum += f" Yayındaki ilan sayısı {abs(adet)} {'arttı' if adet > 0 else 'azaldı'}."
@@ -72,6 +80,14 @@ def ozet(session: Session, marka_anahtar: str, model_anahtar: str, simdi: dateti
         t = min(i.ilan_tarihi or i.ilk_gorulme.date(), i.ilk_gorulme.date())
         ilk_tarih[a] = min(ilk_tarih.get(a, t), t)
 
+    egitim = [i for i in tekil(ilanlar) if i.yil is not None and i.km is not None and i.son_fiyat > 0]
+    model = GrupModeli.uydur(egitim) if len(egitim) >= ayarlar.degerleme_min_ornek else None
+
+    def oran(i: Ilan, fiyat: int) -> float | None:
+        if model is None or i.yil is None or i.km is None:
+            return None
+        return fiyat / float(np.exp(model.log_tahmin(i.yil, i.km, i.vites)))
+
     haftalik = []
     bu_hafta = _pazartesi(simdi.date())
     for n in range(HAFTA_SAYISI - 1, -1, -1):
@@ -81,10 +97,12 @@ def ozet(session: Session, marka_anahtar: str, model_anahtar: str, simdi: dateti
         hafta = {}  # aynı araç o hafta iki ilanla görünse de bir kez sayılır
         for i in sorted(ilanlar, key=lambda x: (x.son_gorulme, x.id)):
             if i.ilk_gorulme <= son and i.son_gorulme >= bas:
-                hafta[grup_anahtari(i)] = _fiyat(i, son)
-        fiyatlar = list(hafta.values())
+                hafta[grup_anahtari(i)] = (i, _fiyat(i, son))
+        fiyatlar = [f for _, f in hafta.values()]
         if fiyatlar:
-            haftalik.append({"hafta": bas_g, "medyan": int(median(fiyatlar)), "adet": len(fiyatlar)})
+            oranlar = [o for i, f in hafta.values() if (o := oran(i, f)) is not None]
+            haftalik.append({"hafta": bas_g, "medyan": int(median(fiyatlar)), "adet": len(fiyatlar),
+                             "endeks": round(median(oranlar) * 100, 2) if oranlar else None})
 
     sureler = [(i.son_gorulme.date() - ilk_tarih[grup_anahtari(i)]).days for i in kalkan]
     return {

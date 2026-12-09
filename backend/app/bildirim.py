@@ -111,6 +111,11 @@ def gonder(metin: str, session: Session | None = None) -> bool:
     return telegram or n > 0
 
 
+def kayit_bildirimi_gonder(metin: str) -> bool:
+    """Kayıt özeti: KAYIT_PUSH kapalıysa yalnızca Telegram'a (bilgisayar başındayken telefon susar)."""
+    return gonder(metin) if ayarlar.kayit_push else _telegram(metin)
+
+
 def _telegram(metin: str) -> bool:
     if not ayarlar.telegram_bot_token or not ayarlar.telegram_chat_id:
         return False
