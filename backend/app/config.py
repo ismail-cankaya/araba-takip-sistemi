@@ -19,5 +19,11 @@ class Ayarlar(BaseSettings):
     gunluk_ozet_saati: str = "21:30"  # boşsa günlük özet kapalı
     kayit_push: bool = True  # kayıt özetleri telefona da gitsin mi (Telegram etkilenmez)
 
+    # Otomatik tarama (yalnızca tarayıcı konteyneri kullanır)
+    sahibinden_eposta: str | None = None
+    sahibinden_sifre: str | None = None
+    tarayici_profil: str = "/profil"
+    okuyucular_js: str = "/app/okuyucular.js"
+
 
 ayarlar = Ayarlar()

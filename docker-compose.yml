@@ -24,6 +24,9 @@ services:
       TZ: Europe/Istanbul
       # Ollama Windows'ta yerel çalışır (Docker dışında).
       OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      # sahibinden giriş bilgileri yalnızca tarayıcı konteynerine verilir.
+      SAHIBINDEN_EPOSTA: ""
+      SAHIBINDEN_SIFRE: ""
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -33,6 +36,31 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  tarayici:
+    # Otomatik tarama işçisi: ekranda görünmeyen normal Chromium; canlı görünüm http://127.0.0.1:6080/vnc.html
+    build:
+      context: .
+      dockerfile: backend/Dockerfile.tarayici
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      TZ: Europe/Istanbul
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:6080:6080"
+    volumes:
+      - tarayici_profil:/profil
+      - ./backend/data:/app/data
+    shm_size: "1gb"
+    depends_on:
+      db:
+        condition: service_healthy
+      api:
+        condition: service_started
 
   web:
     build: ./web
@@ -46,3 +74,4 @@ services:
 
 volumes:
   pgdata:
+  tarayici_profil:
