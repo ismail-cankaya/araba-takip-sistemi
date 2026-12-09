@@ -111,6 +111,7 @@ class IlanOzet(BaseModel):
     ilgilenmiyorum: bool
     adil_deger: int | None = None
     sapma_yuzde: float | None = None
+    arac_ilan_sayisi: int = 1
 
 
 class DegerlemeBilgi(BaseModel):
@@ -147,6 +148,23 @@ class IlanListesi(BaseModel):
 class FiyatNoktasi(BaseModel):
     zaman: datetime
     fiyat: int
+    ilan_id: int | None = None
+    kaynak: str | None = None
+
+
+class AracIlani(BaseModel):
+    """Aynı aracın (ya da olası aynı aracın) başka bir ilanı."""
+    id: int
+    kaynak: str
+    url: str
+    model_adi: str | None
+    yil: int | None
+    km: int | None
+    renk: str | None
+    il: str | None
+    son_fiyat: int
+    ilk_gorulme: datetime
+    son_gorulme: datetime
 
 
 class AramaKisa(BaseModel):
@@ -156,7 +174,10 @@ class AramaKisa(BaseModel):
 
 class IlanDetay(IlanOzet):
     notu: str | None
-    fiyat_gecmisi: list[FiyatNoktasi]
+    fiyat_gecmisi: list[FiyatNoktasi]  # aynı aracın tüm ilanlarından birleşik
+    ayni_arac: list[AracIlani] = []
+    olasi_ayni: list[AracIlani] = []
+    arac_gun: int | None = None  # aracın ilk ilanından bu yana gün
     aramalar: list[AramaKisa]
     degerleme: DegerlemeBilgi | None = None
     degerleme_yetersiz: DegerlemeYetersiz | None = None

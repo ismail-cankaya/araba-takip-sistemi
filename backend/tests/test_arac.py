@@ -289,3 +289,59 @@ def test_pazarlik_ve_sorular_arac_gecmisini_kullanir(session):
     assert any("540.000 → 480.000" in x for x in s)
     assert sorular.ai_girdisi(y, None, None, SIMDI, g)["fiyat_gecmisi_tl"] == [540000, 500000, 480000]
     assert e.id != y.id
+
+
+# --- Task 4: API ---
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app.db import get_session  # noqa: E402
+from app.main import app  # noqa: E402
+
+
+@pytest.fixture
+def istemci(session):
+    app.dependency_overrides[get_session] = lambda: session
+    yield TestClient(app)
+    app.dependency_overrides.clear()
+
+
+def test_api_detay_birlesik(session, istemci):
+    e = eski_ilan(session, fiyatlar=[(ESKI - timedelta(days=30), 520000), (ESKI, 500000)])
+    y = yeni_ilan(session)
+    arac.eslestir(session, y)
+    olasi_ilan = yeni_ilan(session, 7, km=102000, kaynak="sahibinden")
+    d = istemci.get(f"/api/ilanlar/{y.id}").json()
+    assert [f["fiyat"] for f in d["fiyat_gecmisi"]] == [520000, 500000, 480000]
+    assert [f["ilan_id"] for f in d["fiyat_gecmisi"]] == [e.id, e.id, y.id]
+    assert [a["id"] for a in d["ayni_arac"]] == [e.id]
+    assert [a["id"] for a in d["olasi_ayni"]] == [olasi_ilan.id]
+    assert d["arac_gun"] >= 50  # en eski ilanın ilk görülmesinden (SIMDI - 50 gün)
+
+
+def test_api_birlestir_ve_ayir(session, istemci):
+    e = eski_ilan(session)
+    y = yeni_ilan(session, km=103000)
+    r = istemci.post(f"/api/ilanlar/{y.id}/ayni-arac", json={"diger_id": e.id})
+    assert r.status_code == 200 and [a["id"] for a in r.json()["ayni_arac"]] == [e.id]
+    r = istemci.delete(f"/api/ilanlar/{e.id}/arac")
+    assert r.status_code == 200 and r.json()["ayni_arac"] == []
+    assert istemci.get(f"/api/ilanlar/{y.id}").json()["olasi_ayni"] == []  # ayrılan çift önerilmez
+    assert istemci.post(f"/api/ilanlar/{y.id}/ayni-arac", json={"diger_id": y.id}).status_code == 400
+
+
+def test_api_liste_arac_ilan_sayisi(session, istemci):
+    e = eski_ilan(session)
+    y = yeni_ilan(session)
+    arac.eslestir(session, y)
+    t = ilan_ekle(session, 9, fiyat=1, km=50000)
+    sayilar = {o["id"]: o["arac_ilan_sayisi"] for o in istemci.get("/api/ilanlar").json()["ogeler"]}
+    assert sayilar == {e.id: 2, y.id: 2, t.id: 1}
+
+
+def test_api_pazarlik_arac_gecmisi(session, istemci):
+    eski_ilan(session, ilk=SIMDI - timedelta(days=70), gorulme=SIMDI - timedelta(days=10))
+    y = yeni_ilan(session)
+    arac.eslestir(session, y)
+    o = istemci.get(f"/api/ilanlar/{y.id}/pazarlik").json()
+    assert any("en az 70 gündür" in g for g in o["gerekceler"])
