@@ -2,6 +2,7 @@
 ve fiyat geçmişini günceller, aramayla eşleştirir."""
 
 import json
+import logging
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -164,3 +165,48 @@ def yakalama_isle(
         _agac_guncelle(session, veri["facets"], simdi)
     session.flush()
     return sonuc
+
+
+def sonuclari_birlestir(sonuclar: list[YakalamaSonucu]) -> YakalamaSonucu:
+    """Bir taramanın sayfa sonuçlarını tek özet için birleştirir. Dönen `yakalama` oturuma eklenmez."""
+    ilk = sonuclar[0].yakalama
+    tamam = [s for s in sonuclar if s.yakalama.durum == "tamam"]
+    ozet = Yakalama(arama_id=ilk.arama_id, kaynak=ilk.kaynak, sayfa_url=ilk.sayfa_url, zaman=ilk.zaman,
+                    okunan=sum(s.yakalama.okunan for s in sonuclar),
+                    yeni=sum(s.yakalama.yeni for s in sonuclar),
+                    fiyat_degisen=sum(s.yakalama.fiyat_degisen for s in sonuclar),
+                    durum="tamam" if tamam else "hata")
+    return YakalamaSonucu(
+        yakalama=ozet,
+        yeni_ilanlar=[i for s in sonuclar for i in s.yeni_ilanlar],
+        dusenler=[d for s in sonuclar for d in s.dusenler],
+        tekrar=[t for s in sonuclar for t in s.tekrar],
+        ilk_kayit=any(s.ilk_kayit for s in sonuclar),
+    )
+
+
+def kayit_sonrasi(session: Session, arama: Arama, sonuc: YakalamaSonucu) -> str | None:
+    """Başarılı kayıttan sonra: görülen modelleri yeniden değerler, bildirim metnini döndürür."""
+    from app import bildirim, degerleme, tercih
+    from app.models import Degerleme, IlanDetayi
+
+    if sonuc.yakalama.durum != "tamam":
+        return None
+    gruplar = {(m, mo) for m, mo in session.execute(
+        select(Ilan.marka_anahtar, Ilan.model_anahtar).distinct()
+        .where(Ilan.son_gorulme == sonuc.yakalama.zaman, Ilan.marka_anahtar.is_not(None),
+               Ilan.model_anahtar.is_not(None)))}
+    try:
+        with session.begin_nested():
+            degerleme.degerle(session, gruplar)
+    except Exception:  # değerleme hatası kaydı bozmasın; gece yeniden denenir
+        logging.getLogger(__name__).exception("değerleme başarısız")
+    yeni_idler = [i.id for i in sonuc.yeni_ilanlar]
+    sapmalar = {iid: sapma for iid, sapma in session.execute(
+        select(Degerleme.ilan_id, Degerleme.sapma_yuzde).where(Degerleme.ilan_id.in_(yeni_idler)))}
+    kurallar = tercih.ogren(session)
+    detaylar = {x.ilan_id: x.alanlar for x in session.scalars(
+        select(IlanDetayi).where(IlanDetayi.ilan_id.in_(yeni_idler)))}
+    uymayanlar = {i.id for i in sonuc.yeni_ilanlar
+                  if tercih.uymayanlar(i, kurallar, sapmalar.get(i.id), detaylar.get(i.id))}
+    return bildirim.kayit_ozeti_metni(arama, sonuc, sapmalar, uymayanlar)

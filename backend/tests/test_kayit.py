@@ -146,3 +146,27 @@ def test_ilan_silinince_analizler_silinir(session, arama):
     session.expire_all()
     for tablo in (IlanDetayi, Degerleme, AiYaniti):
         assert session.scalar(select(func.count()).select_from(tablo)) == 0
+
+
+def test_sonuclari_birlestir_toplar(session, arama):
+    from app.kayit import sonuclari_birlestir
+
+    a = yakalama_isle(session, arama, "arabam", URL, arabam_sayfa([arabam_lpg(1), arabam_lpg(2)]), simdi=T0)
+    b = yakalama_isle(session, arama, "arabam", URL + "&page=2", arabam_sayfa([arabam_lpg(3)], sayfa=2), simdi=T0)
+    s = sonuclari_birlestir([a, b])
+    assert s.yakalama.okunan == 3
+    assert s.yakalama.yeni == 3
+    assert s.yakalama.durum == "tamam"
+    assert s.yakalama.zaman == T0
+    assert len(s.yeni_ilanlar) == 3
+    assert s.ilk_kayit is True
+    assert s.yakalama not in session
+
+
+def test_kayit_sonrasi_hata_durumunda_none(session, arama, tmp_path, monkeypatch):
+    from app.kayit import kayit_sonrasi
+
+    monkeypatch.setattr(ayarlar, "hata_dizini", str(tmp_path))
+    s = yakalama_isle(session, arama, "sahibinden", "https://www.sahibinden.com/x", {"html": "<html></html>"}, simdi=T0)
+    assert s.yakalama.durum == "hata"
+    assert kayit_sonrasi(session, arama, s) is None

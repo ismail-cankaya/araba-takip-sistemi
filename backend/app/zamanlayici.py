@@ -1,4 +1,4 @@
-"""Telegram hatırlatmaları: her aktif ve bildirimi açık arama için, saatlerinde bir mesaj."""
+"""Zamanlanmış işler: hatırlatmalar, otomatik tarama programı, gece değerlemesi, günlük özet."""
 
 import logging
 from datetime import datetime, timezone
@@ -21,7 +21,7 @@ def hatirlatmalari_yenile(scheduler: BaseScheduler, aramalar: list[Arama]) -> li
             scheduler.remove_job(is_.id)
     kimlikler = []
     for arama in aramalar:
-        if not (arama.aktif and arama.bildirim):
+        if not (arama.aktif and arama.bildirim) or arama.otomatik:
             continue
         for saat in arama.saatler or []:
             ss, dd = saat.split(":")
@@ -60,7 +60,9 @@ def yenile_hepsi() -> None:
     from app.db import SessionLocal
 
     with SessionLocal() as s:
-        hatirlatmalari_yenile(calisan, list(s.scalars(select(Arama))))
+        aramalar = list(s.scalars(select(Arama)))
+        hatirlatmalari_yenile(calisan, aramalar)
+        tarama_islerini_yenile(calisan, aramalar)
 
 
 def gece_degerleme() -> None:
@@ -104,3 +106,69 @@ def ozet_isini_kur(scheduler: BaseScheduler) -> None:
     ss, dd = ayarlar.gunluk_ozet_saati.split(":")
     scheduler.add_job(gunluk_ozet_gonder, CronTrigger(hour=int(ss), minute=int(dd), timezone=ayarlar.saat_dilimi),
                       id=OZET_ISI, replace_existing=True, misfire_grace_time=3600, coalesce=True)
+
+
+TARAMA_ONEK = "tarama-"
+KACAN_ISI = "tarama-kacan"
+GUNLER = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+
+def tarama_islerini_yenile(scheduler: BaseScheduler, aramalar: list[Arama]) -> list[str]:
+    """Otomatik taraması açık aramaların program satırları için zamanlanmış işleri yeniden kurar."""
+    from app.tarama.ayarlar import ProgramSatiri
+
+    for is_ in scheduler.get_jobs():
+        if is_.id.startswith(TARAMA_ONEK) and is_.id != KACAN_ISI:
+            scheduler.remove_job(is_.id)
+    kimlikler = []
+    for arama in aramalar:
+        if not (arama.aktif and arama.otomatik):
+            continue
+        for no, ham in enumerate(arama.program or []):
+            satir = ProgramSatiri.model_validate(ham)
+            ss, dd = satir.saat.split(":")
+            kimlik = f"{TARAMA_ONEK}{arama.id}-{no}"
+            scheduler.add_job(
+                program_tetikle,
+                CronTrigger(day_of_week=",".join(GUNLER[g] for g in satir.gunler), hour=int(ss), minute=int(dd),
+                            timezone=ayarlar.saat_dilimi),
+                id=kimlik, args=[arama.id, no], replace_existing=True, misfire_grace_time=3600, coalesce=True,
+            )
+            kimlikler.append(kimlik)
+    return kimlikler
+
+
+def program_tetikle(arama_id: int, satir_no: int) -> None:
+    from app.db import SessionLocal
+    from app.tarama import sira
+    from app.tarama.ayarlar import ProgramSatiri
+
+    with SessionLocal() as s:
+        arama = s.get(Arama, arama_id)
+        if arama is None or not (arama.aktif and arama.otomatik) or satir_no >= len(arama.program or []):
+            return
+        satir = ProgramSatiri.model_validate(arama.program[satir_no])
+        for site in satir.siteler:
+            try:
+                sira.is_ekle(s, arama, site, satir.mod, "program", datetime.now(timezone.utc))
+            except sira.EklenemezHatasi as e:
+                log.info("programlı tarama eklenmedi (%s, %s): %s", arama.ad, site, e)
+        s.commit()
+
+
+def kacanlari_kontrol() -> None:
+    from app.db import SessionLocal
+    from app.tarama import sira
+
+    with SessionLocal() as s:
+        eklenen = sira.kacanlari_ekle(s, list(s.scalars(select(Arama))), datetime.now(timezone.utc))
+        s.commit()
+    if eklenen:
+        log.info("kaçan %s tarama sıraya eklendi", len(eklenen))
+
+
+def kacan_isini_kur(scheduler: BaseScheduler) -> None:
+    from apscheduler.triggers.interval import IntervalTrigger
+
+    scheduler.add_job(kacanlari_kontrol, IntervalTrigger(minutes=15), id=KACAN_ISI, replace_existing=True,
+                      coalesce=True)

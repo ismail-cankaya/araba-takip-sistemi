@@ -1,5 +1,8 @@
 import Link from "next/link";
-import { api, type Arama, FILTRE_ADLARI, sayi, tarihSaat } from "@/lib/api";
+import TaramaDugmeleri from "@/components/TaramaDugmeleri";
+import {
+  api, type Arama, FILTRE_ADLARI, GUN_ADLARI, MOD_ADLARI, type ProgramSatiri, sayi, SITE_ADLARI, tarihSaat, type TaramaSitesi,
+} from "@/lib/api";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +21,23 @@ function ozet(a: Arama): string {
   if (f.yakitlar.length) p.push(f.yakitlar.map((y) => YAKIT[y] ?? y).join("/"));
   if (f.iller.length) p.push(`${f.iller.length} il`);
   return p.join(" · ") || "Filtre yok";
+}
+
+function gunler(g: number[]): string {
+  if (g.length === 7) return "her gün";
+  if (g.join() === "0,1,2,3,4") return "hafta içi";
+  if (g.join() === "5,6") return "hafta sonu";
+  return g.map((x) => GUN_ADLARI[x]).join(", ");
+}
+
+const programMetni = (p: ProgramSatiri) =>
+  `${gunler(p.gunler)} ${p.saat} ${MOD_ADLARI[p.mod].toLowerCase()} (${p.siteler.map((s) => SITE_ADLARI[s]).join(", ")})`;
+
+function siteler(a: Arama): TaramaSitesi[] {
+  const s: TaramaSitesi[] = [];
+  if (a.arabam_linkleri.length) s.push("arabam");
+  if (a.linkler.sahibinden.length) s.push("sahibinden");
+  return s;
 }
 
 export default async function Sayfa() {
@@ -50,7 +70,13 @@ export default async function Sayfa() {
               </span>
             </div>
             <div className="soluk">{ozet(a)}</div>
-            <div className="soluk">Son kayıt: {tarihSaat(a.son_kayit)} · Hatırlatma: {a.bildirim ? a.saatler.join(", ") : "kapalı"}</div>
+            <div className="soluk">
+              Son kayıt: {tarihSaat(a.son_kayit)} ·{" "}
+              {a.otomatik
+                ? <>Otomatik tarama: {a.program.length ? a.program.map(programMetni).join(" · ") : "program yok"}</>
+                : <>Hatırlatma: {a.bildirim ? a.saatler.join(", ") : "kapalı"}</>}
+            </div>
+            <TaramaDugmeleri aramaId={a.id} siteler={siteler(a)} />
             <div className="linkler" style={{ marginTop: 8 }}>
               {a.arabam_linkleri.map((l, i) => (
                 <div key={l}><a href={l} target="_blank" rel="noreferrer">arabam.com’da aç{a.arabam_linkleri.length > 1 ? ` (${i + 1})` : ""} ↗</a></div>

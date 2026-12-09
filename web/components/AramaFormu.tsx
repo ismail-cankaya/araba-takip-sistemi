@@ -2,9 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import ProgramDuzenleyici from "@/components/ProgramDuzenleyici";
 import {
-  anahtar, api, type Arama, type AramaGirdi, bosFiltreler, FILTRE_ADLARI, type Filtreler, type Meta,
+  anahtar, api, type Arama, type AramaGirdi, bosFiltreler, type DetaySecimi, FILTRE_ADLARI, type Filtreler, type Meta,
+  varsayilanTaramaAyarlari,
 } from "@/lib/api";
+
+const DETAY_SECIMLERI: [DetaySecimi, string][] = [
+  ["yeni", "Yeni ilanlar"], ["fiyat_degisen", "Fiyatı değişenler"], ["analizsiz", "Hiç analiz edilmemişler"], ["hepsi", "Hepsi"],
+];
 
 function Coklu({ secenekler, secili, degisti, arama = false }: {
   secenekler: { deger: string; ad: string }[];
@@ -61,6 +67,7 @@ export default function AramaFormu({ id }: { id?: string }) {
   const [form, setForm] = useState<AramaGirdi>({
     ad: "", filtreler: bosFiltreler(), linkler: { arabam_ozel: [], sahibinden: [] },
     saatler: ["09:00", "20:00"], bildirim: true, aktif: true,
+    otomatik: false, program: [], tarama_ayarlari: varsayilanTaramaAyarlari(),
   });
   const [sahibindenMetni, setSahibindenMetni] = useState("");
   const [ozelMetni, setOzelMetni] = useState("");
@@ -76,7 +83,8 @@ export default function AramaFormu({ id }: { id?: string }) {
     api<Meta>("/api/meta").then(setMeta).catch((e) => setHata(e.message));
     if (id) {
       api<Arama>(`/api/aramalar/${id}`).then((a) => {
-        setForm({ ad: a.ad, filtreler: { ...bosFiltreler(), ...a.filtreler }, linkler: a.linkler, saatler: a.saatler, bildirim: a.bildirim, aktif: a.aktif });
+        setForm({ ad: a.ad, filtreler: { ...bosFiltreler(), ...a.filtreler }, linkler: a.linkler, saatler: a.saatler, bildirim: a.bildirim, aktif: a.aktif,
+          otomatik: a.otomatik, program: a.program, tarama_ayarlari: { ...varsayilanTaramaAyarlari(), ...a.tarama_ayarlari } });
         setSahibindenMetni(a.linkler.sahibinden.join("\n"));
         setOzelMetni(a.linkler.arabam_ozel.join("\n"));
         setSaatMetni(a.saatler.join(", "));
@@ -142,6 +150,9 @@ export default function AramaFormu({ id }: { id?: string }) {
     router.push("/aramalar");
     router.refresh();
   }
+
+  const ta = form.tarama_ayarlari;
+  const taGuncelle = (d: Partial<typeof ta>) => setForm({ ...form, tarama_ayarlari: { ...ta, ...d } });
 
   if (!meta) return <p className={hata ? "hata" : "soluk"}>{hata ?? "Yükleniyor…"}</p>;
   const secenek = (l: { anahtar: string; ad: string }[]) => l.map((x) => ({ deger: x.anahtar, ad: x.ad }));
@@ -241,10 +252,54 @@ export default function AramaFormu({ id }: { id?: string }) {
           <textarea value={sahibindenMetni} onChange={(e) => setSahibindenMetni(e.target.value)} />
         </label>
 
-        <h2>Hatırlatma</h2>
+        <h2>Otomatik tarama</h2>
+        <label style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 10 }}>
+          <input type="checkbox" checked={form.otomatik} onChange={(e) => setForm({ ...form, otomatik: e.target.checked })} />
+          Bu aramayı programa göre otomatik tara (siteye girmeniz gerekmez)
+        </label>
+        {form.otomatik && (
+          <>
+            <ProgramDuzenleyici satirlar={form.program} degisti={(program) => setForm({ ...form, program })} />
+            <div className="izgara" style={{ marginTop: 12 }}>
+              <label className="alan">
+                <span>Site başına en çok sayfa</span>
+                <input type="number" min={1} max={20} value={ta.azami_sayfa}
+                  onChange={(e) => taGuncelle({ azami_sayfa: Number(e.target.value) })} />
+                <small className="soluk">Bir sayfada 50 ilan (arabam.com).</small>
+              </label>
+              <label className="alan">
+                <span>Detaylı modda en çok ilan</span>
+                <input type="number" min={0} max={200} value={ta.azami_detay}
+                  onChange={(e) => taGuncelle({ azami_detay: Number(e.target.value) })} />
+                <small className="soluk">Açıklaması okunup analiz edilecek ilan sayısı.</small>
+              </label>
+              <div className="alan">
+                <span>Detaylı modda hangi ilanlara girilsin</span>
+                <div className="secimler">
+                  {DETAY_SECIMLERI.map(([k, ad]) => (
+                    <label key={k}>
+                      <input type="checkbox" checked={ta.detay_secimi.includes(k)}
+                        onChange={(e) => taGuncelle({ detay_secimi: e.target.checked ? [...ta.detay_secimi, k] : ta.detay_secimi.filter((x) => x !== k) })} />
+                      {ad}
+                    </label>
+                  ))}
+                </div>
+              </div>
+              <label className="alan">
+                <span>Erken dur</span>
+                <label><input type="checkbox" checked={ta.erken_dur} onChange={(e) => taGuncelle({ erken_dur: e.target.checked })} /> Bir sayfada yeni ya da fiyatı değişen ilan yoksa sonraki sayfalara geçme</label>
+              </label>
+            </div>
+            <p className="soluk">Otomatik tarama açıkken “bakma zamanı” hatırlatması gönderilmez; her taramadan sonra özet gelir. Genel hız ve sınırlar <a href="/ayarlar">Ayarlar</a>’da.</p>
+          </>
+        )}
+
+        <h2>Bildirim</h2>
         <div className="arac-cubugu">
-          <label>Saatler <input type="text" value={saatMetni} onChange={(e) => setSaatMetni(e.target.value)} placeholder="09:00, 20:00" /></label>
-          <label><input type="checkbox" checked={form.bildirim} onChange={(e) => setForm({ ...form, bildirim: e.target.checked })} /> Telegram bildirimi</label>
+          {!form.otomatik && (
+            <label>Hatırlatma saatleri <input type="text" value={saatMetni} onChange={(e) => setSaatMetni(e.target.value)} placeholder="09:00, 20:00" /></label>
+          )}
+          <label><input type="checkbox" checked={form.bildirim} onChange={(e) => setForm({ ...form, bildirim: e.target.checked })} /> Bildirim gönder (telefon / Telegram)</label>
           <label><input type="checkbox" checked={form.aktif} onChange={(e) => setForm({ ...form, aktif: e.target.checked })} /> Aktif</label>
         </div>
 
