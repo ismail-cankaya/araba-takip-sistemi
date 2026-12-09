@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import { PanelEkrani } from "@/features/panel";
 
-export default function Ana() {
-  redirect("/ilanlar");
+export default function Sayfa() {
+  return <PanelEkrani />;
 }
