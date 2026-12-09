@@ -134,16 +134,24 @@ def listele(
         satirlar = session.execute(
             sorgu.options(selectinload(Ilan.fiyatlar)).order_by(*sira).offset((max(sayfa, 1) - 1) * adet).limit(adet)
         ).all()
+    return IlanListesi(toplam=toplam or 0, ogeler=ozetle(session, satirlar, kurallar, kisisel))
+
+
+def ozetle(session: Session, satirlar, kurallar=None, kisisel=None) -> list[IlanOzet]:
+    """(Ilan, Degerleme) satırlarını liste öğelerine çevirir (aynı araç sayısı, tercih uyumu dahil)."""
+    if kurallar is None:
+        kurallar = tercih.ogren(session)
     detaylar = {x.ilan_id: x.alanlar for x in session.scalars(select(IlanDetayi).where(
         IlanDetayi.ilan_id.in_([i.id for i, _ in satirlar])))}
     simdi = datetime.now(timezone.utc)
     arac_idleri = {i.arac_id for i, _ in satirlar if i.arac_id is not None}
     sayilar = dict(session.execute(select(Ilan.arac_id, func.count()).where(
         Ilan.arac_id.in_(arac_idleri)).group_by(Ilan.arac_id)).all()) if arac_idleri else {}
-    return IlanListesi(toplam=toplam or 0, ogeler=[
-        IlanOzet(**_ozet_alanlari(i, simdi, d), arac_ilan_sayisi=sayilar.get(i.arac_id, 1), kisisel_puan=kisisel(i, d),
+    return [
+        IlanOzet(**_ozet_alanlari(i, simdi, d), arac_ilan_sayisi=sayilar.get(i.arac_id, 1),
+                 kisisel_puan=kisisel(i, d) if kisisel else None,
                  uymayan=tercih.uymayanlar(i, kurallar, d.sapma_yuzde if d else None, detaylar.get(i.id)))
-        for i, d in satirlar])
+        for i, d in satirlar]
 
 
 def _detay(session: Session, ilan: Ilan) -> IlanDetay:
