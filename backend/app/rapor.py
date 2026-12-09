@@ -190,17 +190,21 @@ def analiz_et(session: Session, ilan: Ilan, tur: str, metin: str, simdi: datetim
     temiz = temizle(metin)
     ozet = hashlib.sha256(temiz.encode()).hexdigest()
     onceki = session.scalar(select(RaporAnalizi).where(
-        RaporAnalizi.ilan_id == ilan.id, RaporAnalizi.tur == tur, RaporAnalizi.metin_ozeti == ozet,
-        RaporAnalizi.durum == "tamam").limit(1))
-    if onceki:
+        RaporAnalizi.ilan_id == ilan.id, RaporAnalizi.tur == tur, RaporAnalizi.metin_ozeti == ozet)
+        .order_by((RaporAnalizi.durum == "tamam").desc(), RaporAnalizi.id).limit(1))
+    if onceki and onceki.durum == "tamam":
         return onceki
+    onceki_id, ilan_id = (onceki.id if onceki else None), ilan.id
     kural = kural_cikar(tur, temiz)
+    session.commit()  # model beklerken veritabanı işlemi açık kalmasın
     try:
         alanlar, kaynak, durum, hata = _birlestir(kural, ollama_cikar(temiz)), f"ollama:{ayarlar.ollama_model}", "tamam", None
     except Exception as e:  # Ollama kapalı ya da bozuk yanıt: kural sonucu kalır
         alanlar, kaynak, durum, hata = kural, "kural", "hata", str(e)[:300]
-    r = RaporAnalizi(ilan_id=ilan.id, tur=tur, metin_ozeti=ozet, alanlar=alanlar, kaynak=kaynak,
-                     durum=durum, hata=hata, zaman=simdi)
-    session.add(r)
+    r = session.get(RaporAnalizi, onceki_id) if onceki_id else None  # başarısız deneme yinelenmesin, güncellensin
+    if r is None:
+        r = RaporAnalizi(ilan_id=ilan_id, tur=tur, metin_ozeti=ozet)
+        session.add(r)
+    r.alanlar, r.kaynak, r.durum, r.hata, r.zaman = alanlar, kaynak, durum, hata, simdi
     session.flush()
     return r

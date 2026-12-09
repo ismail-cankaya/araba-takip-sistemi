@@ -72,6 +72,9 @@ class Ilan(Base):
     ilgilenmiyorum: Mapped[bool] = mapped_column(Boolean, default=False)
     notu: Mapped[str | None] = mapped_column(Text)
     arac_id: Mapped[int | None] = mapped_column(ForeignKey("araclar.id", ondelete="SET NULL"), index=True)
+    # "ilgilenmiyorum" derken seçilen neden (tercih.NEDENLER); kararlardan öğrenmek için
+    ilgilenmeme_nedeni: Mapped[str | None] = mapped_column(String(20))
+    satildi: Mapped[bool] = mapped_column(Boolean, default=False)  # kullanıcı "aradım, satılmış" dedi
 
     fiyatlar: Mapped[list["FiyatGoruntusu"]] = relationship(
         back_populates="ilan",

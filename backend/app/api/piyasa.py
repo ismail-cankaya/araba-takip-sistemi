@@ -15,6 +15,7 @@ class Hafta(BaseModel):
     hafta: date
     medyan: int
     adet: int
+    endeks: float | None = None  # yıl/km/vitese göre düzeltilmiş fiyat (100 = model tahmini)
 
 
 class Nokta(BaseModel):

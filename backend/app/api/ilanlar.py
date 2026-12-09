@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.db import get_session
-from app import ai, arac, pazarlik, rapor, sorular
+from app import ai, arac, pazarlik, rapor, sorular, tercih
 from app import degerleme as dg
 from app.config import ayarlar
 from app.models import (AiYaniti, Arama, AramaIlan, Degerleme, FiyatGoruntusu, Ilan, IlanDetayi,
@@ -21,7 +21,7 @@ from app.semalar import (
 router = APIRouter(prefix="/api/ilanlar", tags=["ilanlar"])
 
 YENI_SURESI = timedelta(hours=48)
-Siralama = Literal["yeni", "fiyat_artan", "fiyat_azalan", "km", "yil", "dusus", "firsat"]
+Siralama = Literal["yeni", "fiyat_artan", "fiyat_azalan", "km", "yil", "dusus", "firsat", "kisisel"]
 
 
 def _ilk_fiyatlar():
@@ -50,6 +50,7 @@ def _ozet_alanlari(ilan: Ilan, simdi: datetime, d: Degerleme | None) -> dict:
         ilan_tarihi=ilan.ilan_tarihi, ilk_gorulme=ilan.ilk_gorulme, son_gorulme=ilan.son_gorulme,
         gun=(simdi - ilan.ilk_gorulme).days, yeni=simdi - ilan.ilk_gorulme < YENI_SURESI,
         takip=ilan.takip, ilgilenmiyorum=ilan.ilgilenmiyorum,
+        ilgilenmeme_nedeni=ilan.ilgilenmeme_nedeni, satildi=ilan.satildi,
         adil_deger=d.adil_deger if d else None, sapma_yuzde=d.sapma_yuzde if d else None,
     )
 
@@ -88,17 +89,32 @@ def listele(
         "yil": [Ilan.yil.desc().nulls_last(), Ilan.id],
         "dusus": [dusus.desc(), Ilan.id],
         "firsat": [Degerleme.sapma_yuzde.asc().nulls_last(), Ilan.id],
+        "kisisel": [Ilan.id],
     }[siralama]
     adet = max(1, min(adet, 200))
-    satirlar = session.execute(
-        sorgu.options(selectinload(Ilan.fiyatlar)).order_by(*sira).offset((max(sayfa, 1) - 1) * adet).limit(adet)
-    ).all()
+    kurallar, model = tercih.ogren(session), tercih.puan_modeli(session)
+
+    def kisisel(i: Ilan, d: Degerleme | None) -> int | None:
+        return model.puan(i, d.sapma_yuzde if d else None) if model else None
+
+    if siralama == "kisisel":  # puan veritabanında değil: hepsini puanla, sırala, sonra sayfala
+        hepsi = session.execute(sorgu.options(selectinload(Ilan.fiyatlar)).order_by(*sira)).all()
+        hepsi.sort(key=lambda t: -(kisisel(*t) if model else 0))
+        satirlar = hepsi[(max(sayfa, 1) - 1) * adet:][:adet]
+    else:
+        satirlar = session.execute(
+            sorgu.options(selectinload(Ilan.fiyatlar)).order_by(*sira).offset((max(sayfa, 1) - 1) * adet).limit(adet)
+        ).all()
+    detaylar = {x.ilan_id: x.alanlar for x in session.scalars(select(IlanDetayi).where(
+        IlanDetayi.ilan_id.in_([i.id for i, _ in satirlar])))}
     simdi = datetime.now(timezone.utc)
     arac_idleri = {i.arac_id for i, _ in satirlar if i.arac_id is not None}
     sayilar = dict(session.execute(select(Ilan.arac_id, func.count()).where(
         Ilan.arac_id.in_(arac_idleri)).group_by(Ilan.arac_id)).all()) if arac_idleri else {}
     return IlanListesi(toplam=toplam or 0, ogeler=[
-        IlanOzet(**_ozet_alanlari(i, simdi, d), arac_ilan_sayisi=sayilar.get(i.arac_id, 1)) for i, d in satirlar])
+        IlanOzet(**_ozet_alanlari(i, simdi, d), arac_ilan_sayisi=sayilar.get(i.arac_id, 1), kisisel_puan=kisisel(i, d),
+                 uymayan=tercih.uymayanlar(i, kurallar, d.sapma_yuzde if d else None, detaylar.get(i.id)))
+        for i, d in satirlar])
 
 
 def _detay(session: Session, ilan: Ilan) -> IlanDetay:
@@ -148,8 +164,15 @@ def getir(ilan_id: int, session: Session = Depends(get_session)):
 @router.patch("/{ilan_id}", response_model=IlanDetay)
 def guncelle(ilan_id: int, girdi: IlanGuncelle, session: Session = Depends(get_session)):
     ilan = _getir(session, ilan_id)
-    for ad, deger in girdi.model_dump(exclude_unset=True).items():
+    degerler = girdi.model_dump(exclude_unset=True)
+    for ad, deger in degerler.items():
         setattr(ilan, ad, deger)
+    if degerler.get("ilgilenmiyorum") is False:
+        ilan.ilgilenmeme_nedeni = None
+    if ilan.ilgilenmeme_nedeni == "satilmis":
+        ilan.satildi = True
+    if ilan.ilgilenmeme_nedeni:
+        ilan.ilgilenmiyorum = True
     session.commit()
     return _detay(session, ilan)
 

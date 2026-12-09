@@ -1,7 +1,7 @@
 from urllib.parse import parse_qsl, urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -120,3 +120,19 @@ def sil(arama_id: int, session: Session = Depends(get_session)):
     session.commit()
     zamanlayici.yenile_hepsi()
     return Response(status_code=204)
+
+
+class SerbestGirdi(BaseModel):
+    metin: str = Field(min_length=3, max_length=500)
+
+
+@router.post("/serbest")
+def serbest_cevir(girdi: SerbestGirdi, session: Session = Depends(get_session)) -> dict:
+    """Serbest metni filtrelere çevirir; kaydetmez, forma doldurulmak üzere döndürür."""
+    from app import serbest
+    from app.api.meta import meta
+
+    m = meta(session)
+    markalar = {x["anahtar"]: x["ad"] for x in m["markalar"]}
+    modeller = {marka: {x["anahtar"]: x["ad"] for x in liste} for marka, liste in m["modeller"].items()}
+    return serbest.cevir(girdi.metin, markalar, modeller)

@@ -4,10 +4,10 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import bildirim, degerleme
+from app import bildirim, degerleme, tercih
 from app.db import get_session
 from app.kayit import yakalama_isle
-from app.models import Arama, Degerleme, Ilan, Yakalama
+from app.models import Arama, Degerleme, Ilan, IlanDetayi, Yakalama
 from app.semalar import YakalamaCikti, YakalamaGirdi, YakalamaSatiri
 
 log = logging.getLogger(__name__)
@@ -34,7 +34,12 @@ def kaydet(girdi: YakalamaGirdi, arka: BackgroundTasks, session: Session = Depen
         sapmalar = {iid: sapma for iid, sapma in session.execute(
             select(Degerleme.ilan_id, Degerleme.sapma_yuzde).where(
                 Degerleme.ilan_id.in_([i.id for i in sonuc.yeni_ilanlar])))}
-        metin = bildirim.kayit_ozeti_metni(arama, sonuc, sapmalar)
+        kurallar = tercih.ogren(session)
+        detaylar = {x.ilan_id: x.alanlar for x in session.scalars(select(IlanDetayi).where(
+            IlanDetayi.ilan_id.in_([i.id for i in sonuc.yeni_ilanlar])))}
+        uymayanlar = {i.id for i in sonuc.yeni_ilanlar
+                      if tercih.uymayanlar(i, kurallar, sapmalar.get(i.id), detaylar.get(i.id))}
+        metin = bildirim.kayit_ozeti_metni(arama, sonuc, sapmalar, uymayanlar)
     y = sonuc.yakalama
     cikti = YakalamaCikti(
         durum=y.durum, okunan=y.okunan, yeni=y.yeni, fiyat_degisen=y.fiyat_degisen,
@@ -44,7 +49,7 @@ def kaydet(girdi: YakalamaGirdi, arka: BackgroundTasks, session: Session = Depen
     )
     session.commit()
     if metin and arama.bildirim:
-        arka.add_task(bildirim.gonder, metin)
+        arka.add_task(bildirim.kayit_bildirimi_gonder, metin)
     return cikti
 
 

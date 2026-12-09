@@ -69,6 +69,10 @@ export type IlanOzet = {
   adil_deger: number | null;
   sapma_yuzde: number | null;
   arac_ilan_sayisi: number;
+  ilgilenmeme_nedeni: string | null;
+  satildi: boolean;
+  kisisel_puan: number | null;
+  uymayan: string[];
 };
 
 export type AciklamaAlanlari = {
@@ -235,4 +239,13 @@ export type GunlukOzet = {
 export type AracIlani = {
   id: number; kaynak: string; url: string; model_adi: string | null; yil: number | null; km: number | null;
   renk: string | null; il: string | null; son_fiyat: number; ilk_gorulme: string; son_gorulme: string;
+};
+
+export const NEDENLER: [string, string][] = [
+  ["pahali", "Pahalı"], ["km_yuksek", "Km yüksek"], ["hasarli", "Hasarlı"], ["renk", "Rengi"],
+  ["konum", "Konumu"], ["satici", "Satıcı tipi"], ["satilmis", "Aradım, satılmış"], ["diger", "Diğer"],
+];
+export type Tercihler = {
+  kurallar: { renkler: string[]; iller: string[]; satici_tipleri: string[]; km_ust: number | null; sapma_ust: number | null; hasarli: boolean };
+  nedenler: Record<string, number>; takip_sayisi: number; red_sayisi: number; puan_hazir: boolean; gereken: number;
 };

@@ -112,6 +112,10 @@ class IlanOzet(BaseModel):
     adil_deger: int | None = None
     sapma_yuzde: float | None = None
     arac_ilan_sayisi: int = 1
+    ilgilenmeme_nedeni: str | None = None
+    satildi: bool = False
+    kisisel_puan: int | None = None  # takip/red kararlarına göre 0-100
+    uymayan: list[str] = []  # öğrenilen tercihlere uymayan yönler
 
 
 class DegerlemeBilgi(BaseModel):
@@ -187,6 +191,8 @@ class IlanDetay(IlanOzet):
 class IlanGuncelle(BaseModel):
     takip: bool | None = None
     ilgilenmiyorum: bool | None = None
+    ilgilenmeme_nedeni: Literal["pahali", "km_yuksek", "hasarli", "renk", "konum", "satici", "satilmis",
+                                "diger"] | None = None
     notu: str | None = None
 
 

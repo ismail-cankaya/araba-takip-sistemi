@@ -37,3 +37,9 @@ ILLER = sorted(
     ({"ad": ad, "anahtar": anahtar(ad)} for ad in _ILLER.split()),
     key=lambda il: [_ALFABE.find(h) for h in il["ad"].replace("I", "ı").replace("İ", "i").lower()],
 )
+
+# Marka listesi henüz dolmamışken (ilk arabam.com kaydından önce) serbest aramanın tanıyacağı yaygın markalar
+YAYGIN_MARKALAR = ["Alfa Romeo", "Audi", "BMW", "BYD", "Chery", "Chevrolet", "Citroen", "Cupra", "Dacia", "DS",
+                   "Fiat", "Ford", "Honda", "Hyundai", "Jeep", "Kia", "Land Rover", "Lexus", "Mazda",
+                   "Mercedes-Benz", "MG", "Mini", "Mitsubishi", "Nissan", "Opel", "Peugeot", "Porsche", "Renault",
+                   "Seat", "Skoda", "Subaru", "Suzuki", "Tesla", "Tofaş", "Togg", "Toyota", "Volkswagen", "Volvo"]

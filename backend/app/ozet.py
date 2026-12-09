@@ -213,9 +213,12 @@ def sayilar_tutarli(yorum: str, girdi: dict) -> bool:
     """Yorumdaki her sayı girdide (ya da küçük sayma sayısı) olmalı; yoksa model uydurmuş sayılır."""
     izinli: set[float] = set()
     _girdi_sayilari(girdi, izinli)
-    for m in _SAYI.findall(yorum):
-        n = round(_sayi_coz(m), 2)
-        if n not in izinli and not (n.is_integer() and n <= SERBEST_SAYI):
+    for m in _SAYI.finditer(yorum):
+        n = round(_sayi_coz(m.group()), 2)
+        # "2 ilan" serbest; "%5", "5 bin TL" gibi yüzde/para/km sayıları küçük olsa da girdide olmalı
+        birimli = yorum[max(m.start() - 1, 0):m.start()] == "%" or re.match(
+            r"\s*(%|tl|bin|milyon|km|lira)", yorum[m.end():].lower())
+        if n not in izinli and (birimli or not (n.is_integer() and n <= SERBEST_SAYI)):
             return False
     return True
 
@@ -265,6 +268,7 @@ def olustur(session: Session, gun: date, simdi: datetime, gonder: bool) -> Gunlu
     from app import bildirim  # bildirim -> kayit -> ... döngüsünü önlemek için burada
 
     veri = topla(session, gun, simdi)
+    session.commit()  # model yorumu saniyeler sürebilir: beklerken veritabanı işlemi açık kalmasın
     yorum, kaynak = yorum_uret(veri) if veri["kayit"]["adet"] else (None, None)
     m = metin(veri, yorum)
     o = session.get(GunlukOzet, gun)

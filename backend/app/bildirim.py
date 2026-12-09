@@ -36,15 +36,19 @@ def _ilan_satiri(i: Ilan, sapma: float | None = None) -> str:
     return " · ".join(parcalar) + f"\n{i.url}"
 
 
-def kayit_ozeti_metni(arama: Arama, sonuc: YakalamaSonucu, sapmalar: dict[int, float] | None = None) -> str | None:
+def kayit_ozeti_metni(arama: Arama, sonuc: YakalamaSonucu, sapmalar: dict[int, float] | None = None,
+                      uymayanlar: set[int] | None = None) -> str | None:
+    """`uymayanlar`: öğrenilen tercihlere uymayan ilanlar; satır olarak yazılmaz, yalnızca sayılır."""
     if sonuc.ilk_kayit:
         return f"{arama.ad} · ilk kayıt: {sonuc.yakalama.okunan} ilan kaydedildi"
     yeniler = [i for i in sonuc.yeni_ilanlar if not i.ilgilenmiyorum]
+    gizlenen = [i for i in yeniler if i.id in (uymayanlar or set())]
+    yeniler = [i for i in yeniler if i.id not in (uymayanlar or set())]
     dusenler = [d for d in sonuc.dusenler if not d[0].ilgilenmiyorum]
     tekrar = [t for t in sonuc.tekrar if not t[0].ilgilenmiyorum]
     yeniden = [t for t in tekrar if t[0].kaynak == t[1].kaynak]
     diger_site = len(tekrar) - len(yeniden)
-    if not yeniler and not dusenler and not tekrar:
+    if not yeniler and not dusenler and not tekrar and not gizlenen:
         return None
     bolumler = [arama.ad]
     if yeniler:
@@ -63,6 +67,9 @@ def kayit_ozeti_metni(arama: Arama, sonuc: YakalamaSonucu, sapmalar: dict[int, f
                 f"{ayarlar.web_base_url}/ilanlar?arama_id={arama.id}&siralama=dusus"
             )
         bolumler.append("\n".join(satirlar))
+    if gizlenen:
+        bolumler.append(f"{len(gizlenen)} yeni ilan tercihlerinize uymadığı için listelenmedi: "
+                        f"{ayarlar.web_base_url}/ilanlar?arama_id={arama.id}")
     if yeniden:
         satirlar = [f"Yeniden yayınlanan {len(yeniden)} ilan:"]
         for i, o in yeniden[:EN_COK_SATIR]:
@@ -102,6 +109,11 @@ def gonder(metin: str, session: Session | None = None) -> bool:
         log.warning("Push bildirimi gönderilemedi: %s", type(e).__name__)
         n = 0
     return telegram or n > 0
+
+
+def kayit_bildirimi_gonder(metin: str) -> bool:
+    """Kayıt özeti: KAYIT_PUSH kapalıysa yalnızca Telegram'a (bilgisayar başındayken telefon susar)."""
+    return gonder(metin) if ayarlar.kayit_push else _telegram(metin)
 
 
 def _telegram(metin: str) -> bool:

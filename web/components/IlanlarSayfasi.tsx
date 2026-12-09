@@ -24,6 +24,7 @@ const SIRALAMALAR: [string, string][] = [
   ["yil", "Yıl (yeni)"],
   ["dusus", "En çok düşen"],
   ["firsat", "Fırsat (piyasanın en altında)"],
+  ["kisisel", "Bana uygun (kararlarıma göre)"],
 ];
 
 function sorguMetni(s: IlanSorgusu) {
@@ -151,6 +152,14 @@ export default function IlanlarSayfasi({ baslangic }: { baslangic: IlanSorgusu }
                     <span className="rozet kaynak" title="Aynı aracın başka ilanları da var (yeniden yayın ya da diğer site)">
                       +{i.arac_ilan_sayisi - 1} ilan
                     </span>
+                  )}
+                  {i.kisisel_puan != null && (
+                    <span className="rozet kaynak" title="Takip ettiğiniz ve reddettiğiniz ilanlara benzerliği (0-100)">
+                      uygunluk {i.kisisel_puan}
+                    </span>
+                  )}
+                  {i.uymayan.length > 0 && (
+                    <div className="soluk" style={{ fontSize: 12 }}>tercihinize uymuyor: {i.uymayan.join(", ")}</div>
                   )}
                 </td>
                 <td className="sayi">{i.yil ?? "—"}</td>
