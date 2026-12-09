@@ -69,6 +69,8 @@ export default function AramaFormu({ id }: { id?: string }) {
   const [modelAdi, setModelAdi] = useState("");
   const [onizleme, setOnizleme] = useState<{ arabam_linkleri: string[]; yerel_filtreler: string[] } | null>(null);
   const [hata, setHata] = useState<string | null>(null);
+  const [cumle, setCumle] = useState("");
+  const [cevirDurumu, setCevirDurumu] = useState<string | null>(null);
 
   useEffect(() => {
     api<Meta>("/api/meta").then(setMeta).catch((e) => setHata(e.message));
@@ -118,6 +120,22 @@ export default function AramaFormu({ id }: { id?: string }) {
     }
   }
 
+  async function cumleyiCevir() {
+    setCevirDurumu("Çevriliyor…");
+    try {
+      const s = await api<{ filtreler: Filtreler; cevrilemeyen: string[]; kaynak: string }>("/api/aramalar/serbest", {
+        method: "POST", body: JSON.stringify({ metin: cumle }),
+      });
+      setForm((f) => ({ ...f, ad: f.ad || cumle.slice(0, 60), filtreler: { ...bosFiltreler(), ...s.filtreler } }));
+      setCevirDurumu(
+        `Filtreler dolduruldu (${s.kaynak}); aşağıda kontrol edip kaydedin.` +
+        (s.cevrilemeyen.length ? ` Filtreye çevrilemeyen: ${s.cevrilemeyen.join(", ")} (ilan açıklamasından ve tramerden kontrol edilir).` : ""),
+      );
+    } catch (e) {
+      setCevirDurumu((e as Error).message);
+    }
+  }
+
   async function sil() {
     if (!id || !window.confirm("Bu arama ve kayıt geçmişi silinsin mi? (İlanlar kalır.)")) return;
     await api(`/api/aramalar/${id}`, { method: "DELETE" });
@@ -132,6 +150,15 @@ export default function AramaFormu({ id }: { id?: string }) {
   return (
     <form onSubmit={kaydet}>
       <h1>{id ? "Aramayı düzenle" : "Yeni arama"}</h1>
+      <div className="kart" style={{ marginBottom: 16 }}>
+        <label className="alan">
+          <span>Cümleyle anlat</span>
+          <textarea value={cumle} onChange={(e) => setCumle(e.target.value)} rows={2}
+            placeholder="ör. 2018 sonrası, dizel Passat, 150 bin km altı, 1,5 milyon altı, otomatik" />
+        </label>
+        <button type="button" onClick={cumleyiCevir} disabled={cumle.trim().length < 3}>Filtrelere çevir</button>
+        {cevirDurumu && <p className="soluk" style={{ marginBottom: 0 }}>{cevirDurumu}</p>}
+      </div>
       <div className="kart">
         <label className="alan">
           <span>Ad</span>
