@@ -31,10 +31,13 @@ export function useIlanGuncelle() {
     mutationFn: ({ id, g }: { id: number; g: IlanGuncelleme }) => ilanGuncelle(id, g),
     onMutate: async ({ id, g }) => {
       await qc.cancelQueries({ queryKey: ILAN_ANAHTARI });
-      const onceki = qc.getQueriesData<Liste>({ queryKey: [...ILAN_ANAHTARI, "liste"] });
+      const onceki: [readonly unknown[], unknown][] = qc.getQueriesData<Liste>({ queryKey: [...ILAN_ANAHTARI, "liste"] });
       const yama = (i: IlanOzet): IlanOzet => (i.id === id ? { ...i, ...g } as IlanOzet : i);
       qc.setQueriesData<Liste>({ queryKey: [...ILAN_ANAHTARI, "liste"] }, (v) =>
         v && { ...v, pages: v.pages.map((s) => ({ ...s, ogeler: s.ogeler.map(yama) })) });
+      const detay = [...ILAN_ANAHTARI, "detay", id];
+      onceki.push([detay, qc.getQueryData(detay)]);
+      qc.setQueryData<IlanOzet>(detay, (v) => v && yama(v));
       return { onceki };
     },
     onError: (_e, _d, ctx) => ctx?.onceki.forEach(([k, v]) => qc.setQueryData(k, v)),

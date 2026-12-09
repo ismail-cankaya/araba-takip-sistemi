@@ -1,5 +1,6 @@
 export { Badge, type BadgeTon } from "./Badge";
 export { Button, dugmeSinifi, type ButtonVaryant } from "./Button";
+export { Bolum, Ozellikler } from "./Bolum";
 export { Card } from "./Card";
 export { Chip, ChipGrubu } from "./Chip";
 export { EmptyState, HataKutusu } from "./EmptyState";
