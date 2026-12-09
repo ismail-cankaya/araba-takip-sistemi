@@ -12,7 +12,7 @@ from app import aciklama, ai
 from app.config import ayarlar
 from app.filtreler import AramaFiltreleri
 from app.normalize import anahtar
-from app.sabitler import ILLER, KASALAR, RENKLER, SATICI_TIPLERI, VITESLER, YAKITLAR
+from app.sabitler import ILLER, KASALAR, RENKLER, SATICI_TIPLERI, VITESLER, YAKITLAR, YAYGIN_MARKALAR
 
 log = logging.getLogger(__name__)
 
@@ -210,7 +210,7 @@ def _sayi_metinde(deger: int, metin: str) -> bool:
     return False
 
 
-def _tamamla(f: dict, ham: dict, metin: str, markalar: dict[str, str]) -> None:
+def _tamamla(f: dict, ham: dict, metin: str, markalar: dict[str, str], cevrilemeyen: list[str]) -> None:
     norm = f"-{anahtar(_kucuk(metin))}-"
     izinli = {
         "markalar": set(markalar), "yakitlar": {y["anahtar"] for y in YAKITLAR},
@@ -222,10 +222,15 @@ def _tamamla(f: dict, ham: dict, metin: str, markalar: dict[str, str]) -> None:
         if not f[alan] and isinstance(deger, list):
             f[alan] = [x for x in dict.fromkeys(str(v) for v in deger) if x in kume]
     if not f["modeller"] and isinstance(ham.get("modeller"), list):
+        tek_marka = [m for m in (ham.get("markalar") or []) if m in markalar]
         for v in ham["modeller"]:
             marka, _, model = str(v).partition("/")
+            if not model and len(tek_marka) == 1:  # "passat" + markalar ["volkswagen"]
+                marka, model = tek_marka[0], marka
             if marka in markalar and model and f"-{anahtar(model)}-" in norm:
                 f["modeller"].append(f"{marka}/{anahtar(model)}")
+            elif (model or marka) and f"-{anahtar(model or marka)}-" in norm:
+                cevrilemeyen.append(f"{anahtar(model or marka)} (marka/model tanınmadı)")
     model_markalari = {m.split("/")[0] for m in f["modeller"]}
     f["markalar"] = [m for m in f["markalar"] if m not in model_markalari]
     for alan in ("yil_min", "yil_max", "km_min", "km_max", "fiyat_min", "fiyat_max"):
@@ -235,9 +240,10 @@ def _tamamla(f: dict, ham: dict, metin: str, markalar: dict[str, str]) -> None:
 
 
 def cevir(metin: str, markalar: dict[str, str], modeller: dict[str, dict[str, str]]) -> dict:
+    markalar = {**{anahtar(m): m for m in YAYGIN_MARKALAR}, **markalar}
     f, cevrilemeyen = kural_cevir(metin, markalar, modeller)
     ham, kaynak = _model_sor(metin)
     if ham is not None:
-        _tamamla(f, ham, metin, markalar)
+        _tamamla(f, ham, metin, markalar, cevrilemeyen)
     return {"filtreler": AramaFiltreleri.model_validate(f).model_dump(), "cevrilemeyen": cevrilemeyen,
             "kaynak": f"kural + {kaynak}" if kaynak else "kural"}

@@ -110,3 +110,17 @@ def test_api(session, monkeypatch, anahtarsiz):
     assert r.status_code == 200
     d = r.json()
     assert d["filtreler"]["modeller"] == ["volkswagen/passat"] and d["cevrilemeyen"] == ["hasarsız"]
+
+
+def test_marka_listesi_bosken_yaygin_markalar_ve_oneksiz_model(monkeypatch, anahtarsiz):
+    monkeypatch.setattr(aciklama, "ollama_istemcisi",
+                        lambda: ollama_sahte({"markalar": ["volkswagen"], "modeller": ["passat"]}))
+    s = serbest.cevir("dizel Passat", {}, {})
+    assert s["filtreler"]["modeller"] == ["volkswagen/passat"] and s["filtreler"]["markalar"] == []
+
+
+def test_taninmayan_model_sessizce_dusmez(monkeypatch, anahtarsiz):
+    monkeypatch.setattr(aciklama, "ollama_istemcisi",
+                        lambda: ollama_sahte({"markalar": ["zzmarka"], "modeller": ["zzmarka/qwerty"]}))
+    s = serbest.cevir("dizel Qwerty", {}, {})
+    assert s["filtreler"]["modeller"] == [] and "qwerty (marka/model tanınmadı)" in s["cevrilemeyen"]
