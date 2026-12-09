@@ -130,3 +130,27 @@ def _telegram(metin: str) -> bool:
     except httpx.HTTPError as e:
         log.warning("Telegram mesajı gönderilemedi: %s", type(e).__name__)
         return False
+
+
+CANLI_GORUNUM = "http://127.0.0.1:6080/vnc.html?autoconnect=1&resize=scale"
+
+
+def kullanici_bekleniyor_metni(site: str, sebep: str) -> str:
+    return (f"Tarama sizi bekliyor: {sebep}\n"
+            f"Canlı görünümden çözüp Taramalar sayfasında Devam'a basın: {CANLI_GORUNUM}\n"
+            f"{ayarlar.web_base_url}/taramalar")
+
+
+def tarama_ozeti_metni(arama: Arama, kayit_metni: str | None, is_) -> str | None:
+    """Kayıt özeti + detaylı modda açıklama analizi sayısı; söylenecek bir şey yoksa None."""
+    ek = []
+    if is_.mod == "detayli" and (is_.analiz_edilen or is_.aciklama_okunamayan):
+        satir = f"{is_.analiz_edilen} açıklama analiz edildi"
+        if is_.aciklama_okunamayan:
+            satir += f", {is_.aciklama_okunamayan} açıklama okunamadı"
+        ek.append(satir)
+    if kayit_metni is None and not ek:
+        return None
+    bolumler = [kayit_metni or arama.ad, *ek]
+    metin = "\n\n".join(bolumler)
+    return metin if len(metin) <= TELEGRAM_SINIRI else metin[: TELEGRAM_SINIRI - 1] + "…"
