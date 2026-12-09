@@ -204,3 +204,34 @@ class SoruListesi(BaseModel):
     kural: list[str]
     ai: list[str] | None
     ai_kullanilabilir: bool
+
+
+class TaramaIsiCikti(BaseModel):
+    id: int
+    arama_id: int | None
+    arama_adi: str | None
+    site: str
+    mod: str
+    tetikleyen: str
+    durum: str
+    sebep: str | None
+    ilerleme: str | None
+    devam_istendi: bool
+    iptal_istendi: bool
+    planlanan: datetime
+    baslangic: datetime | None
+    bitis: datetime | None
+    sayfa_sayisi: int
+    ilan_okunan: int
+    yeni: int
+    fiyat_degisen: int
+    detay_acilan: int
+    analiz_edilen: int
+    aciklama_okunamayan: int
+
+
+class ElleTaramaGirdi(BaseModel):
+    arama_id: int
+    mod: Literal["hizli", "detayli"]
+    siteler: list[Literal["arabam", "sahibinden"]] = Field(min_length=1)
+    zorla: bool = False
