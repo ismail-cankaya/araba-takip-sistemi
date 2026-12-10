@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Bolum, Button, HataKutusu, Textarea } from "@/shared/ui";
 import { useSerbestCevir } from "../hooks";
 import type { SerbestSonuc } from "../types";
+import { HasarOnerisi } from "./HasarOnerisi";
 
 /** "2018 sonrası dizel Passat…" cümlesini filtrelere çevirir. */
 export function SerbestMetin({ onCevrildi }: { onCevrildi: (s: SerbestSonuc, cumle: string) => void }) {
@@ -22,9 +23,11 @@ export function SerbestMetin({ onCevrildi }: { onCevrildi: (s: SerbestSonuc, cum
       {sonuc && (
         <p className="mt-2 text-sm text-soluk">
           Filtreler dolduruldu ({sonuc.kaynak}).
-          {sonuc.cevrilemeyen.length > 0 && <> Filtreye çevrilemeyen: {sonuc.cevrilemeyen.join(", ")} (ilan açıklamasından ve tramerden kontrol edilir).</>}
+          {sonuc.cevrilemeyen.length > 0 && <> Filtreye çevrilemeyen: {sonuc.cevrilemeyen.join(", ")}.</>}
         </p>
       )}
+      {sonuc?.hasar_onerisi && <HasarOnerisi key={sonuc.hasar_aciklamalari.join("|")} oneri={sonuc.hasar_onerisi}
+                                             aciklamalar={sonuc.hasar_aciklamalari} />}
       {cevir.isError && <HataKutusu hata={cevir.error} className="mt-2" />}
     </Bolum>
   );
