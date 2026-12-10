@@ -143,7 +143,7 @@ _KATEGORILER = [("degisen_parcalar", "degisen"), ("boyali_parcalar", "boyali"), 
 # Eşlenemeyen adlar yalnızca kaportayla ilgiliyse "diğer"e girer; açıklamadaki bakım kalemleri
 # ("akü değişti", "lastikler yeni") boya/değişen değildir.
 _KAPORTA = re.compile(r"çam|kapı|kapak|kaput|tampon|tavan|bagaj|direk|podye|marşpiyel|şasi|panel|bel ?alt|"
-                      r"komple|taraf|kaporta|davlumbaz|ayna|kasa|boya")
+                      r"d[ıi][sş]tan|taraf|kaporta|davlumbaz|ayna|kasa|boya")
 
 
 def birlestir(site: dict | None, aciklama: dict | None) -> dict | None:

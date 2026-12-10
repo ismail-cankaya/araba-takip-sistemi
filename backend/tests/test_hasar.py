@@ -194,8 +194,9 @@ def test_boyasiz_degisensiz_bayraklari():
 
 
 def test_kaporta_disi_kalemler_digere_girmez():
-    a = {"degisen_parcalar": ["motor yağı", "aküsü", "lastikler", "sileceler", "tramer", "triger", "direkler"],
-         "lokal_boyali_parcalar": ["bel altı"], "boyali_parcalar": ["komple boya", "sol taraf", "podye"]}
+    a = {"degisen_parcalar": ["motor yağı", "aküsü", "lastikler", "sileceler", "tramer", "triger", "direkler",
+                              "trigeri seti, bujiler, komple termostat"],
+         "lokal_boyali_parcalar": ["bel altı"], "boyali_parcalar": ["komple boya", "sol taraf", "podye", "diştan komple"]}
     h = hasar.birlestir(None, a)
     assert h["diger"] == ["direkler (değişen)", "komple boya (boyalı)", "sol taraf (boyalı)", "podye (boyalı)",
-                          "bel altı (lokal boyalı)"]
+                          "diştan komple (boyalı)", "bel altı (lokal boyalı)"]
