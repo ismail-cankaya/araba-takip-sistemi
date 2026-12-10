@@ -10,7 +10,6 @@ import "@fontsource/barlow-semi-condensed/500.css";
 import "@fontsource/barlow-semi-condensed/600.css";
 import "@fontsource/barlow-semi-condensed/700.css";
 import "@/styles/globals.css";
-import "@/legacy/legacy.css";
 
 export const metadata: Metadata = {
   title: "Araba Fiyat Takip",

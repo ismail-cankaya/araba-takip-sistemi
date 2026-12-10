@@ -1,5 +1,4 @@
-/* Eski sayfaların stilleri (legacy) Tailwind araç sınıflarının altında kalsın. */
-@layer theme, base, legacy, components, utilities;
+@layer theme, base, components, utilities;
 @import "tailwindcss";
 
 /* Renkler: açık tema varsayılan, koyu tema cihaz ayarından. */
