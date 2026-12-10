@@ -8,7 +8,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.db import get_session
-from app import ai, arac, ozet, pazarlik, rapor, sorular, tercih
+from app import ai, arac, hasar, ozet, pazarlik, rapor, sorular, tercih
 from app import degerleme as dg
 from app.config import ayarlar
 from app.models import (AiYaniti, Arama, AramaIlan, Degerleme, FiyatGoruntusu, Ilan, IlanDetayi,
@@ -76,6 +76,7 @@ def _ozet_alanlari(ilan: Ilan, simdi: datetime, d: Degerleme | None) -> dict:
         takip=ilan.takip, ilgilenmiyorum=ilan.ilgilenmiyorum,
         ilgilenmeme_nedeni=ilan.ilgilenmeme_nedeni, satildi=ilan.satildi,
         adil_deger=d.adil_deger if d else None, sapma_yuzde=d.sapma_yuzde if d else None,
+        hasar=ilan.hasar,
     )
 
 
@@ -88,6 +89,7 @@ def listele(
     ilgilenmiyorum_gizle: bool = True,
     durum: Durum | None = None,
     q: str | None = None,
+    hasar_gizle: bool = True,
     sayfa: int = 1,
     adet: int = 50,
     session: Session = Depends(get_session),
@@ -108,6 +110,12 @@ def listele(
         sorgu = sorgu.where(durum_kosulu(durum, ilk, datetime.now(timezone.utc)))
     if q and q.strip():
         sorgu = sorgu.where(metin_kosulu(q))
+    hasar_tercihi = hasar.tercih_getir(session)
+    gizli = hasar.gizli_idler(session, hasar_tercihi) if hasar_gizle else set()
+    gizlenen = 0
+    if gizli:
+        gizlenen = session.scalar(select(func.count()).select_from(sorgu.where(Ilan.id.in_(gizli)).subquery())) or 0
+        sorgu = sorgu.where(Ilan.id.notin_(gizli))
 
     toplam = session.scalar(select(func.count()).select_from(sorgu.subquery()))
     dusus = (ilk.c.ilk_fiyat - Ilan.son_fiyat) * 1.0 / ilk.c.ilk_fiyat
@@ -135,13 +143,16 @@ def listele(
         satirlar = session.execute(
             sorgu.options(selectinload(Ilan.fiyatlar)).order_by(*sira).offset((max(sayfa, 1) - 1) * adet).limit(adet)
         ).all()
-    return IlanListesi(toplam=toplam or 0, ogeler=ozetle(session, satirlar, kurallar, kisisel))
+    return IlanListesi(toplam=toplam or 0, ogeler=ozetle(session, satirlar, kurallar, kisisel, hasar_tercihi),
+                       hasar_gizlenen=gizlenen)
 
 
-def ozetle(session: Session, satirlar, kurallar=None, kisisel=None) -> list[IlanOzet]:
+def ozetle(session: Session, satirlar, kurallar=None, kisisel=None, hasar_tercihi=None) -> list[IlanOzet]:
     """(Ilan, Degerleme) satırlarını liste öğelerine çevirir (aynı araç sayısı, tercih uyumu dahil)."""
     if kurallar is None:
         kurallar = tercih.ogren(session)
+    if hasar_tercihi is None:
+        hasar_tercihi = hasar.tercih_getir(session)
     detaylar = {x.ilan_id: x.alanlar for x in session.scalars(select(IlanDetayi).where(
         IlanDetayi.ilan_id.in_([i.id for i, _ in satirlar])))}
     simdi = datetime.now(timezone.utc)
@@ -151,7 +162,8 @@ def ozetle(session: Session, satirlar, kurallar=None, kisisel=None) -> list[Ilan
     return [
         IlanOzet(**_ozet_alanlari(i, simdi, d), arac_ilan_sayisi=sayilar.get(i.arac_id, 1),
                  kisisel_puan=kisisel(i, d) if kisisel else None,
-                 uymayan=tercih.uymayanlar(i, kurallar, d.sapma_yuzde if d else None, detaylar.get(i.id)))
+                 uymayan=tercih.uymayanlar(i, kurallar, d.sapma_yuzde if d else None, detaylar.get(i.id)),
+                 hasar_ihlal=hasar.ihlaller(i.hasar, hasar_tercihi))
         for i, d in satirlar]
 
 
@@ -173,6 +185,7 @@ def _detay(session: Session, ilan: Ilan) -> IlanDetay:
     return IlanDetay(
         **_ozet_alanlari(ilan, simdi, d),
         arac_ilan_sayisi=g.ilan_sayisi,
+        hasar_ihlal=hasar.ihlaller(ilan.hasar, hasar.tercih_getir(session)),
         ayni_arac=[AracIlani.model_validate(i, from_attributes=True) for i in kardesler],
         olasi_ayni=[AracIlani.model_validate(i, from_attributes=True) for i in arac.olasi(session, ilan)],
         arac_gun=(simdi - g.ilk_gorulme).days,

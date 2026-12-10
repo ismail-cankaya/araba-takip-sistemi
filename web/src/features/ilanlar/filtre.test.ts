@@ -16,7 +16,7 @@ describe("ilan filtresi URL'de", () => {
 
   it("gidiş-dönüş eşit", () => {
     const f = { ...VARSAYILAN_FILTRE, arama_id: 3, durum: "firsat" as const, sadece_takip: true, kaynak: "arabam",
-      siralama: "km" as const, q: "clio izmir", ilgilenmiyorum_gizle: false };
+      siralama: "km" as const, q: "clio izmir", ilgilenmiyorum_gizle: false, hasar_gizle: false };
     expect(filtreyiOku(new URLSearchParams(filtreyiYaz(f)))).toEqual(f);
   });
 
@@ -26,5 +26,11 @@ describe("ilan filtresi URL'de", () => {
     expect(s.get("adet")).toBe("30");
     expect(s.get("q")).toBe("egea");
     expect(s.get("ilgilenmiyorum_gizle")).toBe("true");
+    expect(s.get("hasar_gizle")).toBe("true");
+  });
+
+  it("hasar gizleme yalnızca kapalıyken URL'ye yazılır", () => {
+    expect(filtreyiYaz({ ...VARSAYILAN_FILTRE, hasar_gizle: false })).toBe("hasar_gizle=false");
+    expect(filtreyiOku(new URLSearchParams("")).hasar_gizle).toBe(true);
   });
 });

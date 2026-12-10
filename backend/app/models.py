@@ -80,6 +80,8 @@ class Ilan(Base):
     # "ilgilenmiyorum" derken seçilen neden (tercih.NEDENLER); kararlardan öğrenmek için
     ilgilenmeme_nedeni: Mapped[str | None] = mapped_column(String(20))
     satildi: Mapped[bool] = mapped_column(Boolean, default=False)  # kullanıcı "aradım, satılmış" dedi
+    site_hasar: Mapped[dict | None] = mapped_column(JSONB)  # detay sayfasının boya/değişen bölümü
+    hasar: Mapped[dict | None] = mapped_column(JSONB)  # site + açıklama birleşimi (hasar.birlestir)
 
     fiyatlar: Mapped[list["FiyatGoruntusu"]] = relationship(
         back_populates="ilan",
@@ -188,6 +190,16 @@ class MaliyetAyari(Base):
     """Tek satırlık ayar tablosu: kullanıcının değiştirdiği maliyet varsayımları."""
 
     __tablename__ = "maliyet_ayarlari"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    degerler: Mapped[dict] = mapped_column(JSONB)
+    zaman: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class HasarTercihi(Base):
+    """Tek satırlık ayar tablosu: kullanıcının hasar tercihleri (hasar.VARSAYILAN_TERCIH biçiminde)."""
+
+    __tablename__ = "hasar_tercihi"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     degerler: Mapped[dict] = mapped_column(JSONB)

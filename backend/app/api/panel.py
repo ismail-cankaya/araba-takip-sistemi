@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
+from app import hasar
 from app.api.ilanlar import _ilk_fiyatlar, durum_kosulu, ozetle
 from app.api.taramalar import _cikti
 from app.config import ayarlar
@@ -39,6 +40,10 @@ def panel(session: Session = Depends(get_session)):
     ilk = _ilk_fiyatlar()
     temel = (select(Ilan, Degerleme).join(ilk, ilk.c.ilan_id == Ilan.id)
              .outerjoin(Degerleme, Degerleme.ilan_id == Ilan.id).where(Ilan.ilgilenmiyorum.is_(False)))
+    hasar_tercihi = hasar.tercih_getir(session)
+    gizli = hasar.gizli_idler(session, hasar_tercihi)
+    if gizli:
+        temel = temel.where(Ilan.id.notin_(gizli))
 
     def sayi(durum) -> int:
         return session.scalar(select(func.count()).select_from(
@@ -56,7 +61,8 @@ def panel(session: Session = Depends(get_session)):
                             .order_by(TaramaIsi.planlanan, TaramaIsi.id).limit(1)).first()
     return PanelCikti(
         yeni_sayisi=sayi("yeni"), dusen_sayisi=sayi("dusen"), firsat_sayisi=sayi("firsat"),
-        dusenler=ozetle(session, dusenler), yeniler=ozetle(session, yeniler),
+        dusenler=ozetle(session, dusenler, hasar_tercihi=hasar_tercihi),
+        yeniler=ozetle(session, yeniler, hasar_tercihi=hasar_tercihi),
         aktif_tarama=_cikti(*aktif) if aktif else None,
         sonraki_tarama=_sonraki(session, simdi),
     )

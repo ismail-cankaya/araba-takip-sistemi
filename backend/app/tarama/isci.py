@@ -13,7 +13,7 @@ from typing import Callable, Protocol
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import aciklama, bildirim
+from app import aciklama, bildirim, hasar
 from app.config import ayarlar
 from app.kayit import kayit_sonrasi, sonuclari_birlestir, yakalama_isle
 from app.models import Arama, Ilan, TaramaIsi
@@ -221,6 +221,9 @@ def _detaylar(c: _Is, arama: Arama, birlesik, ta: AramaTaramaAyarlari, baslangic
         c.iptal_kontrol()
         sayfa, _tur = _git_engelsiz(c, url, hedef=("detay",))
         metin = aciklama_bul(site, sayfa.html)
+        site_hasar = hasar.hasar_bul(site, sayfa.html)
+        if site_hasar is not None:
+            hasar.site_kaydet(s, s.get(Ilan, ilan_id), site_hasar, c.o.simdi())
         okunamayan, analiz = is_.aciklama_okunamayan, is_.analiz_edilen
         if metin is None:
             okunamayan += 1

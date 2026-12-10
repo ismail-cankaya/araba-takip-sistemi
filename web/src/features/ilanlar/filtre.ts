@@ -8,10 +8,12 @@ export type IlanFiltresi = {
   siralama: Siralama;
   q: string;
   ilgilenmiyorum_gizle: boolean;
+  hasar_gizle: boolean;
 };
 
 export const VARSAYILAN_FILTRE: IlanFiltresi = {
   arama_id: null, durum: null, sadece_takip: false, kaynak: null, siralama: "yeni", q: "", ilgilenmiyorum_gizle: true,
+  hasar_gizle: true,
 };
 
 const DURUMLAR: IlanDurumu[] = ["yeni", "dusen", "firsat"];
@@ -30,6 +32,7 @@ export function filtreyiOku(p: URLSearchParams): IlanFiltresi {
     siralama: SIRALAMALAR.some(([k]) => k === siralama) ? siralama : "yeni",
     q: p.get("q") ?? "",
     ilgilenmiyorum_gizle: p.get("ilgilenmiyorum_gizle") !== "false",
+    hasar_gizle: p.get("hasar_gizle") !== "false",
   };
 }
 
@@ -43,6 +46,7 @@ export function filtreyiYaz(f: IlanFiltresi): string {
   if (f.siralama !== "yeni") p.set("siralama", f.siralama);
   if (f.q) p.set("q", f.q);
   if (!f.ilgilenmiyorum_gizle) p.set("ilgilenmiyorum_gizle", "false");
+  if (!f.hasar_gizle) p.set("hasar_gizle", "false");
   return p.toString();
 }
 
@@ -50,6 +54,7 @@ export function filtreyiYaz(f: IlanFiltresi): string {
 export function apiSorgusu(f: IlanFiltresi, sayfa: number, adet: number): string {
   const p = new URLSearchParams(filtreyiYaz({ ...f, q: f.q.trim() }));
   p.set("ilgilenmiyorum_gizle", String(f.ilgilenmiyorum_gizle));
+  p.set("hasar_gizle", String(f.hasar_gizle));
   p.set("sayfa", String(sayfa));
   p.set("adet", String(adet));
   return p.toString();

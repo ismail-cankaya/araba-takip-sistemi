@@ -6,6 +6,7 @@ export { Chip, ChipGrubu } from "./Chip";
 export { EmptyState, HataKutusu } from "./EmptyState";
 export { Foto } from "./Foto";
 export { Checkbox, Field, Input, Select, Textarea } from "./Field";
+export { HasarSatiri } from "./HasarSatiri";
 export { IconButton } from "./IconButton";
 export { PiyasaGostergesi } from "./PiyasaGostergesi";
 export { PiyasaRozeti } from "./PiyasaRozeti";

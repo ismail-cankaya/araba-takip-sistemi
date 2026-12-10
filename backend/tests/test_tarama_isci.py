@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select
 
 from app import aciklama, bildirim, kayit
-from app.models import Arama, IlanDetayi, TaramaIsi, Yakalama
+from app.models import Arama, Ilan, IlanDetayi, TaramaIsi, Yakalama
 from app.tarama import isci
 from app.tarama.ayarlar import GenelTaramaAyarlari, genel_yaz, oturum_oku, oturum_yaz
 from app.tarama.isci import Ortam, SayfaBilgisi
@@ -367,3 +367,30 @@ def test_tanınmayan_liste_sayfasi_hata(session, bildirimler):
     t = SahteTarayici({LISTE_URL: [{"sayfa": SayfaBilgisi(LISTE_URL, "arabam", "", "<html></html>")}]})
     i = calistir(session, ortam(session, t), is_yap(session, a))
     assert (i.durum, i.sebep) == ("hata", "Sayfa tanınmadı: sonuç listesi bulunamadı")
+
+
+HASAR_HTML = (Path(__file__).parent / "ornekler_tarama" / "arabam_hasar.html").read_text(encoding="utf-8")
+
+
+def test_detayli_hasar_bolumunu_saklar(session, bildirimler, ollama):
+    dokumanlar = [arabam_lpg(1)]
+    url = "https://www.arabam.com" + dokumanlar[0]["Url"]
+    t = SahteTarayici({LISTE_URL: [liste(LISTE_URL, dokumanlar, toplam_sayfa=1)],
+                       url: [{"sayfa": SayfaBilgisi(url, "Renault", "", HASAR_HTML)}]})
+    a = arama_yap(session, azami_sayfa=1)
+    i = calistir(session, ortam(session, t), is_yap(session, a, mod="detayli"))
+    ilan = session.scalar(select(Ilan))
+    assert i.durum == "bitti" and ilan.site_hasar["parcalar"]["kaput"] == "degisen"
+    assert ilan.hasar["kaynaklar"] == ["site", "aciklama"]
+
+
+def test_aciklama_okunamasa_da_hasar_saklanir(session, bildirimler, ollama):
+    dokumanlar = [arabam_lpg(1)]
+    url = "https://www.arabam.com" + dokumanlar[0]["Url"]
+    yalniz_hasar = HASAR_HTML.replace('id="tab-description" class="tab-description"', 'id="baska"')
+    t = SahteTarayici({LISTE_URL: [liste(LISTE_URL, dokumanlar, toplam_sayfa=1)],
+                       url: [{"sayfa": SayfaBilgisi(url, "Renault", "", yalniz_hasar)}]})
+    a = arama_yap(session, azami_sayfa=1)
+    i = calistir(session, ortam(session, t), is_yap(session, a, mod="detayli"))
+    ilan = session.scalar(select(Ilan))
+    assert i.aciklama_okunamayan == 1 and ilan.hasar["kaynaklar"] == ["site"]

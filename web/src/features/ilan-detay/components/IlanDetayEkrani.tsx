@@ -6,6 +6,7 @@ import { Badge, Card, EmptyState, HataKutusu, Plaka, Skeleton, Tabs } from "@/sh
 import { useIlanDetay } from "../hooks";
 import { AciklamaBulgulari } from "./AciklamaBulgulari";
 import { AyniAracBolumu } from "./AyniAracBolumu";
+import { HasarBolumu } from "./HasarBolumu";
 import { EylemCubugu, Eylemler } from "./EylemCubugu";
 import { FiyatBlogu } from "./FiyatBlogu";
 import { FiyatGecmisi } from "./FiyatGecmisi";
@@ -65,6 +66,7 @@ export function IlanDetayEkrani({ id }: { id: number }) {
         <div role="tabpanel" aria-labelledby={`sekme-${sekme}`} className="flex flex-col gap-4">
           {sekme === "ozet" && (
             <>
+              <HasarBolumu hasar={ilan.hasar} ihlal={ilan.hasar_ihlal} />
               <AciklamaBulgulari ilan={ilan} />
               <PiyasaDegeri ilan={ilan} />
               <SaticiSorulari id={ilan.id} />

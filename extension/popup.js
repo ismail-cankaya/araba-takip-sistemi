@@ -41,7 +41,7 @@ async function aciklamaModu(sekme, kaynak) {
     return;
   }
   goster("ozet", result.ozet, "soluk");
-  okunan = { mod: "aciklama", govde: { kaynak, sayfa_url: sekme.url, metin: result.metin } };
+  okunan = { mod: "aciklama", govde: { kaynak, sayfa_url: sekme.url, metin: result.metin, hasar_html: result.hasar_html } };
   $("kaydet").disabled = false;
 }
 
@@ -52,6 +52,10 @@ async function aciklamaGonder(api) {
   });
   const s = await r.json();
   if (!r.ok) throw new Error(typeof s.detail === "string" ? s.detail : JSON.stringify(s.detail));
+  if (s.durum === "hasar") {
+    goster("sonuc", "Boya/değişen bölümü kaydedildi.", "tamam");
+    return;
+  }
   const not = s.durum === "tamam" ? "" : " (yerel model çalışmadı, yalnızca kural sonucu; tekrar deneyebilirsiniz)";
   goster("sonuc", aciklamaOzeti(s.alanlar) + not, s.durum === "tamam" ? "tamam" : "hata");
 }

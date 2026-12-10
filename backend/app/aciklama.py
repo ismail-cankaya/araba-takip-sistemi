@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 import httpx
 from sqlalchemy.orm import Session
 
+from app import hasar
 from app.config import ayarlar
 from app.models import Ilan, IlanDetayi
 
@@ -71,7 +72,7 @@ def kural_cikar(metin: str) -> dict:
     elif _ara(r"ağır hasar kay[ıi]tl[ıi]|ağır hasarl[ıi]", t):
         a["agir_hasar"] = True
 
-    if _ara(r"hatas[ıi]z", t):
+    if _ara(r"(?<!motor )(?<!şanzıman )(?<!mekanik )(?<!mekanik olarak )(?<!motoru )hatas[ıi]z", t):
         a["boyali_parcalar"] = a["lokal_boyali_parcalar"] = a["degisen_parcalar"] = []
     if _ara(r"boyas[ıi]z", t):
         a["boyali_parcalar"] = a["lokal_boyali_parcalar"] = []
@@ -205,4 +206,5 @@ def analiz_et(session: Session, ilan: Ilan, metin: str, simdi: datetime | None =
         session.add(d)
     d.metin_ozeti, d.alanlar, d.kaynak, d.durum, d.hata, d.zaman = ozet, alanlar, kaynak, durum, hata, simdi
     session.flush()
+    hasar.guncelle(session, session.get(Ilan, ilan_id))
     return d
