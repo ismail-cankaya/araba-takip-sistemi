@@ -339,7 +339,17 @@ def test_api_liste_arac_ilan_sayisi(session, istemci):
     assert sayilar == {e.id: 2, y.id: 2, t.id: 1}
 
 
-def test_api_pazarlik_arac_gecmisi(session, istemci):
+def test_api_pazarlik_arac_gecmisi(session, istemci, monkeypatch):
+    from datetime import datetime
+
+    from app.api import ilanlar
+
+    class SabitSaat(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return SIMDI
+
+    monkeypatch.setattr(ilanlar, "datetime", SabitSaat)  # gün sayısı gerçek saate bağlı kalmasın
     eski_ilan(session, ilk=SIMDI - timedelta(days=70), gorulme=SIMDI - timedelta(days=10))
     y = yeni_ilan(session)
     arac.eslestir(session, y)

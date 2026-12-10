@@ -230,6 +230,22 @@ class TaramaIsiCikti(BaseModel):
     aciklama_okunamayan: int
 
 
+class SonrakiTarama(BaseModel):
+    arama_adi: str
+    zaman: datetime
+    mod: str
+
+
+class PanelCikti(BaseModel):
+    yeni_sayisi: int
+    dusen_sayisi: int
+    firsat_sayisi: int
+    dusenler: list[IlanOzet]
+    yeniler: list[IlanOzet]
+    aktif_tarama: TaramaIsiCikti | None
+    sonraki_tarama: SonrakiTarama | None
+
+
 class ElleTaramaGirdi(BaseModel):
     arama_id: int
     mod: Literal["hizli", "detayli"]

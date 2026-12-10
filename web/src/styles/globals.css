@@ -1,0 +1,107 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss";
+
+/* Renkler: açık tema varsayılan, koyu tema cihaz ayarından. */
+:root {
+  --zemin: #eceff1;
+  --kart: #ffffff;
+  --yazi: #1c2630;
+  --soluk: #5e6b78;
+  --cizgi: #d9dee3;
+  --sinyal: #ffc21a;
+  --sinyal-yazi: #3d2e00;
+  --dusus: #11865a;
+  --dusus-zemin: #ddf3e8;
+  --plaka: #1747a6;
+  --turuncu: #b25e09;
+  --turuncu-zemin: #fcebd7;
+  --kirmizi: #c0362c;
+  --ray: #e3e7eb;
+  --ucuz-bolge: #c7ead8;
+  --golge: 0 1px 2px rgb(28 38 48 / 0.06), 0 1px 1px rgb(28 38 48 / 0.04);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --zemin: #11171d;
+    --kart: #1a222a;
+    --yazi: #e6ebef;
+    --soluk: #93a1ae;
+    --cizgi: #2a3540;
+    --dusus: #3cc48b;
+    --dusus-zemin: #17372b;
+    --plaka: #6e9bff;
+    --turuncu: #f0a050;
+    --turuncu-zemin: #3a2a17;
+    --kirmizi: #ef6b60;
+    --ray: #2a3540;
+    --ucuz-bolge: #1f4a37;
+    --golge: 0 1px 2px rgb(0 0 0 / 0.3);
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-zemin: var(--zemin);
+  --color-kart: var(--kart);
+  --color-yazi: var(--yazi);
+  --color-soluk: var(--soluk);
+  --color-cizgi: var(--cizgi);
+  --color-sinyal: var(--sinyal);
+  --color-sinyal-yazi: var(--sinyal-yazi);
+  --color-dusus: var(--dusus);
+  --color-dusus-zemin: var(--dusus-zemin);
+  --color-plaka: var(--plaka);
+  --color-turuncu: var(--turuncu);
+  --color-turuncu-zemin: var(--turuncu-zemin);
+  --color-kirmizi: var(--kirmizi);
+  --color-ray: var(--ray);
+  --color-ucuz-bolge: var(--ucuz-bolge);
+  --font-govde: "Barlow", ui-sans-serif, system-ui, sans-serif;
+  --font-baslik: "Barlow Semi Condensed", "Barlow", ui-sans-serif, system-ui, sans-serif;
+  --radius-kart: 16px;
+  --radius-foto: 10px;
+  --radius-dugme: 12px;
+  --shadow-kart: var(--golge);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    background: var(--zemin);
+    color: var(--yazi);
+    font-family: var(--font-govde);
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  :focus-visible {
+    outline: 2px solid var(--plaka);
+    outline-offset: 2px;
+  }
+  .rakam {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Alt sayfa: yalnızca açılınca (kullanıcı eylemine yanıt). */
+@keyframes sheet-yukari {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@keyframes sheet-belir {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.sheet-panel { animation: sheet-yukari 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.sheet-arka { animation: sheet-belir 180ms ease-out; }

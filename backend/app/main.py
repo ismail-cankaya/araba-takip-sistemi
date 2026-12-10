@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import zamanlayici
-from app.api import aciklamalar, aramalar, ilanlar, maliyet, meta, ozetler, piyasa, push, taramalar, tercihler, yakalamalar
+from app.api import aciklamalar, aramalar, ilanlar, maliyet, meta, ozetler, panel, piyasa, push, taramalar, tercihler, yakalamalar
 from app.config import ayarlar
 
 logging.basicConfig(level=logging.INFO)
@@ -36,5 +36,5 @@ app.add_middleware(
     allow_headers=["*"],
 )
 for r in (aciklamalar.router, aramalar.router, ilanlar.router, yakalamalar.router, meta.router, piyasa.router,
-          maliyet.router, piyasa.satici_router, push.router, ozetler.router, tercihler.router, taramalar.router):
+          maliyet.router, piyasa.satici_router, push.router, ozetler.router, panel.router, tercihler.router, taramalar.router):
     app.include_router(r)
