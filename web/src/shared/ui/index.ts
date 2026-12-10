@@ -8,6 +8,7 @@ export { Foto } from "./Foto";
 export { Checkbox, Field, Input, Select, Textarea } from "./Field";
 export { IconButton } from "./IconButton";
 export { PiyasaGostergesi } from "./PiyasaGostergesi";
+export { PiyasaRozeti } from "./PiyasaRozeti";
 export { Plaka } from "./Plaka";
 export { Progress } from "./Progress";
 export { Sheet } from "./Sheet";

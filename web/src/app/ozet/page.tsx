@@ -1,5 +1,5 @@
-import OzetSayfasi from "@/legacy/components/OzetSayfasi";
+import { OzetEkrani } from "@/features/ozet";
 
 export default function Sayfa() {
-  return <OzetSayfasi />;
+  return <OzetEkrani />;
 }

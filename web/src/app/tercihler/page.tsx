@@ -1,5 +1,5 @@
-import TercihlerSayfasi from "@/legacy/components/TercihlerSayfasi";
+import { TercihlerEkrani } from "@/features/tercihler";
 
 export default function Sayfa() {
-  return <TercihlerSayfasi />;
+  return <TercihlerEkrani />;
 }

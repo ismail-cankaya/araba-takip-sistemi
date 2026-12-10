@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import SwKayit from "@/legacy/components/SwKayit";
+import { SwKayit } from "@/features/kayitlar";
 import { AktifTaramaDurumu } from "@/features/taramalar";
 import { SorguSaglayici } from "@/shared/api/sorgu";
 import { AppShell } from "@/shared/layout/AppShell";

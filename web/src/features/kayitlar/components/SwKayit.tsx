@@ -2,7 +2,8 @@
 
 import { useEffect } from "react";
 
-export default function SwKayit() {
+/** Bildirimler ve ana ekrana ekleme için service worker kaydı. */
+export function SwKayit() {
   useEffect(() => {
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
   }, []);

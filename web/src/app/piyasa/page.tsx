@@ -1,9 +1,10 @@
-import PiyasaSayfasi from "@/legacy/components/PiyasaSayfasi";
+import { Suspense } from "react";
+import { PiyasaEkrani } from "@/features/piyasa";
 
-type Parametreler = { [k: string]: string | string[] | undefined };
-
-export default async function Sayfa({ searchParams }: { searchParams: Promise<Parametreler> }) {
-  const p = await searchParams;
-  const model = Array.isArray(p.model) ? p.model[0] : p.model;
-  return <PiyasaSayfasi baslangic={model ?? ""} />;
+export default function Sayfa() {
+  return (
+    <Suspense>
+      <PiyasaEkrani />
+    </Suspense>
+  );
 }

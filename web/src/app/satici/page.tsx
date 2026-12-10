@@ -1,5 +1,5 @@
-import SaticiSayfasi from "@/legacy/components/SaticiSayfasi";
+import { SaticiEkrani } from "@/features/satici";
 
 export default function Sayfa() {
-  return <SaticiSayfasi />;
+  return <SaticiEkrani />;
 }
