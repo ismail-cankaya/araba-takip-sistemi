@@ -66,3 +66,13 @@ export function hasarOzetMetni(h: HasarOzeti | null, ihlal: string[]): HasarOzet
   if (p.length === 0) return { ton: "yok", parcalar: [{ metin: "Boya/değişen belirtilmemiş", kirmizi: false }] };
   return { ton: "var", parcalar: p };
 }
+
+export type ParcaKurali = "farketmez" | "degisen" | "boya";
+export type HasarTercihi = {
+  parcalar: Partial<Record<string, ParcaKurali>>;
+  en_cok_degisen: number | null;
+  en_cok_boyali: number | null;
+  tramer_ust: number | null;
+  agir_hasar: boolean;
+  eylem: "isaretle" | "gizle";
+};
