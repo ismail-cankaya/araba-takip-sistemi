@@ -35,6 +35,18 @@ function BosDurum({ filtre, sifirla }: { filtre: IlanFiltresi; sifirla: () => vo
   );
 }
 
+/** Hasar tercihi "gizle" iken listeden çıkarılan ilan sayısı ve bir kerelik gösterme. */
+export function HasarGizlenenNotu({ sayi: adet, goster }: { sayi: number; goster: () => void }) {
+  if (adet <= 0) return null;
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 text-sm text-soluk">
+      <span>{sayi(adet)} ilan hasar tercihiniz nedeniyle gizlendi</span>
+      <button type="button" onClick={goster} className="font-medium text-yazi underline underline-offset-2">Göster</button>
+      <Link href="/ayarlar#hasar-tercihleri" className="underline underline-offset-2">Tercihler</Link>
+    </p>
+  );
+}
+
 export function IlanlarEkrani() {
   const router = useRouter();
   const pathname = usePathname();
@@ -50,6 +62,7 @@ export function IlanlarEkrani() {
 
   const ilanlar = sorgu.data?.pages.flatMap((s) => s.ogeler) ?? [];
   const toplam = sorgu.data?.pages[0]?.toplam;
+  const gizlenen = sorgu.data?.pages[0]?.hasar_gizlenen ?? 0;
   const kisiselVar = ilanlar.some((i) => i.kisisel_puan != null);
 
   return (
@@ -59,6 +72,14 @@ export function IlanlarEkrani() {
         {toplam != null && <span className="rakam text-soluk">{sayi(toplam)} ilan</span>}
       </header>
       <IlanFiltreleri filtre={filtre} degistir={degistir} kisiselVar={kisiselVar} gorunum={gorunum} setGorunum={setGorunum} />
+      <HasarGizlenenNotu sayi={gizlenen} goster={() => degistir({ hasar_gizle: false })} />
+      {!filtre.hasar_gizle && (
+        <p className="text-sm text-soluk">
+          Hasar tercihinize uymayan ilanlar da gösteriliyor.{" "}
+          <button type="button" onClick={() => degistir({ hasar_gizle: true })}
+                  className="font-medium text-yazi underline underline-offset-2">Yeniden gizle</button>
+        </p>
+      )}
       {sorgu.isPending ? <Yukleniyor /> : sorgu.isError ? (
         <HataKutusu hata={sorgu.error} />
       ) : ilanlar.length === 0 ? (

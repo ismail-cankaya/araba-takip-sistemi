@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { km, tl } from "@/shared/lib/bicim";
 import { cn } from "@/shared/lib/cn";
-import { Badge, Card, Foto, PiyasaGostergesi, Plaka } from "@/shared/ui";
+import { Badge, Card, Foto, HasarSatiri, PiyasaGostergesi, Plaka } from "@/shared/ui";
 import type { IlanOzet } from "../types";
 import { IlgilenmiyorumMenusu } from "./IlgilenmiyorumMenusu";
 import { TakipDugmesi } from "./TakipDugmesi";
@@ -55,6 +55,7 @@ export function IlanKarti({ ilan, kompakt }: { ilan: IlanOzet; kompakt?: boolean
       </div>
       <FiyatSatiri ilan={ilan} />
       <PiyasaGostergesi sapma={ilan.sapma_yuzde} adil={ilan.adil_deger} kucuk />
+      <HasarSatiri hasar={ilan.hasar} ihlal={ilan.hasar_ihlal} />
       {(ilan.uymayan.length > 0 || ilan.arac_ilan_sayisi > 1 || ilan.kisisel_puan != null) && (
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
           {ilan.uymayan.length > 0 && (

@@ -1,9 +1,12 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { yeniSorguIstemcisi } from "@/shared/api/sorgu";
+import { ornekHasar } from "@/test/hasar";
+import { HasarGizlenenNotu } from "./components/IlanlarEkrani";
 import { IlanKarti } from "./components/IlanKarti";
+import { IlanTablosu } from "./components/IlanTablosu";
 import type { IlanOzet } from "./types";
 
 export const ornekIlan = (d: Partial<IlanOzet> = {}): IlanOzet => ({
@@ -13,7 +16,7 @@ export const ornekIlan = (d: Partial<IlanOzet> = {}): IlanOzet => ({
   dusus_yuzde: null, il: "Mersin", ilce: null, satici_tipi: null, resim_url: null, ilan_tarihi: null,
   ilk_gorulme: "2026-12-09T08:00:00Z", son_gorulme: "2026-12-10T08:00:00Z", gun: 1, yeni: false, takip: false,
   ilgilenmiyorum: false, adil_deger: null, sapma_yuzde: null, arac_ilan_sayisi: 1, ilgilenmeme_nedeni: null,
-  satildi: false, kisisel_puan: null, uymayan: [], ...d,
+  satildi: false, kisisel_puan: null, uymayan: [], hasar: null, hasar_ihlal: [], ...d,
 });
 
 const sar = (c: ReactNode) => render(<QueryClientProvider client={yeniSorguIstemcisi()}>{c}</QueryClientProvider>);
@@ -48,5 +51,39 @@ describe("IlanKarti", () => {
     sar(<IlanKarti ilan={ornekIlan({ sapma_yuzde: -11, adil_deger: 515000 })} />);
     expect(screen.getByRole("link", { name: /Renault Clio/ })).toHaveAttribute("href", "/ilanlar/7");
     expect(screen.getByText("Piyasanın %11 altında")).toBeInTheDocument();
+  });
+});
+
+describe("hasar özeti listede", () => {
+  const hasar = ornekHasar({ parcalar: { kaput: "degisen", tavan: "boyali" } });
+
+  it("kartta hasar satırı ve kırmızı ihlal", () => {
+    sar(<IlanKarti ilan={ornekIlan({ hasar, hasar_ihlal: ["kaput"] })} />);
+    expect(screen.getByText("Kaput değişen")).toHaveClass("text-kirmizi");
+    expect(screen.getByText("1 boyalı")).toBeInTheDocument();
+  });
+
+  it("kartta bilgi yoksa gri yazı", () => {
+    sar(<IlanKarti ilan={ornekIlan()} />);
+    expect(screen.getByText("Hasar bilgisi yok")).toBeInTheDocument();
+  });
+
+  it("tabloda hasar sütunu", () => {
+    sar(<IlanTablosu ilanlar={[ornekIlan({ hasar, hasar_ihlal: [] })]} />);
+    expect(screen.getByRole("columnheader", { name: "Hasar" })).toBeInTheDocument();
+    expect(screen.getByText("1 değişen")).toBeInTheDocument();
+  });
+
+  it("gizlenen ilan notu ve göster düğmesi", () => {
+    let gosterildi = false;
+    render(<HasarGizlenenNotu sayi={3} goster={() => { gosterildi = true; }} />);
+    expect(screen.getByText(/3 ilan hasar tercihiniz nedeniyle gizlendi/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Göster" }));
+    expect(gosterildi).toBe(true);
+  });
+
+  it("gizlenen yoksa not yok", () => {
+    const { container } = render(<HasarGizlenenNotu sayi={0} goster={() => {}} />);
+    expect(container).toBeEmptyDOMElement();
   });
 });

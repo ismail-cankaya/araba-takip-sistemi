@@ -4,7 +4,7 @@ import Link from "next/link";
 import { km, sayi, tl } from "@/shared/lib/bicim";
 import { cn } from "@/shared/lib/cn";
 import { piyasaMetni, piyasaSinifi } from "@/shared/lib/piyasa";
-import { Badge, Foto, Plaka } from "@/shared/ui";
+import { Badge, Foto, HasarSatiri, Plaka } from "@/shared/ui";
 import type { IlanOzet } from "../types";
 import { IlgilenmiyorumMenusu } from "./IlgilenmiyorumMenusu";
 import { yuzde } from "./IlanKarti";
@@ -27,6 +27,7 @@ export function IlanTablosu({ ilanlar }: { ilanlar: IlanOzet[] }) {
             <th className={cn(TH, "text-right")}>Km</th>
             <th className={cn(TH, "text-right")}>Fiyat</th>
             <th className={TH}>Piyasa</th>
+            <th className={TH}>Hasar</th>
             <th className={TH}>İl</th>
             <th className={cn(TH, "text-right")}>Gün</th>
             <th className={TH}><span className="sr-only">İşlemler</span></th>
@@ -60,6 +61,7 @@ export function IlanTablosu({ ilanlar }: { ilanlar: IlanOzet[] }) {
                   ? <span className={cn("font-medium", PIYASA_RENGI[piyasaSinifi(i.sapma_yuzde)])}>{piyasaMetni(i.sapma_yuzde)}</span>
                   : <span className="text-soluk">—</span>}
               </td>
+              <td className="max-w-[260px] px-3"><HasarSatiri hasar={i.hasar} ihlal={i.hasar_ihlal} /></td>
               <td className="px-3">{i.il ?? "—"}</td>
               <td className={cn(SAYI, "px-3")}>{sayi(i.gun)}</td>
               <td className="pr-2">

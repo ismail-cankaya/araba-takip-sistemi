@@ -1,3 +1,5 @@
+import type { HasarOzeti } from "@/shared/lib/hasar";
+
 export type IlanOzet = {
   id: number;
   kaynak: string;
@@ -34,9 +36,11 @@ export type IlanOzet = {
   satildi: boolean;
   kisisel_puan: number | null;
   uymayan: string[];
+  hasar: HasarOzeti | null;
+  hasar_ihlal: string[];
 };
 
-export type IlanListesi = { toplam: number; ogeler: IlanOzet[] };
+export type IlanListesi = { toplam: number; ogeler: IlanOzet[]; hasar_gizlenen: number };
 
 export type Siralama = "yeni" | "fiyat_artan" | "fiyat_azalan" | "km" | "yil" | "dusus" | "firsat" | "kisisel";
 export type IlanDurumu = "yeni" | "dusen" | "firsat";
