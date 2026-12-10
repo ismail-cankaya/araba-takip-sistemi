@@ -49,4 +49,17 @@ describe("hasarOzetMetni", () => {
     expect(tramerMetni(12500)).toBe("12,5 bin TL");
     expect(tramerMetni(1250000)).toBe("1,25 milyon TL");
   });
+
+  it("eşlenemeyen hasar ve çelişki satırda görünür, temiz denmez", () => {
+    const o = hasarOzetMetni(ornekHasar({ diger: ["sağ çamurluk (değişen)"] }), []);
+    expect(o.ton).toBe("var");
+    expect(o.parcalar).toEqual([{ metin: "1 diğer", kirmizi: false }]);
+    const c = hasarOzetMetni(ornekHasar({ boyasiz: true, degisensiz: true, cakismalar: ["Sitede boyalı: Tavan; açıklamada geçmiyor"] }), []);
+    expect(c.ton).toBe("var");
+    expect(c.parcalar).toEqual([
+      { metin: "değişensiz", kirmizi: false },
+      { metin: "boyasız", kirmizi: false },
+      { metin: "site ≠ açıklama", kirmizi: false, uyari: true },
+    ]);
+  });
 });

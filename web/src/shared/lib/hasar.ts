@@ -26,7 +26,7 @@ export const DURUM_ADI: Record<HasarDurumu, string> = {
 };
 export const KAYNAK_ADI: Record<string, string> = { site: "site", aciklama: "açıklama" };
 
-export type HasarParcasi = { metin: string; kirmizi: boolean };
+export type HasarParcasi = { metin: string; kirmizi: boolean; uyari?: boolean };
 export type HasarOzetMetni = { ton: "yok" | "temiz" | "var"; parcalar: HasarParcasi[] };
 
 const ondalik = (n: number) => n.toLocaleString("tr-TR", { maximumFractionDigits: 2 });
@@ -45,7 +45,8 @@ export function durumdakiler(h: HasarOzeti, durum: HasarDurumu): string[] {
 export function hasarOzetMetni(h: HasarOzeti | null, ihlal: string[]): HasarOzetMetni {
   if (!h) return { ton: "yok", parcalar: [{ metin: "Hasar bilgisi yok", kirmizi: false }] };
   const tramerVar = h.tramer != null && h.tramer > 0;
-  if (h.boyasiz && h.degisensiz && !h.agir_hasar && !tramerVar) {
+  const belirsiz = h.diger.length > 0 || h.cakismalar.length > 0;
+  if (h.boyasiz && h.degisensiz && !h.agir_hasar && !tramerVar && !belirsiz) {
     return { ton: "temiz", parcalar: [{ metin: "Boyasız, değişensiz", kirmizi: false }] };
   }
   const p: HasarParcasi[] = [];
@@ -63,6 +64,8 @@ export function hasarOzetMetni(h: HasarOzeti | null, ihlal: string[]): HasarOzet
   if (lokal) p.push({ metin: `${lokal} lokal`, kirmizi: false });
   if (!boyali && !lokal && h.boyasiz) p.push({ metin: "boyasız", kirmizi: false });
   if (tramerVar) p.push({ metin: `${tramerMetni(h.tramer!)} tramer`, kirmizi: ihlal.includes("tramer") });
+  if (h.diger.length) p.push({ metin: `${h.diger.length} diğer`, kirmizi: false });
+  if (h.cakismalar.length) p.push({ metin: "site ≠ açıklama", kirmizi: false, uyari: true });
   if (p.length === 0) return { ton: "yok", parcalar: [{ metin: "Boya/değişen belirtilmemiş", kirmizi: false }] };
   return { ton: "var", parcalar: p };
 }

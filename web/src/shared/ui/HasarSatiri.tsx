@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { cn } from "@/shared/lib/cn";
 import {
   durumdakiler, hasarOzetMetni, KAYNAK_ADI, PARCA_ADI, tramerMetni, type HasarDurumu, type HasarOzeti,
@@ -10,11 +10,23 @@ import {
 const TON = { yok: "text-soluk", temiz: "text-dusus", var: "text-yazi" };
 const KATEGORILER: [HasarDurumu, string][] = [["degisen", "Değişen"], ["boyali", "Boyalı"], ["lokal", "Lokal boyalı"]];
 
-function Ayrinti({ hasar: h, ihlal, id }: { hasar: HasarOzeti; ihlal: string[]; id: string }) {
+const GENISLIK = 288;
+const TAHMINI_YUKSEKLIK = 260;
+
+/** Kutu sabit konumda açılır: tablonun taşma kırpmasına takılmaz; altta yer yoksa yukarı açılır. */
+function konum(d: DOMRect | undefined): CSSProperties {
+  if (!d) return { position: "fixed" };
+  const left = Math.max(8, Math.min(d.left, window.innerWidth - GENISLIK - 8));
+  return d.bottom + TAHMINI_YUKSEKLIK > window.innerHeight && d.top > TAHMINI_YUKSEKLIK
+    ? { position: "fixed", left, bottom: window.innerHeight - d.top }
+    : { position: "fixed", left, top: d.bottom };
+}
+
+function Ayrinti({ hasar: h, ihlal, id, stil }: { hasar: HasarOzeti; ihlal: string[]; id: string; stil: CSSProperties }) {
   const satirlar = KATEGORILER.map(([d, ad]) => [ad, durumdakiler(h, d)] as const).filter(([, l]) => l.length);
   return (
-    <div id={id} role="region" aria-label="Hasar ayrıntısı"
-         className="absolute top-full left-0 z-20 mt-1 w-72 max-w-[80vw] rounded-kart border border-cizgi bg-kart p-3 text-left text-sm shadow-lg">
+    <div id={id} role="region" aria-label="Hasar ayrıntısı" style={stil}
+         className="z-30 w-72 max-w-[80vw] rounded-kart border border-cizgi bg-kart p-3 text-left text-sm shadow-lg">
       <ul className="flex flex-col gap-1">
         {satirlar.map(([ad, liste]) => (
           <li key={ad}>
@@ -58,26 +70,38 @@ function Ayrinti({ hasar: h, ihlal, id }: { hasar: HasarOzeti; ihlal: string[]; 
 export function HasarSatiri({ hasar, ihlal, className }: { hasar: HasarOzeti | null; ihlal: string[]; className?: string }) {
   const [uzerinde, setUzerinde] = useState(false);
   const [sabit, setSabit] = useState(false);
+  const [stil, setStil] = useState<CSSProperties>({ position: "fixed" });
+  const dugme = useRef<HTMLButtonElement>(null);
   const id = useId();
+  const acik = uzerinde || sabit;
+  useLayoutEffect(() => {
+    if (acik) setStil(konum(dugme.current?.getBoundingClientRect()));
+  }, [acik]);
+  useEffect(() => {
+    if (!acik) return;
+    const kapat = () => { setUzerinde(false); setSabit(false); };  // sabit konumlu kutu sayfayla kaymaz
+    window.addEventListener("scroll", kapat, true);
+    window.addEventListener("resize", kapat);
+    return () => { window.removeEventListener("scroll", kapat, true); window.removeEventListener("resize", kapat); };
+  }, [acik]);
   const ozet = hasarOzetMetni(hasar, ihlal);
   const parcalar = ozet.parcalar.map((p, n) => (
-    <span key={p.metin} className={cn(p.kirmizi && "font-semibold text-kirmizi")}>
+    <span key={p.metin} className={cn(p.kirmizi && "font-semibold text-kirmizi", p.uyari && "text-turuncu")}>
       {n > 0 && <span className="text-soluk" aria-hidden> · </span>}{p.metin}
     </span>
   ));
   if (!hasar) return <p className={cn("text-xs", TON.yok, className)}>{parcalar}</p>;
-  const acik = uzerinde || sabit;
   return (
-    <div className={cn("relative z-10 w-fit max-w-full", className)}
+    <div className={cn("relative w-fit max-w-full", acik ? "z-30" : "z-10", className)}
          onMouseEnter={() => setUzerinde(true)} onMouseLeave={() => setUzerinde(false)}
          onKeyDown={(e) => { if (e.key === "Escape") { setSabit(false); setUzerinde(false); } }}>
-      <button type="button" aria-label={`Hasar ayrıntısı: ${ozet.parcalar.map((p) => p.metin).join(", ")}`}
+      <button ref={dugme} type="button" aria-label={`Hasar ayrıntısı: ${ozet.parcalar.map((p) => p.metin).join(", ")}`}
               aria-expanded={acik} aria-controls={acik ? id : undefined} onClick={() => setSabit((s) => !s)}
               className={cn("flex items-center gap-1 text-left text-xs", TON[ozet.ton])}>
         <span>{parcalar}</span>
         <ChevronDown className={cn("size-3.5 shrink-0 text-soluk transition-transform", acik && "rotate-180")} aria-hidden />
       </button>
-      {acik && <Ayrinti hasar={hasar} ihlal={ihlal} id={id} />}
+      {acik && <Ayrinti hasar={hasar} ihlal={ihlal} id={id} stil={stil} />}
     </div>
   );
 }

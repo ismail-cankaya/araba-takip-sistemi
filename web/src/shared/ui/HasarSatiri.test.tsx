@@ -46,4 +46,20 @@ describe("HasarSatiri", () => {
     expect(screen.getByText("Hasar bilgisi yok")).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
+
+  it("açıkken öne çıkar, sabit konumlu açılır ve kaydırınca kapanır", () => {
+    render(<HasarSatiri hasar={h} ihlal={[]} />);
+    const dugme = screen.getByRole("button", { name: /Hasar ayrıntısı/ });
+    expect(dugme.parentElement).toHaveClass("z-10");
+    fireEvent.click(dugme);
+    expect(dugme.parentElement).toHaveClass("z-30");
+    expect(screen.getByRole("region", { name: "Hasar ayrıntısı" })).toHaveStyle({ position: "fixed" });
+    fireEvent.scroll(window);
+    expect(screen.queryByRole("region", { name: "Hasar ayrıntısı" })).not.toBeInTheDocument();
+  });
+
+  it("çelişki satırda turuncu", () => {
+    render(<HasarSatiri hasar={h} ihlal={[]} />);
+    expect(screen.getByText("site ≠ açıklama")).toHaveClass("text-turuncu");
+  });
 });
