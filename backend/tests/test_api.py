@@ -278,3 +278,5 @@ def test_ilan_metin_aramasi(istemci, session):
     assert len(istemci.get("/api/ilanlar?q=clio").json()["ogeler"]) == 2
     assert [i["id"] for i in istemci.get("/api/ilanlar?q=EGEA").json()["ogeler"]] == [sabit.id]
     assert [i["id"] for i in istemci.get("/api/ilanlar?q= 3 ").json()["ogeler"]] == [sabit.id]
+    for joker in ("%25", "_", "%25_"):
+        assert istemci.get(f"/api/ilanlar?q={joker}").json()["toplam"] == 0, joker

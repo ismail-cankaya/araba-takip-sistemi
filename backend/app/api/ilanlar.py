@@ -42,9 +42,10 @@ def _sade(ifade):
 def metin_kosulu(q: str):
     """Model adı, il, ilçe içinde geçen metin (Türkçe harf ve büyük/küçük duyarsız) ya da ilan no."""
     q = q.strip()
-    desen = f"%{q.translate(str.maketrans(_TR_HARF, _TR_SADE)).lower()}%"
-    return or_(_sade(Ilan.model_adi).like(desen), _sade(func.coalesce(Ilan.il, "")).like(desen),
-               _sade(func.coalesce(Ilan.ilce, "")).like(desen), Ilan.kaynak_ilan_no == q)
+    sade = q.translate(str.maketrans(_TR_HARF, _TR_SADE)).lower()
+    desen = "%" + sade.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"  # % ve _ harfiyen aranır
+    return or_(_sade(Ilan.model_adi).like(desen, escape="\\"), _sade(func.coalesce(Ilan.il, "")).like(desen, escape="\\"),
+               _sade(func.coalesce(Ilan.ilce, "")).like(desen, escape="\\"), Ilan.kaynak_ilan_no == q)
 
 
 def _ilk_fiyatlar():

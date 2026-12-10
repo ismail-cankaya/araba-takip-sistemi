@@ -6,7 +6,7 @@ import { cn } from "@/shared/lib/cn";
 import { Bolum, Card, EmptyState, HataKutusu, Skeleton } from "@/shared/ui";
 import { egilimMetni } from "../egilim";
 import { useModeller, usePiyasa } from "../hooks";
-import { modelAnahtari, type PiyasaOzeti } from "../types";
+import { etkinModel, type PiyasaOzeti } from "../types";
 import { ModelSecimi } from "./ModelSecimi";
 import { DagilimGrafigi, HaftalikGrafik } from "./PiyasaGrafikleri";
 
@@ -38,8 +38,7 @@ export function PiyasaEkrani() {
   const router = useRouter();
   const params = useSearchParams();
   const modeller = useModeller();
-  const ilk = modeller.data?.[0];
-  const etkin = params.get("model") || (ilk ? modelAnahtari(ilk) : "");
+  const etkin = etkinModel(params.get("model"), modeller.data);
   const piyasa = usePiyasa(etkin);
   const p = piyasa.data;
 

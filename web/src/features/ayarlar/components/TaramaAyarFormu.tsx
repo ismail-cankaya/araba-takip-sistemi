@@ -31,7 +31,10 @@ function Sayi({ etiket, deger, degisti, ipucu, adim = 1 }: { etiket: string; deg
 function Form({ ilk }: { ilk: GenelTaramaAyarlari }) {
   const [a, setA] = useState(ilk);
   const kaydet = useTaramaAyarlariKaydet();
-  const g = (d: Partial<GenelTaramaAyarlari>) => setA((s) => ({ ...s, ...d }));
+  const g = (d: Partial<GenelTaramaAyarlari>) => {
+    setA((s) => ({ ...s, ...d }));
+    if (kaydet.isSuccess) kaydet.reset();  // "Kaydedildi." yalnızca kaydedilen hâli anlatsın
+  };
   const sessizKapali = a.sessiz_baslangic === a.sessiz_bitis;
   return (
     <form onSubmit={(e) => { e.preventDefault(); kaydet.mutate(a); }}>

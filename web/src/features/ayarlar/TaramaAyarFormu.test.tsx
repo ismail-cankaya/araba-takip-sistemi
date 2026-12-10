@@ -32,6 +32,15 @@ describe("TaramaAyarFormu", () => {
     expect(await screen.findByText("Kaydedildi.")).toBeInTheDocument();
   });
 
+  it("kaydettikten sonra değişiklik yapılınca Kaydedildi yazısını kaldırır", async () => {
+    render(<QueryClientProvider client={yeniSorguIstemcisi()}><TaramaAyarFormu /></QueryClientProvider>);
+    const alan = await screen.findByLabelText("Site başına günlük sayfa sınırı");
+    await userEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+    expect(await screen.findByText("Kaydedildi.")).toBeInTheDocument();
+    await userEvent.type(alan, "5");
+    expect(screen.queryByText("Kaydedildi.")).not.toBeInTheDocument();
+  });
+
   it("sessiz saatler eşitse kapalı der", async () => {
     render(<QueryClientProvider client={yeniSorguIstemcisi()}><TaramaAyarFormu /></QueryClientProvider>);
     const bitis = await screen.findByLabelText("Sessiz saat bitişi");
