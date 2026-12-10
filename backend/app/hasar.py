@@ -9,6 +9,7 @@ import re
 from datetime import datetime, timezone
 
 from selectolax.lexbor import LexborHTMLParser as HTMLParser
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import HasarTercihi, Ilan, IlanDetayi
@@ -238,3 +239,11 @@ def tercih_kaydet(session: Session, t: dict) -> dict:
         session.add(HasarTercihi(id=1, degerler=degerler, zaman=datetime.now(timezone.utc)))
     session.flush()
     return tercih_getir(session)
+
+
+def gizli_idler(session: Session, tercih: dict) -> set[int]:
+    """"Gizle" seçiliyse tercihe uymayan ilanlar; takipteki ve hasar bilgisi olmayan ilan hiç gizlenmez."""
+    if tercih.get("eylem") != "gizle":
+        return set()
+    satirlar = session.execute(select(Ilan.id, Ilan.hasar).where(Ilan.hasar.is_not(None), Ilan.takip.is_(False)))
+    return {i for i, h in satirlar if ihlaller(h, tercih)}

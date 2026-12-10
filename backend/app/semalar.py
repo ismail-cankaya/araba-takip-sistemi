@@ -120,6 +120,8 @@ class IlanOzet(BaseModel):
     satildi: bool = False
     kisisel_puan: int | None = None  # takip/red kararlarına göre 0-100
     uymayan: list[str] = []  # öğrenilen tercihlere uymayan yönler
+    hasar: dict | None = None  # site + açıklama birleşik boya/değişen (hasar.birlestir)
+    hasar_ihlal: list[str] = []  # hasar tercihine uymayan parçalar / kurallar
 
 
 class DegerlemeBilgi(BaseModel):
@@ -151,6 +153,7 @@ class AciklamaCikti(AciklamaBilgi):
 class IlanListesi(BaseModel):
     toplam: int
     ogeler: list[IlanOzet]
+    hasar_gizlenen: int = 0  # hasar tercihi nedeniyle gizlenen (diğer filtrelere uyan) ilan sayısı
 
 
 class FiyatNoktasi(BaseModel):
