@@ -78,7 +78,7 @@ export function PanelEkrani() {
                             aciklama="Takip ettiğiniz aramalarda fiyat düştüğünde burada en çok düşenler görünür." />
               ) : (
                 <ul className="flex flex-col gap-3">
-                  {sorgu.data.dusenler.map((i) => <li key={i.id}><IlanKarti ilan={i} /></li>)}
+                  {sorgu.data.dusenler.map((i) => <li key={i.id}><IlanKarti ilan={i} liste="durum=dusen" /></li>)}
                 </ul>
               )}
             </section>

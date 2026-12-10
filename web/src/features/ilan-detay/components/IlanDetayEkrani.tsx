@@ -1,15 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ozellikSatiri } from "@/features/ilanlar";
 import { Badge, Card, EmptyState, HataKutusu, Plaka, Skeleton, Tabs } from "@/shared/ui";
 import { useIlanDetay } from "../hooks";
+import { useKomsuIlanlar } from "../komsular";
 import { AciklamaBulgulari } from "./AciklamaBulgulari";
 import { AyniAracBolumu } from "./AyniAracBolumu";
 import { EylemCubugu, Eylemler } from "./EylemCubugu";
 import { FiyatBlogu } from "./FiyatBlogu";
 import { FiyatGecmisi } from "./FiyatGecmisi";
 import { FotoBaslik } from "./FotoBaslik";
+import { GezinmeCubugu, GezinmeDugmeleri, useIlanGezinme } from "./IlanGezinme";
 import { MaliyetSekmesi } from "./MaliyetSekmesi";
 import { AracBilgileri, NotBolumu, PiyasaDegeri } from "./OzetBolumleri";
 import { PazarlikSekmesi } from "./PazarlikSekmesi";
@@ -33,7 +35,19 @@ function Yukleniyor() {
   );
 }
 
-export function IlanDetayEkrani({ id }: { id: number }) {
+/** `liste`: gelinen ilan listesinin filtre sorgusu; önceki/sonraki ilan bu listeye göre bulunur. */
+export function IlanDetayEkrani({ id, liste = "" }: { id: number; liste?: string }) {
+  const komsular = useKomsuIlanlar(id, liste);
+  const gez = useIlanGezinme(komsular, liste);
+  return (
+    <>
+      <GezinmeCubugu k={komsular} liste={liste} {...gez} />
+      <Icerik id={id} liste={liste} dugmeler={<GezinmeDugmeleri k={komsular} {...gez} />} />
+    </>
+  );
+}
+
+function Icerik({ id, liste, dugmeler }: { id: number; liste: string; dugmeler: ReactNode }) {
   const sorgu = useIlanDetay(id);
   const [sekme, setSekme] = useState("ozet");
 
@@ -48,9 +62,9 @@ export function IlanDetayEkrani({ id }: { id: number }) {
   const yayinda = ilan.arac_ilan_sayisi > 1 && ilan.arac_gun != null ? ilan.arac_gun : ilan.gun;
 
   return (
-    <div className="pb-20 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8 lg:pb-0 xl:grid-cols-[minmax(0,1fr)_380px]">
+    <div key={ilan.id} className="pb-20 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8 lg:pb-0 xl:grid-cols-[minmax(0,1fr)_380px]">
       <div className="flex min-w-0 flex-col gap-4">
-        <FotoBaslik resim={ilan.resim_url} ad={ad} />
+        <FotoBaslik resim={ilan.resim_url} ad={ad} liste={liste}>{dugmeler}</FotoBaslik>
         <header className="flex flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-2 text-sm text-soluk">
             <Plaka kaynak={ilan.kaynak} />

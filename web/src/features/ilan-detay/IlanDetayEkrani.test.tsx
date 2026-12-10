@@ -1,11 +1,14 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ornekIlan } from "@/features/ilanlar/IlanKarti.test";
 import { yeniSorguIstemcisi } from "@/shared/api/sorgu";
 import { IlanDetayEkrani } from "./components/IlanDetayEkrani";
+import { komsulariBul } from "./komsular";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ back: vi.fn(), push: vi.fn() }), usePathname: () => "/ilanlar/5" }));
+const router = vi.hoisted(() => ({ back: vi.fn(), push: vi.fn(), replace: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/ilanlar/5" }));
 
 const detay = {
   id: 5, kaynak: "arabam", kaynak_ilan_no: "999", url: "https://www.arabam.com/ilan/x-999", model_adi: "Fiat Egea 1.4",
@@ -24,13 +27,17 @@ const maliyet = {
 };
 
 let fetchSahte: ReturnType<typeof vi.fn>;
+let liste: { toplam: number; ogeler: ReturnType<typeof ornekIlan>[] };
 beforeEach(() => {
+  router.replace.mockClear();
+  liste = { toplam: 3, ogeler: [4, 5, 6].map((id) => ornekIlan({ id, model_adi: `İlan ${id}` })) };
   fetchSahte = vi.fn(async (yol: string, init?: RequestInit) => {
     const govde = (v: unknown) => new Response(JSON.stringify(v), { status: 200, headers: { "Content-Type": "application/json" } });
     if (yol.includes("/maliyet")) return govde(maliyet);
     if (yol.includes("/sorular")) return govde({ kural: ["Tramer kaydı var mı?"], ai: null, ai_kullanilabilir: false });
     if (yol.includes("/raporlar")) return govde([]);
     if (yol.includes("/pazarlik")) return govde({ indirim_yuzde: 5, acilis: 600000, hedef: 610000, vazgecme: 630000, gerekceler: [] });
+    if (yol.startsWith("/api/ilanlar?")) return govde(liste);
     if (init?.method === "PATCH") return govde({ ...detay, ...JSON.parse(String(init.body)) });
     return govde(detay);
   });
@@ -38,7 +45,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const ciz = () => render(<QueryClientProvider client={yeniSorguIstemcisi()}><IlanDetayEkrani id={5} /></QueryClientProvider>);
+const ciz = (l = "") =>
+  render(<QueryClientProvider client={yeniSorguIstemcisi()}><IlanDetayEkrani id={5} liste={l} /></QueryClientProvider>);
 
 describe("İlan detayı", () => {
   it("değerleme yetersizse örnek sayısını gösterir", async () => {
@@ -68,5 +76,58 @@ describe("İlan detayı", () => {
     ciz();
     const bolum = await screen.findByRole("region", { name: "Satıcıya sorulacaklar" });
     expect(await within(bolum).findByText("Tramer kaydı var mı?")).toBeInTheDocument();
+  });
+});
+
+describe("Önceki / sonraki ilan", () => {
+  it("geldiği listenin sırasıyla komşu ilana gider", async () => {
+    ciz("durum=yeni");
+    await screen.findByRole("heading", { level: 1 });
+    const [sonraki] = await screen.findAllByRole("button", { name: "Sonraki ilan" });
+    expect(screen.getAllByText("2 / 3").length).toBeGreaterThan(0);
+    expect(fetchSahte.mock.calls.some(([y]) => String(y).startsWith("/api/ilanlar?durum=yeni"))).toBe(true);
+    await userEvent.click(sonraki);
+    expect(router.replace).toHaveBeenLastCalledWith("/ilanlar/6?durum=yeni");
+    await userEvent.click(screen.getAllByRole("button", { name: "Önceki ilan" })[0]);
+    expect(router.replace).toHaveBeenLastCalledWith("/ilanlar/4?durum=yeni");
+  });
+
+  it("ok tuşlarıyla gezilir, yazı alanında tuşlar yazıya kalır", async () => {
+    ciz();
+    await screen.findAllByRole("button", { name: "Sonraki ilan" });
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(router.replace).toHaveBeenLastCalledWith("/ilanlar/6");
+    router.replace.mockClear();
+    const alan = document.createElement("textarea");
+    document.body.appendChild(alan);
+    fireEvent.keyDown(alan, { key: "ArrowLeft" });
+    expect(router.replace).not.toHaveBeenCalled();
+    alan.remove();
+  });
+
+  it("ilk ilanda önceki düğmesi kapalı", async () => {
+    liste.ogeler = liste.ogeler.slice(1);
+    ciz();
+    expect((await screen.findAllByRole("button", { name: "Sonraki ilan" }))[0]).toBeEnabled();
+    for (const d of screen.getAllByRole("button", { name: "Önceki ilan" })) expect(d).toBeDisabled();
+  });
+
+  it("listede olmayan ilanda düğme göstermez", async () => {
+    liste.ogeler = liste.ogeler.filter((i) => i.id !== 5);
+    ciz();
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByRole("button", { name: "Sonraki ilan" })).not.toBeInTheDocument();
+  });
+});
+
+describe("komsulariBul", () => {
+  const l = [1, 2, 3].map((id) => ornekIlan({ id }));
+  it("ilanın iki yanını verir", () => {
+    const k = komsulariBul(l, 2, null);
+    expect([k.i, k.onceki?.id, k.sonraki?.id]).toEqual([1, 1, 3]);
+  });
+  it("listeden düşen ilanda bıraktığı yeri kullanır", () => {
+    const k = komsulariBul([l[0], l[2]], 2, 1);
+    expect([k.i, k.onceki?.id, k.sonraki?.id]).toEqual([null, 1, 3]);
   });
 });

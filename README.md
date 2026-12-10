@@ -110,7 +110,7 @@ Elle kayıt için:
 Telefonda alttaki sekme çubuğu (Ana sayfa, İlanlar, Aramalar, Taramalar, Diğer), bilgisayarda soldaki menü kullanılır. Tema sistemin açık/koyu ayarını izler.
 
 - **İlanlar:** arama kutusu (marka, model, ilan no), durum çipleri (Yeni, Fiyatı düşen, Fırsat), arama ve kaynak seçimi, sıralama. Telefonda kart listesi; bilgisayarda kart ya da tablo görünümü. Filtreler adres çubuğunda durur, link paylaşılabilir.
-- **İlan detayı:** fotoğraf, fiyat ve piyasa göstergesi (yeşil bölge ucuz, kırmızı pahalı), açıklamadan çıkan bulgular, satıcıya sorulacaklar, ekspertiz/tramer raporu, aynı aracın diğer ilanları, fiyat geçmişi; Maliyet ve Pazarlık ayrı sekmelerde. Telefonda Takip / İlgilenmiyorum / Sitede aç altta sabit durur.
+- **İlan detayı:** fotoğraf, fiyat ve piyasa göstergesi (yeşil bölge ucuz, kırmızı pahalı), açıklamadan çıkan bulgular, satıcıya sorulacaklar, ekspertiz/tramer raporu, aynı aracın diğer ilanları, fiyat geçmişi; Maliyet ve Pazarlık ayrı sekmelerde. Telefonda Takip / İlgilenmiyorum / Sitede aç altta sabit durur. **Önceki / Sonraki ilan** düğmeleri (bilgisayarda ← → tuşları da) gelinen listenin filtresi ve sırasıyla bir sonraki ilana geçer; telefonda fotoğrafın sağ üstündedir.
 - **Aramalar:** arama kartları ve elle **Hızlı tara / Detaylı tara**. Arama formunda cümleyle anlatma, model, aralıklar, çoklu seçimler, site linkleri, otomatik tarama programı ve bildirim ayarları bulunur.
 - **Taramalar:** çalışan ve sırada bekleyen işler (sizi bekleyen işte **Canlı görünümü aç** ve **Devam**), geçmiş taramalar.
 - **Diğer:** Piyasa, Kayıtlar (bildirim ayarı ve eklenti kurulumu), Maliyet ayarları, Aracımı satarsam, Günlük özet, Tercihler, Ayarlar.

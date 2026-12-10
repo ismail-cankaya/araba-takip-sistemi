@@ -5,6 +5,7 @@ import { km, sayi, tl } from "@/shared/lib/bicim";
 import { cn } from "@/shared/lib/cn";
 import { piyasaMetni, piyasaSinifi } from "@/shared/lib/piyasa";
 import { Badge, Foto, Plaka } from "@/shared/ui";
+import { detayYolu } from "../filtre";
 import type { IlanOzet } from "../types";
 import { IlgilenmiyorumMenusu } from "./IlgilenmiyorumMenusu";
 import { yuzde } from "./IlanKarti";
@@ -15,7 +16,7 @@ const TH = "px-3 py-2.5 text-left text-xs font-medium text-soluk";
 const SAYI = "text-right rakam whitespace-nowrap";
 
 /** Bilgisayarda yoğun tablo görünümü. */
-export function IlanTablosu({ ilanlar }: { ilanlar: IlanOzet[] }) {
+export function IlanTablosu({ ilanlar, liste }: { ilanlar: IlanOzet[]; liste?: string }) {
   return (
     <div className="overflow-x-auto rounded-kart border border-cizgi bg-kart">
       <table className="w-full border-collapse text-sm">
@@ -37,7 +38,7 @@ export function IlanTablosu({ ilanlar }: { ilanlar: IlanOzet[] }) {
             <tr key={i.id} className={cn("border-b border-cizgi last:border-0 hover:bg-zemin/60", i.ilgilenmiyorum && "opacity-55")}>
               <td className="py-2 pl-3"><Foto src={i.resim_url} className="h-12 w-16" /></td>
               <td className="max-w-[340px] px-3 py-2">
-                <Link href={`/ilanlar/${i.id}`} className="line-clamp-1 font-semibold hover:underline">{i.model_adi ?? "Adsız ilan"}</Link>
+                <Link href={detayYolu(i.id, liste)} className="line-clamp-1 font-semibold hover:underline">{i.model_adi ?? "Adsız ilan"}</Link>
                 <div className="mt-1 flex flex-wrap items-center gap-1.5">
                   <Plaka kaynak={i.kaynak} />
                   {i.yeni && <Badge ton="yeni">Yeni</Badge>}

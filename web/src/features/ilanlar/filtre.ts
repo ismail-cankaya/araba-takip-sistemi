@@ -54,3 +54,8 @@ export function apiSorgusu(f: IlanFiltresi, sayfa: number, adet: number): string
   p.set("adet", String(adet));
   return p.toString();
 }
+
+/** İlan detayı yolu; `liste` (filtre sorgusu) detayda önceki/sonraki ilanı bulmak için taşınır. */
+export function detayYolu(id: number, liste = ""): string {
+  return liste ? `/ilanlar/${id}?${liste}` : `/ilanlar/${id}`;
+}

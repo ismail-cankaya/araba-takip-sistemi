@@ -4,6 +4,7 @@ import Link from "next/link";
 import { km, tl } from "@/shared/lib/bicim";
 import { cn } from "@/shared/lib/cn";
 import { Badge, Card, Foto, PiyasaGostergesi, Plaka } from "@/shared/ui";
+import { detayYolu } from "../filtre";
 import type { IlanOzet } from "../types";
 import { IlgilenmiyorumMenusu } from "./IlgilenmiyorumMenusu";
 import { TakipDugmesi } from "./TakipDugmesi";
@@ -27,8 +28,9 @@ export function FiyatSatiri({ ilan, buyuk }: { ilan: IlanOzet; buyuk?: boolean }
   );
 }
 
-/** Liste kartı: fotoğraf, ad, fiyat, piyasa göstergesi; kartın tamamı detaya gider. */
-export function IlanKarti({ ilan, kompakt }: { ilan: IlanOzet; kompakt?: boolean }) {
+/** Liste kartı: fotoğraf, ad, fiyat, piyasa göstergesi; kartın tamamı detaya gider.
+ *  `liste`: kartın içinde durduğu listenin filtre sorgusu (detayda önceki/sonraki için). */
+export function IlanKarti({ ilan, kompakt, liste }: { ilan: IlanOzet; kompakt?: boolean; liste?: string }) {
   return (
     <Card as="article" className={cn("relative flex flex-col gap-3 p-3", ilan.ilgilenmiyorum && "opacity-60")}>
       <div className="flex gap-3">
@@ -40,7 +42,7 @@ export function IlanKarti({ ilan, kompakt }: { ilan: IlanOzet; kompakt?: boolean
             {ilan.satildi && <Badge ton="notr">Satıldı</Badge>}
           </div>
           <h3 className="line-clamp-2 font-baslik text-base leading-snug font-semibold">
-            <Link href={`/ilanlar/${ilan.id}`} className="after:absolute after:inset-0 after:rounded-kart">
+            <Link href={detayYolu(ilan.id, liste)} className="after:absolute after:inset-0 after:rounded-kart">
               {ilan.model_adi ?? "Adsız ilan"}
             </Link>
           </h3>

@@ -42,6 +42,7 @@ export function IlanlarEkrani() {
   const filtre = useMemo(() => filtreyiOku(new URLSearchParams(params.toString())), [params]);
   const [gorunum, setGorunum] = useYerelDeger<"kart" | "tablo">("ilanlar-gorunum", "kart");
   const sorgu = useIlanlar(filtre);
+  const liste = filtreyiYaz(filtre);
 
   const degistir = useCallback((d: Partial<IlanFiltresi>) => {
     const yeni = filtreyiYaz({ ...filtreyiOku(new URLSearchParams(window.location.search)), ...d });
@@ -67,10 +68,10 @@ export function IlanlarEkrani() {
         <>
           <div className={gorunum === "tablo" ? "lg:hidden" : undefined}>
             <ul className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
-              {ilanlar.map((i) => <li key={i.id}><IlanKarti ilan={i} /></li>)}
+              {ilanlar.map((i) => <li key={i.id}><IlanKarti ilan={i} liste={liste} /></li>)}
             </ul>
           </div>
-          {gorunum === "tablo" && <div className="hidden lg:block"><IlanTablosu ilanlar={ilanlar} /></div>}
+          {gorunum === "tablo" && <div className="hidden lg:block"><IlanTablosu ilanlar={ilanlar} liste={liste} /></div>}
           {sorgu.hasNextPage && (
             <Button className="self-center" yukleniyor={sorgu.isFetchingNextPage} onClick={() => sorgu.fetchNextPage()}>
               Daha fazla göster
