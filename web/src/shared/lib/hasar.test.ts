@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ornekHasar } from "@/test/hasar";
-import { hasarOzetMetni, tramerMetni } from "./hasar";
+import { hasarOzetMetni, hasarTercihineEkle, tramerMetni } from "./hasar";
 
 const metinler = (o: ReturnType<typeof hasarOzetMetni>) => o.parcalar.map((p) => p.metin);
 
@@ -61,5 +61,15 @@ describe("hasarOzetMetni", () => {
       { metin: "boyasız", kirmizi: false },
       { metin: "site ≠ açıklama", kirmizi: false, uyari: true },
     ]);
+  });
+});
+
+describe("hasarTercihineEkle", () => {
+  it("öneriyi mevcut tercihin üstüne yazar, parçaları birleştirir, ağır hasarı kapatmaz", () => {
+    const mevcut = { parcalar: { tavan: "boya" as const }, en_cok_degisen: 1, en_cok_boyali: 2, tramer_ust: null,
+                     agir_hasar: true, eylem: "gizle" as const };
+    expect(hasarTercihineEkle(mevcut, { parcalar: { kaput: "degisen" }, en_cok_boyali: 0, agir_hasar: false })).toEqual({
+      ...mevcut, parcalar: { tavan: "boya", kaput: "degisen" }, en_cok_boyali: 0,
+    });
   });
 });

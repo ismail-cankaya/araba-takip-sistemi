@@ -1,3 +1,4 @@
+import type { HasarTercihi } from "@/shared/lib/hasar";
 import type { TaramaModu, TaramaSitesi } from "@/features/taramalar";
 
 export type Secenek = { anahtar: string; ad: string };
@@ -55,7 +56,11 @@ export type Meta = {
 };
 
 export type Onizleme = { arabam_linkleri: string[]; yerel_filtreler: string[] };
-export type SerbestSonuc = { filtreler: Filtreler; cevrilemeyen: string[]; kaynak: string };
+export type SerbestSonuc = {
+  filtreler: Filtreler; cevrilemeyen: string[]; kaynak: string;
+  /** "boyasız", "tramer 20 bin altı" gibi istekler: filtre değil, hasar tercihine önerilir. */
+  hasar_onerisi: Partial<HasarTercihi> | null; hasar_aciklamalari: string[];
+};
 
 export const bosFiltreler = (): Filtreler => ({
   markalar: [], modeller: [], yil_min: null, yil_max: null, km_min: null, km_max: null,

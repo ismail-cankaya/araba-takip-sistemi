@@ -79,3 +79,13 @@ export type HasarTercihi = {
   agir_hasar: boolean;
   eylem: "isaretle" | "gizle";
 };
+
+/** Cümleyle aramadan gelen öneriyi tercihin üstüne yazar; parçalar birleşir, ağır hasar kuralı kapatılmaz. */
+export function hasarTercihineEkle(mevcut: HasarTercihi, oneri: Partial<HasarTercihi>): HasarTercihi {
+  return {
+    ...mevcut, ...oneri,
+    parcalar: { ...mevcut.parcalar, ...oneri.parcalar },
+    agir_hasar: mevcut.agir_hasar || !!oneri.agir_hasar,
+    eylem: mevcut.eylem,
+  };
+}

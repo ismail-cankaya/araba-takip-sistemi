@@ -22,7 +22,7 @@ def test_ornek_cumle():
     assert f["yakitlar"] == ["dizel"]
     assert f["modeller"] == ["volkswagen/passat"] and f["markalar"] == []
     assert f["fiyat_max"] == 1500000
-    assert cevrilemeyen == ["boyasız"]
+    assert cevrilemeyen == []  # boyasız hasar tercihine önerilir
 
 
 @pytest.mark.parametrize("metin,beklenen", [
@@ -109,7 +109,9 @@ def test_api(session, monkeypatch, anahtarsiz):
         app.dependency_overrides.clear()
     assert r.status_code == 200
     d = r.json()
-    assert d["filtreler"]["modeller"] == ["volkswagen/passat"] and d["cevrilemeyen"] == ["hasarsız"]
+    assert d["filtreler"]["modeller"] == ["volkswagen/passat"] and d["cevrilemeyen"] == []
+    assert d["hasar_onerisi"] == {"en_cok_degisen": 0, "en_cok_boyali": 0}
+    assert d["hasar_aciklamalari"] == ["Değişen parça olmasın", "Boyalı parça olmasın"]
 
 
 def test_marka_listesi_bosken_yaygin_markalar_ve_oneksiz_model(monkeypatch, anahtarsiz):
@@ -124,3 +126,69 @@ def test_taninmayan_model_sessizce_dusmez(monkeypatch, anahtarsiz):
                         lambda: ollama_sahte({"markalar": ["zzmarka"], "modeller": ["zzmarka/qwerty"]}))
     s = serbest.cevir("dizel Qwerty", {}, {})
     assert s["filtreler"]["modeller"] == [] and "qwerty (marka/model tanınmadı)" in s["cevrilemeyen"]
+
+
+def hasar(metin):
+    return serbest.hasar_ayikla(serbest._kucuk(metin))[0]
+
+
+@pytest.mark.parametrize("metin,beklenen", [
+    ("değişensiz Passat", {"en_cok_degisen": 0}),
+    ("değişen olmasın", {"en_cok_degisen": 0}),
+    ("boyasız", {"en_cok_boyali": 0}),
+    ("boya olmasın", {"en_cok_boyali": 0}),
+    ("hatasız boyasız", {"en_cok_degisen": 0, "en_cok_boyali": 0}),
+    ("orijinal olsun", {"en_cok_degisen": 0, "en_cok_boyali": 0}),
+    ("en fazla 2 değişen", {"en_cok_degisen": 2}),
+    ("en çok 3 parça boyalı", {"en_cok_boyali": 3}),
+    ("1 değişene kadar olabilir", {"en_cok_degisen": 1}),
+    ("tramersiz", {"tramer_ust": 0}),
+    ("hasar kaydı olmasın", {"tramer_ust": 0}),
+    ("tramer 20 bin altı", {"tramer_ust": 20000}),
+    ("tramer en fazla 15.000 TL", {"tramer_ust": 15000}),
+    ("30 bine kadar tramer", {"tramer_ust": 30000}),
+    ("ağır hasar kayıtlı olmasın", {"agir_hasar": True}),
+    ("ağır hasarsız", {"agir_hasar": True}),
+    ("kaput değişen olmasın", {"parcalar": {"kaput": "degisen"}}),
+    ("tavanı boyasız", {"parcalar": {"tavan": "boya"}}),
+    ("sağ ön kapısı orijinal", {"parcalar": {"sag_on_kapi": "boya"}}),
+    ("kapılar boyasız", {"parcalar": {k: "boya" for k in ("sol_on_kapi", "sol_arka_kapi", "sag_on_kapi", "sag_arka_kapi")}}),
+    ("dizel Passat", {}),
+])
+def test_hasar_istekleri(metin, beklenen):
+    assert hasar(metin) == beklenen
+
+
+def test_tramer_tutari_fiyata_karismaz():
+    f, cevrilemeyen = kural("tramer 20 bin altı, 800 bin altı, ekspertizli")
+    assert f["fiyat_max"] == 800000 and cevrilemeyen == ["ekspertizli"]
+
+
+def test_yonu_belirsiz_parca_cevrilemeyene_duser():
+    oneri, aciklamalar, cevrilemeyen = serbest.hasar_ayikla("kapı boyasız")[:3]
+    assert oneri == {} and cevrilemeyen == ["kapı boyasız (hangi parça olduğu anlaşılmadı)"]
+
+
+def test_hasar_aciklamalari():
+    assert serbest.hasar_aciklamalari({"parcalar": {"kaput": "degisen", "tavan": "boya"}, "en_cok_degisen": 1,
+                                       "tramer_ust": 20000, "agir_hasar": True}) == [
+        "Kaput: değişen olmasın", "Tavan: boya da olmasın", "En fazla 1 değişen parça",
+        "Tramer en fazla 20.000 TL", "Ağır hasar kayıtlı olmasın"]
+
+
+def test_cevir_hasar_onerisi_yoksa_none(monkeypatch, anahtarsiz):
+    monkeypatch.setattr(aciklama, "ollama_istemcisi", lambda: ollama_sahte({}))
+    s = serbest.cevir("dizel Golf", MARKALAR, MODELLER)
+    assert s["hasar_onerisi"] is None and s["hasar_aciklamalari"] == []
+
+
+def test_model_tramer_tutarini_fiyat_sanamaz(monkeypatch, anahtarsiz):
+    monkeypatch.setattr(aciklama, "ollama_istemcisi", lambda: ollama_sahte({"fiyat_max": 20000}))
+    s = serbest.cevir("dizel Golf, tramer 20 bin altı", MARKALAR, MODELLER)
+    assert s["filtreler"]["fiyat_max"] is None and s["hasar_onerisi"] == {"tramer_ust": 20000}
+
+
+def test_model_kuralin_kullandigi_sayiyi_baska_alana_yazamaz(monkeypatch, anahtarsiz):
+    monkeypatch.setattr(aciklama, "ollama_istemcisi", lambda: ollama_sahte({"yil_min": 2015, "yil_max": 2015}))
+    f = serbest.cevir("2015 sonrası dizel Golf", MARKALAR, MODELLER)["filtreler"]
+    assert f["yil_min"] == 2015 and f["yil_max"] is None

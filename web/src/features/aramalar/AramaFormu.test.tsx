@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { yeniSorguIstemcisi } from "@/shared/api/sorgu";
 import { AramaFormu } from "./components/AramaFormu";
+import { bosFiltreler } from "./types";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, back: vi.fn(), refresh: vi.fn() }) }));
@@ -16,11 +17,19 @@ const meta = {
 
 let fetchSahte: ReturnType<typeof vi.fn>;
 beforeEach(() => {
-  fetchSahte = vi.fn(async (yol: string) => {
+  fetchSahte = vi.fn(async (yol: string, i?: RequestInit) => {
     const j = (v: unknown, durum = 200) => new Response(JSON.stringify(v), { status: durum, headers: { "Content-Type": "application/json" } });
     if (yol === "/api/meta") return j(meta);
     if (yol === "/api/aramalar/onizleme") return j({ arabam_linkleri: ["https://www.arabam.com/ikinci-el/otomobil"], yerel_filtreler: [] });
     if (yol === "/api/aramalar") return j({ id: 9 }, 201);
+    if (yol === "/api/aramalar/serbest") return j({
+      filtreler: { ...bosFiltreler(), yakitlar: ["dizel"] }, cevrilemeyen: [], kaynak: "kural",
+      hasar_onerisi: { parcalar: { kaput: "degisen" }, tramer_ust: 20000 },
+      hasar_aciklamalari: ["Kaput: değişen olmasın", "Tramer en fazla 20.000 TL"],
+    });
+    if (yol === "/api/hasar-tercihi") return j(i?.method === "PUT" ? JSON.parse(String(i.body)) : {
+      parcalar: { tavan: "boya" }, en_cok_degisen: 1, en_cok_boyali: null, tramer_ust: 50000, agir_hasar: true, eylem: "gizle",
+    });
     return j([]);
   });
   vi.stubGlobal("fetch", fetchSahte);
@@ -54,5 +63,19 @@ describe("AramaFormu", () => {
   it("arabam.com önizleme linki gösterilir", async () => {
     ciz();
     expect(await screen.findByText("https://www.arabam.com/ikinci-el/otomobil")).toBeInTheDocument();
+  });
+
+  it("cümledeki hasar isteklerini gösterir ve hasar tercihlerine ekler", async () => {
+    ciz();
+    await userEvent.type(await screen.findByLabelText("Aradığınız araç"), "dizel, kaput değişen olmasın, tramer 20 bin altı");
+    await userEvent.click(screen.getByRole("button", { name: "Filtrelere çevir" }));
+    expect(await screen.findByText(/Kaput: değişen olmasın, Tramer en fazla 20\.000 TL/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Hasar tercihlerine ekle" }));
+    expect(await screen.findByText(/Hasar tercihleri güncellendi/)).toBeInTheDocument();
+    const put = fetchSahte.mock.calls.find(([y, i]) => y === "/api/hasar-tercihi" && i?.method === "PUT");
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({
+      parcalar: { tavan: "boya", kaput: "degisen" }, en_cok_degisen: 1, en_cok_boyali: null, tramer_ust: 20000,
+      agir_hasar: true, eylem: "gizle",
+    });
   });
 });
