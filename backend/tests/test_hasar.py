@@ -145,3 +145,34 @@ def test_ihlal_degisen_sayisi_ve_degisen_kurali_boyayi_affeder():
 def test_varsayilan_tercih():
     assert hasar.VARSAYILAN_TERCIH == {"parcalar": {}, "en_cok_degisen": None, "en_cok_boyali": None,
                                        "tramer_ust": None, "agir_hasar": False, "eylem": "isaretle"}
+
+
+# --- veritabanı ---
+from app import aciklama  # noqa: E402
+from tests.yardimci import SIMDI, ilan_ekle  # noqa: E402
+
+
+def test_site_kaydet_hasari_hesaplar(session):
+    ilan = ilan_ekle(session, 1, fiyat=400000)
+    hasar.site_kaydet(session, ilan, _site({"kaput": "degisen"}), SIMDI)
+    assert ilan.site_hasar["parcalar"] == {"kaput": "degisen"} and ilan.site_hasar["zaman"].startswith("2026-12-09")
+    assert ilan.hasar["parcalar"]["kaput"] == "degisen" and ilan.hasar["kaynaklar"] == ["site"]
+
+
+def test_aciklama_analizi_hasari_gunceller(session, monkeypatch):
+    def kapali(_):
+        raise RuntimeError("ollama kapalı")
+    monkeypatch.setattr(aciklama, "ollama_cikar", kapali)
+    ilan = ilan_ekle(session, 1, fiyat=400000)
+    hasar.site_kaydet(session, ilan, _site({"kaput": "degisen", "tavan": "boyali"}), SIMDI)
+    aciklama.analiz_et(session, ilan, "Araç değişensiz, bakımları yapıldı, temiz kullanıldı.", SIMDI)
+    ilan = session.get(type(ilan), ilan.id)
+    assert "kaput" not in ilan.hasar["parcalar"] and ilan.hasar["parcalar"]["tavan"] == "boyali"
+    assert ilan.hasar["kaynaklar"] == ["site", "aciklama"]
+
+
+def test_tercih_varsayilan_ve_kayit(session):
+    assert hasar.tercih_getir(session) == hasar.VARSAYILAN_TERCIH
+    yeni = {**hasar.VARSAYILAN_TERCIH, "parcalar": {"kaput": "degisen"}, "eylem": "gizle"}
+    assert hasar.tercih_kaydet(session, yeni) == yeni
+    assert hasar.tercih_getir(session) == yeni

@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 import httpx
 from sqlalchemy.orm import Session
 
+from app import hasar
 from app.config import ayarlar
 from app.models import Ilan, IlanDetayi
 
@@ -205,4 +206,5 @@ def analiz_et(session: Session, ilan: Ilan, metin: str, simdi: datetime | None =
         session.add(d)
     d.metin_ozeti, d.alanlar, d.kaynak, d.durum, d.hata, d.zaman = ozet, alanlar, kaynak, durum, hata, simdi
     session.flush()
+    hasar.guncelle(session, session.get(Ilan, ilan_id))
     return d

@@ -6,8 +6,12 @@ olmayabilir; açıklama bir konuda bilgi veriyorsa o konuda siteyi ezer ve fark 
 import json
 import logging
 import re
+from datetime import datetime, timezone
 
 from selectolax.lexbor import LexborHTMLParser as HTMLParser
+from sqlalchemy.orm import Session
+
+from app.models import HasarTercihi, Ilan, IlanDetayi
 
 log = logging.getLogger(__name__)
 
@@ -205,3 +209,32 @@ def ihlaller(h: dict | None, t: dict) -> list[str]:
     if t.get("agir_hasar") and h.get("agir_hasar") is True:
         sonuc.append("agir_hasar")
     return sonuc
+
+
+# --- saklama ---
+def guncelle(session: Session, ilan: Ilan) -> None:
+    """Site bölümü ve açıklama analizinden `ilan.hasar`ı yeniden hesaplar."""
+    d = session.get(IlanDetayi, ilan.id)
+    ilan.hasar = birlestir(ilan.site_hasar, d.alanlar if d else None)
+    session.flush()
+
+
+def site_kaydet(session: Session, ilan: Ilan, site: dict, simdi: datetime) -> None:
+    ilan.site_hasar = {**site, "zaman": simdi.isoformat()}
+    guncelle(session, ilan)
+
+
+def tercih_getir(session: Session) -> dict:
+    kayit = session.get(HasarTercihi, 1)
+    return {**VARSAYILAN_TERCIH, **(kayit.degerler if kayit else {})}
+
+
+def tercih_kaydet(session: Session, t: dict) -> dict:
+    degerler = {k: t.get(k, v) for k, v in VARSAYILAN_TERCIH.items()}
+    kayit = session.get(HasarTercihi, 1)
+    if kayit:
+        kayit.degerler, kayit.zaman = degerler, datetime.now(timezone.utc)
+    else:
+        session.add(HasarTercihi(id=1, degerler=degerler, zaman=datetime.now(timezone.utc)))
+    session.flush()
+    return tercih_getir(session)
