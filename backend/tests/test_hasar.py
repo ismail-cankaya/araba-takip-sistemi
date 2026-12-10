@@ -161,9 +161,7 @@ def test_site_kaydet_hasari_hesaplar(session):
 
 
 def test_aciklama_analizi_hasari_gunceller(session, monkeypatch):
-    def kapali(_):
-        raise RuntimeError("ollama kapalı")
-    monkeypatch.setattr(aciklama, "ollama_cikar", kapali)
+    monkeypatch.setattr(aciklama, "ollama_cikar", lambda metin: aciklama.kural_cikar(metin))
     ilan = ilan_ekle(session, 1, fiyat=400000)
     hasar.site_kaydet(session, ilan, _site({"kaput": "degisen", "tavan": "boyali"}), SIMDI)
     aciklama.analiz_et(session, ilan, "Araç değişensiz, bakımları yapıldı, temiz kullanıldı.", SIMDI)
@@ -200,3 +198,60 @@ def test_kaporta_disi_kalemler_digere_girmez():
     h = hasar.birlestir(None, a)
     assert h["diger"] == ["direkler (değişen)", "komple boya (boyalı)", "sol taraf (boyalı)", "podye (boyalı)",
                           "diştan komple (boyalı)", "bel altı (lokal boyalı)"]
+
+
+TAM = {p: "orijinal" for p in hasar.PARCALAR}
+
+
+def test_bakim_kalemleri_site_hasarini_silmez():
+    site = _site({**TAM, "kaput": "degisen", "tavan": "boyali"})
+    h = hasar.birlestir(site, {"degisen_parcalar": ["akü", "lastikler"], "boyali_parcalar": ["triger seti"]})
+    assert h["parcalar"]["kaput"] == "degisen" and h["parcalar"]["tavan"] == "boyali"
+    assert h["cakismalar"] == [] and h["boyasiz"] is False and h["degisensiz"] is False
+    t = {**hasar.VARSAYILAN_TERCIH, "parcalar": {"kaput": "degisen"}}
+    assert hasar.ihlaller(h, t) == ["kaput"]
+
+
+def test_yonsuz_parca_adi_site_parcasini_silmez_ve_temiz_demez():
+    site = _site({**TAM, "sag_on_camurluk": "degisen"})
+    h = hasar.birlestir(site, {"degisen_parcalar": ["sağ çamurluk"]})
+    assert h["parcalar"]["sag_on_camurluk"] == "degisen" and h["cakismalar"] == []
+    assert h["diger"] == ["sağ çamurluk (değişen)"] and h["degisensiz"] is False
+
+
+def test_yalniz_aciklamada_yonsuz_parca_degisensiz_saymaz():
+    h = hasar.birlestir(None, {"degisen_parcalar": ["sağ çamurluk"], "boyali_parcalar": [],
+                               "lokal_boyali_parcalar": []})
+    assert h["degisensiz"] is False and h["boyasiz"] is True
+
+
+def test_kesin_olmayan_analiz_siteyi_ezmez():
+    site = _site({**TAM, "kaput": "boyali", "sag_on_kapi": "degisen"})
+    a = {"boyali_parcalar": [], "lokal_boyali_parcalar": [], "degisen_parcalar": [], "tramer_tutari": None,
+         "hasar_kaydi": False}
+    h = hasar.birlestir(site, a, esas=False)
+    assert h["parcalar"]["kaput"] == "boyali" and h["parcalar"]["sag_on_kapi"] == "degisen"
+    assert h["boyasiz"] is False and h["degisensiz"] is False and h["cakismalar"] == []
+    # kesin olmayan analiz yine de sitenin bilmediğini tamamlar
+    h = hasar.birlestir(_site({"kaput": "boyali"}), {"degisen_parcalar": ["tavan"]}, esas=False)
+    assert h["parcalar"] == {"kaput": "boyali", "tavan": "degisen"}
+
+
+def test_guncelle_hatali_analizde_siteyi_esas_alir(session, monkeypatch):
+    def kapali(_):
+        raise RuntimeError("ollama kapalı")
+    monkeypatch.setattr(aciklama, "ollama_cikar", kapali)
+    ilan = ilan_ekle(session, 1, fiyat=400000)
+    hasar.site_kaydet(session, ilan, _site({**TAM, "kaput": "degisen"}), SIMDI)
+    aciklama.analiz_et(session, ilan, "Araç hatasız, değişensiz, bakımları yapıldı, temiz kullanıldı.", SIMDI)
+    ilan = session.get(type(ilan), ilan.id)
+    assert ilan.hasar["parcalar"]["kaput"] == "degisen" and ilan.hasar["degisensiz"] is False
+
+
+def test_yeniden_analiz_hasari_degistirir(session, monkeypatch):
+    monkeypatch.setattr(aciklama, "ollama_cikar", lambda metin: aciklama.kural_cikar(metin))
+    ilan = ilan_ekle(session, 1, fiyat=400000)
+    aciklama.analiz_et(session, ilan, "Araç değişensiz, bakımları yapıldı, temiz kullanıldı.", SIMDI)
+    assert session.get(type(ilan), ilan.id).hasar["degisensiz"] is True
+    aciklama.analiz_et(session, ilan, "Bagaj kapağı değişen, bakımları yapıldı, temiz kullanıldı.", SIMDI)
+    assert session.get(type(ilan), ilan.id).hasar["degisensiz"] is False

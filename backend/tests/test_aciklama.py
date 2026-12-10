@@ -152,3 +152,14 @@ def test_api_ne_metin_ne_hasar_422(istemci, session):
     r = istemci.post("/api/aciklamalar", json={
         "kaynak": "arabam", "sayfa_url": "https://www.arabam.com/ilan/x/37192116"})
     assert r.status_code == 422
+
+
+@pytest.mark.parametrize("metin", ["Motor şanzıman hatasız, sağ ön kapı değişen", "mekanik olarak hatasız araç"])
+def test_motor_hatasiz_boya_degisen_demek_degil(metin):
+    a = aciklama.kural_cikar(metin)
+    assert a["degisen_parcalar"] is None and a["boyali_parcalar"] is None
+
+
+def test_hatasiz_tek_basina_temiz():
+    a = aciklama.kural_cikar("Aracım hatasız, boyasız, tramer kaydı yoktur.")
+    assert a["degisen_parcalar"] == [] and a["boyali_parcalar"] == []

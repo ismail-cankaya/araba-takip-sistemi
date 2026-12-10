@@ -146,8 +146,21 @@ _KAPORTA = re.compile(r"çam|kapı|kapak|kaput|tampon|tavan|bagaj|direk|podye|ma
                       r"d[ıi][sş]tan|taraf|kaporta|davlumbaz|ayna|kasa|boya")
 
 
-def birlestir(site: dict | None, aciklama: dict | None) -> dict | None:
-    """Site bölümü ile açıklama analizini birleştirir; açıklamanın söylediği konuda açıklama kazanır."""
+def _aciklama_tramer(a: dict) -> int | None:
+    if a.get("tramer_tutari") is not None:
+        return a["tramer_tutari"]
+    return 0 if a.get("hasar_kaydi") is False else None
+
+
+def birlestir(site: dict | None, aciklama: dict | None, esas: bool = True) -> dict | None:
+    """Site bölümü ile açıklama analizini birleştirir.
+
+    `esas`: açıklama analizi kesinse (model çalıştı) açıklamanın söylediği konuda açıklama kazanır. Kesin
+    değilse (yalnızca kural tabanlı yedek) site esastır; açıklama yalnızca sitenin bilmediğini tamamlar.
+    Bir kategori ancak açıkça boşsa ("değişensiz") ya da standart bir parçaya eşlenen bir ad içeriyorsa
+    "açıklama bu konuda konuşuyor" sayılır; bakım kalemleri ("akü", "lastikler") sayılmaz. Yönü belirsiz bir
+    kaporta adı ("sağ çamurluk") sitedeki bir parçayı kastediyor olabileceğinden o kategoride siteden silme yapılmaz.
+    """
     if site is None and aciklama is None:
         return None
     site_parcalar = dict((site or {}).get("parcalar") or {})
@@ -155,47 +168,60 @@ def birlestir(site: dict | None, aciklama: dict | None) -> dict | None:
     diger = list((site or {}).get("diger") or [])
     cakismalar: list[str] = []
     a = aciklama or {}
-    listeler = [(a.get(alan), durum) for alan, durum in _KATEGORILER]
-    anilan = {k for liste, _ in listeler if liste for k in map(parca_anahtari, liste) if k}
-    hatasiz = all(liste == [] for liste, _ in listeler)
-
-    for liste, durum in listeler:
-        if liste is None:
-            continue
-        for p, d in site_parcalar.items():
-            if d == durum and p not in anilan:
-                cakismalar.append(f"Sitede {DURUM_ADLARI[d]}: {PARCA_ADLARI[p]}; açıklamada geçmiyor")
-                parcalar.pop(p, None)
-    if hatasiz:  # "hatasız": sitenin bildiği her parça orijinal
-        parcalar = {p: "orijinal" for p in site_parcalar}
-
-    for liste, durum in listeler:
+    kategoriler = []  # (durum, açıkça boş, eşlenen parçalar, eşlenemeyen kaporta adları)
+    for alan, durum in _KATEGORILER:
+        liste = a.get(alan)
+        eslenen, belirsiz = [], []
         for ad in liste or []:
             p = parca_anahtari(ad)
-            if p is None:
-                if _KAPORTA.search(_kucuk(ad)):
-                    diger.append(f"{ad} ({DURUM_ADLARI[durum]})")
+            if p is not None:
+                eslenen.append(p)
+            elif _KAPORTA.search(_kucuk(ad)):
+                belirsiz.append(ad)
+        kategoriler.append((durum, liste == [], eslenen, belirsiz))
+    anilan = {p for _, _, eslenen, _ in kategoriler for p in eslenen}
+    hatasiz = all(bos for _, bos, _, _ in kategoriler)
+    belirsiz_durumlar = {durum for durum, _, _, belirsiz in kategoriler if belirsiz}
+
+    if esas:
+        for durum, bos, eslenen, belirsiz in kategoriler:
+            if not (bos or eslenen) or belirsiz:
                 continue
+            for p, d in site_parcalar.items():
+                if d == durum and p not in anilan:
+                    cakismalar.append(f"Sitede {DURUM_ADLARI[d]}: {PARCA_ADLARI[p]}; açıklamada geçmiyor")
+                    parcalar.pop(p, None)
+        if hatasiz:  # "hatasız": sitenin bildiği her parça orijinal
+            parcalar = {p: "orijinal" for p in site_parcalar}
+
+    for durum, _, eslenen, belirsiz in kategoriler:
+        diger.extend(f"{ad} ({DURUM_ADLARI[durum]})" for ad in belirsiz)
+        for p in eslenen:
             onceki = site_parcalar.get(p)
             if onceki is not None and onceki != durum:
+                if not esas:
+                    continue  # kesin olmayan analiz siteyi ezmez
                 cakismalar.append(f"{PARCA_ADLARI[p]}: sitede {DURUM_ADLARI[onceki]}, açıklamada {DURUM_ADLARI[durum]}")
             parcalar[p] = durum
 
-    if a.get("tramer_tutari") is not None:
-        tramer = a["tramer_tutari"]
-    elif a.get("hasar_kaydi") is False:
-        tramer = 0
+    s = site or {}
+    if esas:
+        tramer = _aciklama_tramer(a) if _aciklama_tramer(a) is not None else s.get("tramer")
+        agir = a.get("agir_hasar") if a.get("agir_hasar") is not None else s.get("agir_hasar")
     else:
-        tramer = (site or {}).get("tramer")
-    agir = a.get("agir_hasar") if a.get("agir_hasar") is not None else (site or {}).get("agir_hasar")
+        tramer = s.get("tramer") if s.get("tramer") is not None else _aciklama_tramer(a)
+        agir = s.get("agir_hasar") if s.get("agir_hasar") is not None else a.get("agir_hasar")
     kaynaklar = (["site"] if site is not None else []) + (["aciklama"] if aciklama is not None else [])
     tam_site = len(site_parcalar) == len(PARCALAR)  # site 13 parçanın hepsini bildiriyorsa
+    aciklama_soyler = esas or site is None
     durumlar = set(parcalar.values())
     return {"parcalar": {p: parcalar[p] for p in PARCALAR if p in parcalar}, "diger": diger, "tramer": tramer,
             "agir_hasar": agir, "cakismalar": cakismalar, "kaynaklar": kaynaklar,
             # bütün araç için bilinen: açıklama açıkça söylüyor ya da site tüm parçaları bildiriyor
-            "boyasiz": not durumlar & {"boyali", "lokal"} and (a.get("boyali_parcalar") == [] or tam_site),
-            "degisensiz": "degisen" not in durumlar and (a.get("degisen_parcalar") == [] or tam_site)}
+            "boyasiz": (not durumlar & {"boyali", "lokal"} and not belirsiz_durumlar & {"boyali", "lokal"}
+                        and ((aciklama_soyler and a.get("boyali_parcalar") == []) or tam_site)),
+            "degisensiz": ("degisen" not in durumlar and "degisen" not in belirsiz_durumlar
+                           and ((aciklama_soyler and a.get("degisen_parcalar") == []) or tam_site))}
 
 
 VARSAYILAN_TERCIH = {"parcalar": {}, "en_cok_degisen": None, "en_cok_boyali": None, "tramer_ust": None,
@@ -226,7 +252,8 @@ def ihlaller(h: dict | None, t: dict) -> list[str]:
 def guncelle(session: Session, ilan: Ilan) -> None:
     """Site bölümü ve açıklama analizinden `ilan.hasar`ı yeniden hesaplar."""
     d = session.get(IlanDetayi, ilan.id)
-    ilan.hasar = birlestir(ilan.site_hasar, d.alanlar if d else None)
+    # model çalışmadıysa (yalnızca kural sonucu) site esas alınır
+    ilan.hasar = birlestir(ilan.site_hasar, d.alanlar if d else None, esas=d is None or d.durum == "tamam")
     session.flush()
 
 

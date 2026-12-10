@@ -72,7 +72,7 @@ def kural_cikar(metin: str) -> dict:
     elif _ara(r"ağır hasar kay[ıi]tl[ıi]|ağır hasarl[ıi]", t):
         a["agir_hasar"] = True
 
-    if _ara(r"hatas[ıi]z", t):
+    if _ara(r"(?<!motor )(?<!şanzıman )(?<!mekanik )(?<!mekanik olarak )(?<!motoru )hatas[ıi]z", t):
         a["boyali_parcalar"] = a["lokal_boyali_parcalar"] = a["degisen_parcalar"] = []
     if _ara(r"boyas[ıi]z", t):
         a["boyali_parcalar"] = a["lokal_boyali_parcalar"] = []
