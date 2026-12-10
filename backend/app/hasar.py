@@ -184,8 +184,13 @@ def birlestir(site: dict | None, aciklama: dict | None) -> dict | None:
         tramer = (site or {}).get("tramer")
     agir = a.get("agir_hasar") if a.get("agir_hasar") is not None else (site or {}).get("agir_hasar")
     kaynaklar = (["site"] if site is not None else []) + (["aciklama"] if aciklama is not None else [])
+    tam_site = len(site_parcalar) == len(PARCALAR)  # site 13 parçanın hepsini bildiriyorsa
+    durumlar = set(parcalar.values())
     return {"parcalar": {p: parcalar[p] for p in PARCALAR if p in parcalar}, "diger": diger, "tramer": tramer,
-            "agir_hasar": agir, "cakismalar": cakismalar, "kaynaklar": kaynaklar}
+            "agir_hasar": agir, "cakismalar": cakismalar, "kaynaklar": kaynaklar,
+            # bütün araç için bilinen: açıklama açıkça söylüyor ya da site tüm parçaları bildiriyor
+            "boyasiz": not durumlar & {"boyali", "lokal"} and (a.get("boyali_parcalar") == [] or tam_site),
+            "degisensiz": "degisen" not in durumlar and (a.get("degisen_parcalar") == [] or tam_site)}
 
 
 VARSAYILAN_TERCIH = {"parcalar": {}, "en_cok_degisen": None, "en_cok_boyali": None, "tramer_ust": None,

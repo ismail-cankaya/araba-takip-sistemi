@@ -115,7 +115,8 @@ def test_yalniz_aciklama_ve_yalniz_site():
     assert h["agir_hasar"] is False and h["cakismalar"] == []
     h = hasar.birlestir(_site({"kaput": "degisen"}, tramer=5000, agir_hasar=False, diger=["Tavan (Dolu Eziği)"]), None)
     assert h == {"parcalar": {"kaput": "degisen"}, "diger": ["Tavan (Dolu Eziği)"], "tramer": 5000,
-                 "agir_hasar": False, "cakismalar": [], "kaynaklar": ["site"]}
+                 "agir_hasar": False, "cakismalar": [], "kaynaklar": ["site"], "boyasiz": False,
+                 "degisensiz": False}
 
 
 def test_aciklamada_tramer_yoksa_site_tramer():
@@ -176,3 +177,17 @@ def test_tercih_varsayilan_ve_kayit(session):
     yeni = {**hasar.VARSAYILAN_TERCIH, "parcalar": {"kaput": "degisen"}, "eylem": "gizle"}
     assert hasar.tercih_kaydet(session, yeni) == yeni
     assert hasar.tercih_getir(session) == yeni
+
+
+def test_boyasiz_degisensiz_bayraklari():
+    h = hasar.birlestir(None, {"boyali_parcalar": [], "lokal_boyali_parcalar": [], "degisen_parcalar": []})
+    assert h["parcalar"] == {} and h["boyasiz"] is True and h["degisensiz"] is True
+    h = hasar.birlestir(None, {"takas": True})
+    assert h["boyasiz"] is False and h["degisensiz"] is False
+    tam = {p: "orijinal" for p in hasar.PARCALAR}
+    h = hasar.birlestir(_site({**tam, "tavan": "boyali"}), None)
+    assert h["boyasiz"] is False and h["degisensiz"] is True
+    h = hasar.birlestir(_site({"kaput": "orijinal"}), None)  # site 13 parçanın hepsini bildirmiyor
+    assert h["boyasiz"] is False and h["degisensiz"] is False
+    h = hasar.birlestir(_site(tam), {"degisen_parcalar": ["kaput"]})
+    assert h["degisensiz"] is False and h["boyasiz"] is True
