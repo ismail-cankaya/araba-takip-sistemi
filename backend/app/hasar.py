@@ -140,6 +140,10 @@ def hasar_bul(site: str, html: str) -> dict | None:
 
 
 _KATEGORILER = [("degisen_parcalar", "degisen"), ("boyali_parcalar", "boyali"), ("lokal_boyali_parcalar", "lokal")]
+# Eşlenemeyen adlar yalnızca kaportayla ilgiliyse "diğer"e girer; açıklamadaki bakım kalemleri
+# ("akü değişti", "lastikler yeni") boya/değişen değildir.
+_KAPORTA = re.compile(r"çam|kapı|kapak|kaput|tampon|tavan|bagaj|direk|podye|marşpiyel|şasi|panel|bel ?alt|"
+                      r"komple|taraf|kaporta|davlumbaz|ayna|kasa|boya")
 
 
 def birlestir(site: dict | None, aciklama: dict | None) -> dict | None:
@@ -169,7 +173,8 @@ def birlestir(site: dict | None, aciklama: dict | None) -> dict | None:
         for ad in liste or []:
             p = parca_anahtari(ad)
             if p is None:
-                diger.append(f"{ad} ({DURUM_ADLARI[durum]})")
+                if _KAPORTA.search(_kucuk(ad)):
+                    diger.append(f"{ad} ({DURUM_ADLARI[durum]})")
                 continue
             onceki = site_parcalar.get(p)
             if onceki is not None and onceki != durum:
