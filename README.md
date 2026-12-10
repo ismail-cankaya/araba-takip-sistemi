@@ -94,16 +94,26 @@ Not: Telegram mesajlarındaki linklerin telefonda da açılması için `.env` i�
 
 ## Günlük kullanım
 
-Otomatik tarama açık aramalarda yapmanız gereken bir şey yok: bildirimlere ve **İlanlar** sayfasına bakın. "Tarama sizi bekliyor" bildirimi gelirse canlı görünümü açıp doğrulamayı geçin ve **Taramalar** sayfasında **Devam** deyin.
+Otomatik tarama açık aramalarda yapmanız gereken bir şey yok: bildirimlere ve **Ana sayfa**ya bakın. Ana sayfa yeni, fiyatı düşen ve piyasanın altındaki ilan sayılarını, son yeni ilanları, çalışan taramayı ve sıradaki programlı taramayı tek ekranda gösterir; sayılara dokununca **İlanlar** o filtreyle açılır. "Tarama sizi bekliyor" bildirimi gelirse canlı görünümü açıp doğrulamayı geçin ve **Taramalar** sayfasında **Devam** deyin.
 
 Elle kayıt için:
 
 1. Telegram'daki hatırlatmadaki ya da arayüzdeki **Aramalar** sayfasındaki "arabam.com'da aç" linkine tıklayın.
 2. Sayfa açılınca eklenti simgesine tıklayın, aramanın doğru seçildiğini görün, **Kaydet** deyin.
 3. İsterseniz sitede 2., 3. sayfaya geçip her birinde yine **Kaydet** deyin.
-4. Arayüzdeki **İlanlar** sayfasında yeni ve fiyatı düşen ilanlara bakın. Beğendiklerinizi **Takip**, istemediklerinizi **✕ (ilgilenmiyorum)** ile işaretleyin. İlgilenmiyorum işaretli ilanlar listede ve bildirimlerde görünmez.
+4. Arayüzdeki **İlanlar** sayfasında yeni ve fiyatı düşen ilanlara bakın. Beğendiklerinizi **Takip**, istemediklerinizi **İlgilenmiyorum** ile (nedenini seçerek) işaretleyin. İlgilenmiyorum işaretli ilanlar listede ve bildirimlerde görünmez.
 
 İpucu: Arama çok sonuç döndürüyorsa (ör. 8.000 ilan) her gün yalnızca en yeni birkaç sayfayı kaydetmek yeterli; linkler en yeni ilan sırasıyla ve sayfa başına 50 ilanla açılır. Filtreyi daraltmak kapsamı artırır.
+
+## Arayüz
+
+Telefonda alttaki sekme çubuğu (Ana sayfa, İlanlar, Aramalar, Taramalar, Diğer), bilgisayarda soldaki menü kullanılır. Tema sistemin açık/koyu ayarını izler.
+
+- **İlanlar:** arama kutusu (marka, model, ilan no), durum çipleri (Yeni, Fiyatı düşen, Fırsat), arama ve kaynak seçimi, sıralama. Telefonda kart listesi; bilgisayarda kart ya da tablo görünümü. Filtreler adres çubuğunda durur, link paylaşılabilir.
+- **İlan detayı:** fotoğraf, fiyat ve piyasa göstergesi (yeşil bölge ucuz, kırmızı pahalı), açıklamadan çıkan bulgular, satıcıya sorulacaklar, ekspertiz/tramer raporu, aynı aracın diğer ilanları, fiyat geçmişi; Maliyet ve Pazarlık ayrı sekmelerde. Telefonda Takip / İlgilenmiyorum / Sitede aç altta sabit durur.
+- **Aramalar:** arama kartları ve elle **Hızlı tara / Detaylı tara**. Arama formunda cümleyle anlatma, model, aralıklar, çoklu seçimler, site linkleri, otomatik tarama programı ve bildirim ayarları bulunur.
+- **Taramalar:** çalışan ve sırada bekleyen işler (sizi bekleyen işte **Canlı görünümü aç** ve **Devam**), geçmiş taramalar.
+- **Diğer:** Piyasa, Kayıtlar (bildirim ayarı ve eklenti kurulumu), Maliyet ayarları, Aracımı satarsam, Günlük özet, Tercihler, Ayarlar.
 
 ## Eklenti kontrol listesi (ilk denemede)
 
@@ -120,7 +130,7 @@ Elle kayıt için:
 ```
 docker compose up -d db                  # test veritabanı da bu sunucuda (araba_test)
 cd backend && uv sync && uv run pytest   # Python testleri
-cd web && npm install && npm run build   # arayüz
+cd web && npm install && npm test && npm run lint && npm run build   # arayüz
 ```
 
 Testler yalnızca elle yazılmış yapay örnekler kullanır; gerçek ilan verisi repoya girmez (`backend/data/` git dışıdır).
