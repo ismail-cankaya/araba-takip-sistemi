@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import httpx
 import pytest
@@ -120,3 +121,34 @@ def test_tutarlilik_duzeltmeleri():
 def test_agir_hasar_yok_hasar_kaydi_yok_demek_degil():
     k = aciklama.kural_cikar("Ağır hasar kaydı yoktur, sağ kapı boyalı.")
     assert k["hasar_kaydi"] is None and k["agir_hasar"] is False
+
+
+HASAR_HTML = (Path(__file__).parent / "ornekler_tarama" / "arabam_hasar.html").read_text(encoding="utf-8")
+
+
+def test_api_yalniz_hasar_bolumu(istemci, session):
+    ilan = ilan_ekle(session, 37192114, fiyat=400000)
+    r = istemci.post("/api/aciklamalar", json={
+        "kaynak": "arabam", "sayfa_url": "https://www.arabam.com/ilan/x/37192114", "hasar_html": HASAR_HTML})
+    assert r.status_code == 200, r.text
+    assert r.json()["durum"] == "hasar" and r.json()["kaynak"] == "site"
+    session.refresh(ilan)
+    assert ilan.hasar["parcalar"]["kaput"] == "degisen" and ilan.hasar["kaynaklar"] == ["site"]
+
+
+def test_api_metin_ve_hasar_birlikte(istemci, session, monkeypatch):
+    monkeypatch.setattr(aciklama, "ollama_istemcisi", lambda: ollama_sahte({}))
+    ilan = ilan_ekle(session, 37192115, fiyat=400000)
+    r = istemci.post("/api/aciklamalar", json={
+        "kaynak": "arabam", "sayfa_url": "https://www.arabam.com/ilan/x/37192115", "metin": METIN,
+        "hasar_html": HASAR_HTML})
+    assert r.status_code == 200, r.text
+    session.refresh(ilan)
+    assert ilan.hasar["kaynaklar"] == ["site", "aciklama"]
+
+
+def test_api_ne_metin_ne_hasar_422(istemci, session):
+    ilan_ekle(session, 37192116, fiyat=400000)
+    r = istemci.post("/api/aciklamalar", json={
+        "kaynak": "arabam", "sayfa_url": "https://www.arabam.com/ilan/x/37192116"})
+    assert r.status_code == 422

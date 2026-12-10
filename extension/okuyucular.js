@@ -54,18 +54,36 @@ function sahibindenOku() {
   };
 }
 
-/** İlan detay sayfası: yalnızca açıklama metni (satıcı adı, telefon, başlık alınmaz).
- *  Bilinen bir açıklama kutusu bulunamazsa kullanıcının fareyle seçtiği metin kullanılır. */
+/** İlan detay sayfası: açıklama metni ve boya/değişen bölümü (satıcı adı, telefon, başlık alınmaz).
+ *  Bilinen bir açıklama kutusu bulunamazsa kullanıcının fareyle seçtiği metin kullanılır.
+ *  Eklenti yalnızca bu fonksiyonu sayfaya enjekte eder: yardımcılar içeride kalmalı. */
 function aciklamaOku() {
+  const sec = (s) => { try { return document.querySelector(s); } catch (e) { return null; } };
+
+  // Boya/değişen bölümü: arabam.com sekmesi ya da sahibinden.com şeması + yalnızca "Ağır Hasar" satırı.
+  let hasarHtml = "";
+  const arabam = sec("#tab-damage-information");
+  if (arabam) hasarHtml = arabam.outerHTML;
+  const sahibinden = sec(".damage-area");
+  if (sahibinden) {
+    hasarHtml = sahibinden.outerHTML;
+    let satirlar = [];
+    try { satirlar = Array.from(document.querySelectorAll(".classifiedInfo li")); } catch (e) { /* yok */ }
+    const agir = satirlar.find((li) => /ağır hasar/i.test(String(li.innerText || li.textContent || "")));
+    if (agir) hasarHtml += `<div class="classifiedInfo"><ul>${agir.outerHTML}</ul></div>`;
+  }
+  const ek = hasarHtml ? { hasar_html: hasarHtml.slice(0, 200000) } : {};
+  const hasarNotu = hasarHtml ? " + boya/değişen bölümü" : "";
+
   const SECICILER = ["#classifiedDescription", "#tab-description", ".tab-description",
     ".description-content", ".classified-description", "[data-testid='description']"];
   for (const s of SECICILER) {
-    let el = null;
-    try { el = document.querySelector(s); } catch (e) { continue; }
+    const el = sec(s);
     const t = el ? String(el.innerText || el.textContent || "").trim() : "";
-    if (t.length >= 20) return { metin: t.slice(0, 20000), ozet: `Açıklama bulundu (${t.length} karakter)` };
+    if (t.length >= 20) return { metin: t.slice(0, 20000), ozet: `Açıklama bulundu (${t.length} karakter)${hasarNotu}`, ...ek };
   }
   const secim = String(window.getSelection ? window.getSelection() : "").trim();
-  if (secim.length >= 20) return { metin: secim.slice(0, 20000), ozet: `Seçili metin (${secim.length} karakter)` };
+  if (secim.length >= 20) return { metin: secim.slice(0, 20000), ozet: `Seçili metin (${secim.length} karakter)${hasarNotu}`, ...ek };
+  if (hasarHtml) return { ozet: "Açıklama bulunamadı; yalnızca boya/değişen bölümü gönderilecek", ...ek };
   return { hata: "Açıklama bulunamadı. Açıklama metnini fareyle seçip eklentiyi yeniden açın." };
 }
