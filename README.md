@@ -109,11 +109,18 @@ Elle kayıt için:
 
 Telefonda alttaki sekme çubuğu (Ana sayfa, İlanlar, Aramalar, Taramalar, Diğer), bilgisayarda soldaki menü kullanılır. Tema sistemin açık/koyu ayarını izler.
 
-- **İlanlar:** arama kutusu (marka, model, ilan no), durum çipleri (Yeni, Fiyatı düşen, Fırsat), arama ve kaynak seçimi, sıralama. Telefonda kart listesi; bilgisayarda kart ya da tablo görünümü. Filtreler adres çubuğunda durur, link paylaşılabilir.
+- **İlanlar:** arama kutusu (marka, model, ilan no), durum çipleri (Yeni, Fiyatı düşen, Fırsat), arama ve kaynak seçimi, sıralama. Telefonda kart listesi; bilgisayarda kart ya da tablo görünümü. Filtreler adres çubuğunda durur, link paylaşılabilir. Her ilanda kısa bir boya/değişen satırı vardır ("2 değişen · 3 boyalı · 8 bin TL tramer"); üzerine gelince (telefonda dokununca) parça parça ayrıntı açılır.
 - **İlan detayı:** fotoğraf, fiyat ve piyasa göstergesi (yeşil bölge ucuz, kırmızı pahalı), açıklamadan çıkan bulgular, satıcıya sorulacaklar, ekspertiz/tramer raporu, aynı aracın diğer ilanları, fiyat geçmişi; Maliyet ve Pazarlık ayrı sekmelerde. Telefonda Takip / İlgilenmiyorum / Sitede aç altta sabit durur.
 - **Aramalar:** arama kartları ve elle **Hızlı tara / Detaylı tara**. Arama formunda cümleyle anlatma, model, aralıklar, çoklu seçimler, site linkleri, otomatik tarama programı ve bildirim ayarları bulunur.
 - **Taramalar:** çalışan ve sırada bekleyen işler (sizi bekleyen işte **Canlı görünümü aç** ve **Devam**), geçmiş taramalar.
 - **Diğer:** Piyasa, Kayıtlar (bildirim ayarı ve eklenti kurulumu), Maliyet ayarları, Aracımı satarsam, Günlük özet, Tercihler, Ayarlar.
+
+## Boya / değişen ve hasar tercihleri
+
+- Bilgi iki yerden gelir: ilanın sitedeki boya/değişen bölümü (arabam.com ve sahibinden.com detay sayfası) ve ilan açıklaması. Detaylı tarama ikisini de okur; eklentide **Açıklamayı analiz et** de bölümü birlikte gönderir. Arama sonuç sayfalarında bu bilgi yoktur, yalnızca detay sayfası açılınca gelir.
+- İkisi çelişirse **açıklama esas alınır**; fark ayrıntı kutusunda ve ilan detayında "Site ile açıklama farklı" diye gösterilir.
+- Parçalar 13 standart ekspertiz parçasına eşlenir (kaput, tavan, bagaj, 4 çamurluk, 4 kapı, 2 tampon).
+- **Ayarlar → Hasar tercihleri:** her parça için Fark etmez / Değişen olmasın / Boya da olmasın (lokal boya serbest), en çok değişen / boyalı sayısı, tramer üst sınırı, ağır hasar. Uymayan ilanlar ya kırmızı işaretlenir ya da listeden ve ana sayfadan gizlenir; gizlenenler için listede "N ilan gizlendi · Göster" yazar. Takip ettiğiniz ilanlar ve hasar bilgisi olmayan ilanlar hiç gizlenmez.
 
 ## Eklenti kontrol listesi (ilk denemede)
 

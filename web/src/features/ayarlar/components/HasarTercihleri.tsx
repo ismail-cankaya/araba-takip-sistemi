@@ -45,10 +45,12 @@ function Form({ ilk }: { ilk: HasarTercihi }) {
             {PARCALAR.map(([k, ad]) => (
               <li key={k} className="flex items-center justify-between gap-3">
                 <label htmlFor={`parca-${k}`} className="text-[15px]">{ad}</label>
-                <Select id={`parca-${k}`} data-parca={k} className="w-44 shrink-0" value={t.parcalar[k] ?? "farketmez"}
-                        onChange={(e) => parcaDegistir(k, e.target.value as ParcaKurali)}>
-                  {KURALLAR.map(([v, e]) => <option key={v} value={v}>{e}</option>)}
-                </Select>
+                <div className="w-44 shrink-0">
+                  <Select id={`parca-${k}`} data-parca={k} value={t.parcalar[k] ?? "farketmez"}
+                          onChange={(e) => parcaDegistir(k, e.target.value as ParcaKurali)}>
+                    {KURALLAR.map(([v, e]) => <option key={v} value={v}>{e}</option>)}
+                  </Select>
+                </div>
               </li>
             ))}
           </ul>
