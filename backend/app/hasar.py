@@ -132,3 +132,76 @@ def hasar_bul(site: str, html: str) -> dict | None:
     if site == "sahibinden":
         return sahibinden_hasar(html)
     return None
+
+
+_KATEGORILER = [("degisen_parcalar", "degisen"), ("boyali_parcalar", "boyali"), ("lokal_boyali_parcalar", "lokal")]
+
+
+def birlestir(site: dict | None, aciklama: dict | None) -> dict | None:
+    """Site bölümü ile açıklama analizini birleştirir; açıklamanın söylediği konuda açıklama kazanır."""
+    if site is None and aciklama is None:
+        return None
+    site_parcalar = dict((site or {}).get("parcalar") or {})
+    parcalar = dict(site_parcalar)
+    diger = list((site or {}).get("diger") or [])
+    cakismalar: list[str] = []
+    a = aciklama or {}
+    listeler = [(a.get(alan), durum) for alan, durum in _KATEGORILER]
+    anilan = {k for liste, _ in listeler if liste for k in map(parca_anahtari, liste) if k}
+    hatasiz = all(liste == [] for liste, _ in listeler)
+
+    for liste, durum in listeler:
+        if liste is None:
+            continue
+        for p, d in site_parcalar.items():
+            if d == durum and p not in anilan:
+                cakismalar.append(f"Sitede {DURUM_ADLARI[d]}: {PARCA_ADLARI[p]}; açıklamada geçmiyor")
+                parcalar.pop(p, None)
+    if hatasiz:  # "hatasız": sitenin bildiği her parça orijinal
+        parcalar = {p: "orijinal" for p in site_parcalar}
+
+    for liste, durum in listeler:
+        for ad in liste or []:
+            p = parca_anahtari(ad)
+            if p is None:
+                diger.append(f"{ad} ({DURUM_ADLARI[durum]})")
+                continue
+            onceki = site_parcalar.get(p)
+            if onceki is not None and onceki != durum:
+                cakismalar.append(f"{PARCA_ADLARI[p]}: sitede {DURUM_ADLARI[onceki]}, açıklamada {DURUM_ADLARI[durum]}")
+            parcalar[p] = durum
+
+    if a.get("tramer_tutari") is not None:
+        tramer = a["tramer_tutari"]
+    elif a.get("hasar_kaydi") is False:
+        tramer = 0
+    else:
+        tramer = (site or {}).get("tramer")
+    agir = a.get("agir_hasar") if a.get("agir_hasar") is not None else (site or {}).get("agir_hasar")
+    kaynaklar = (["site"] if site is not None else []) + (["aciklama"] if aciklama is not None else [])
+    return {"parcalar": {p: parcalar[p] for p in PARCALAR if p in parcalar}, "diger": diger, "tramer": tramer,
+            "agir_hasar": agir, "cakismalar": cakismalar, "kaynaklar": kaynaklar}
+
+
+VARSAYILAN_TERCIH = {"parcalar": {}, "en_cok_degisen": None, "en_cok_boyali": None, "tramer_ust": None,
+                     "agir_hasar": False, "eylem": "isaretle"}
+
+
+def ihlaller(h: dict | None, t: dict) -> list[str]:
+    """Tercihe uymayan yönler; bilinmeyen değer hiçbir kuralı ihlal etmez. Lokal boya serbesttir."""
+    if not h:
+        return []
+    parcalar = h.get("parcalar") or {}
+    kurallar = t.get("parcalar") or {}
+    sonuc = [p for p in PARCALAR if (kurallar.get(p) == "degisen" and parcalar.get(p) == "degisen")
+             or (kurallar.get(p) == "boya" and parcalar.get(p) in ("degisen", "boyali"))]
+    sayilar = {d: sum(1 for v in parcalar.values() if v == d) for d in ("degisen", "boyali")}
+    if t.get("en_cok_degisen") is not None and sayilar["degisen"] > t["en_cok_degisen"]:
+        sonuc.append("degisen_sayisi")
+    if t.get("en_cok_boyali") is not None and sayilar["boyali"] > t["en_cok_boyali"]:
+        sonuc.append("boyali_sayisi")
+    if t.get("tramer_ust") is not None and h.get("tramer") is not None and h["tramer"] > t["tramer_ust"]:
+        sonuc.append("tramer")
+    if t.get("agir_hasar") and h.get("agir_hasar") is True:
+        sonuc.append("agir_hasar")
+    return sonuc

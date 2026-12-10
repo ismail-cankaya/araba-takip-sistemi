@@ -77,3 +77,71 @@ def test_hasar_bul_site_secer():
     assert hasar.hasar_bul("sahibinden", ORNEK("sahibinden_hasar.html")) is not None
     assert hasar.hasar_bul("arabam", ORNEK("arabam_hasar.html")) is not None
     assert hasar.hasar_bul("baska", "<html></html>") is None
+
+
+def _site(parcalar, **diger):
+    return {"parcalar": parcalar, "diger": [], "tramer": None, "agir_hasar": None, **diger}
+
+
+def test_aciklama_kazanir_ve_celiski_yazilir():
+    a = {"degisen_parcalar": [], "boyali_parcalar": None, "lokal_boyali_parcalar": None, "tramer_tutari": 8000}
+    h = hasar.birlestir(_site({"kaput": "degisen", "tavan": "boyali"}), a)
+    assert "kaput" not in h["parcalar"] and h["parcalar"]["tavan"] == "boyali" and h["tramer"] == 8000
+    assert h["cakismalar"] == ["Sitede değişen: Kaput; açıklamada geçmiyor"]
+    assert h["kaynaklar"] == ["site", "aciklama"]
+
+
+def test_aciklama_parcayi_ezer_eslenemeyen_digere():
+    h = hasar.birlestir(_site({"kaput": "boyali"}), {"degisen_parcalar": ["motor kaputu", "direkler"]})
+    assert h["parcalar"]["kaput"] == "degisen" and h["diger"] == ["direkler (değişen)"]
+    assert h["cakismalar"] == ["Kaput: sitede boyalı, açıklamada değişen"]
+
+
+def test_boyasiz_aciklama_siteyi_ezer():
+    site = _site({"kaput": "boyali", "tavan": "lokal", "bagaj": "boyali"})
+    h = hasar.birlestir(site, {"boyali_parcalar": [], "lokal_boyali_parcalar": [], "degisen_parcalar": None})
+    assert h["parcalar"] == {} and len(h["cakismalar"]) == 3
+
+
+def test_hatasiz_aciklama_tum_site_parcalarini_orijinal_yapar():
+    site = _site({"kaput": "orijinal", "tavan": "boyali"})
+    h = hasar.birlestir(site, {"boyali_parcalar": [], "lokal_boyali_parcalar": [], "degisen_parcalar": []})
+    assert h["parcalar"] == {"kaput": "orijinal", "tavan": "orijinal"}
+
+
+def test_yalniz_aciklama_ve_yalniz_site():
+    h = hasar.birlestir(None, {"boyali_parcalar": ["sağ arka kapı"], "agir_hasar": False, "tramer_tutari": None})
+    assert h["parcalar"] == {"sag_arka_kapi": "boyali"} and h["kaynaklar"] == ["aciklama"]
+    assert h["agir_hasar"] is False and h["cakismalar"] == []
+    h = hasar.birlestir(_site({"kaput": "degisen"}, tramer=5000, agir_hasar=False, diger=["Tavan (Dolu Eziği)"]), None)
+    assert h == {"parcalar": {"kaput": "degisen"}, "diger": ["Tavan (Dolu Eziği)"], "tramer": 5000,
+                 "agir_hasar": False, "cakismalar": [], "kaynaklar": ["site"]}
+
+
+def test_aciklamada_tramer_yoksa_site_tramer():
+    h = hasar.birlestir(_site({}, tramer=3000, agir_hasar=True), {"tramer_tutari": None, "agir_hasar": None})
+    assert h["tramer"] == 3000 and h["agir_hasar"] is True
+
+
+def test_ikisi_de_yoksa_none():
+    assert hasar.birlestir(None, None) is None
+
+
+def test_ihlaller():
+    h = {"parcalar": {"kaput": "degisen", "tavan": "boyali", "bagaj": "lokal"}, "tramer": 30000, "agir_hasar": True}
+    t = {**hasar.VARSAYILAN_TERCIH, "parcalar": {"kaput": "degisen", "tavan": "boya", "bagaj": "boya"},
+         "en_cok_boyali": 0, "tramer_ust": 20000, "agir_hasar": True}
+    assert hasar.ihlaller(h, t) == ["kaput", "tavan", "boyali_sayisi", "tramer", "agir_hasar"]
+    assert hasar.ihlaller(None, t) == []
+    assert hasar.ihlaller({"parcalar": {}, "tramer": None, "agir_hasar": None}, t) == []
+
+
+def test_ihlal_degisen_sayisi_ve_degisen_kurali_boyayi_affeder():
+    h = {"parcalar": {"kaput": "boyali", "tavan": "degisen", "bagaj": "degisen"}, "tramer": None, "agir_hasar": None}
+    t = {**hasar.VARSAYILAN_TERCIH, "parcalar": {"kaput": "degisen"}, "en_cok_degisen": 1}
+    assert hasar.ihlaller(h, t) == ["degisen_sayisi"]
+
+
+def test_varsayilan_tercih():
+    assert hasar.VARSAYILAN_TERCIH == {"parcalar": {}, "en_cok_degisen": None, "en_cok_boyali": None,
+                                       "tramer_ust": None, "agir_hasar": False, "eylem": "isaretle"}
