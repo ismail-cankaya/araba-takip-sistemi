@@ -10,3 +10,10 @@ export type PiyasaOzeti = {
   dagilim: { ilan_id: number; yil: number | null; km: number | null; fiyat: number; sapma_yuzde: number | null }[];
 };
 export const modelAnahtari = (m: ModelSatiri) => `${m.marka_anahtar}/${m.model_anahtar}`;
+
+/** Adresteki model listede yoksa (eski ya da yanlış link) ilk modele düşer. */
+export function etkinModel(param: string | null, modeller: ModelSatiri[] | undefined): string {
+  if (!modeller?.length) return "";
+  const anahtarlar = modeller.map(modelAnahtari);
+  return param && anahtarlar.includes(param) ? param : anahtarlar[0];
+}
