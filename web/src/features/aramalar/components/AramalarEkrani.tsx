@@ -2,6 +2,7 @@
 
 import { Plus } from "lucide-react";
 import Link from "next/link";
+import { SiteSecimi } from "@/features/taramalar";
 import { dugmeSinifi, EmptyState, HataKutusu, Skeleton } from "@/shared/ui";
 import { useAramalar } from "../hooks";
 import { AramaKarti } from "./AramaKarti";
@@ -14,6 +15,7 @@ export function AramalarEkrani() {
         <h1 className="font-baslik text-3xl font-bold tracking-tight">Aramalar</h1>
         <Link href="/aramalar/yeni" className={dugmeSinifi("birincil")}><Plus className="size-4" aria-hidden />Yeni arama</Link>
       </header>
+      <SiteSecimi />
       {sorgu.isPending ? <Skeleton className="h-48 rounded-kart" /> : sorgu.isError ? (
         <HataKutusu hata={`Aramalar alınamadı: ${sorgu.error.message}. Sistem çalışmıyor olabilir.`} />
       ) : sorgu.data.length === 0 ? (

@@ -3,13 +3,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ILAN_ANAHTARI } from "@/features/ilanlar";
 import { TARAMA_ANAHTARI } from "@/features/taramalar";
-import { ayarlariGetir, ayarlariYaz, girisBaslat, hasarTercihiGetir, hasarTercihiYaz, oturumGetir } from "./api";
+import { girisBaslat, hasarTercihiGetir, hasarTercihiYaz, oturumGetir } from "./api";
 
-export const useTaramaAyarlari = () => useQuery({ queryKey: ["tarama-ayarlari"], queryFn: ayarlariGetir });
-export function useTaramaAyarlariKaydet() {
-  const qc = useQueryClient();
-  return useMutation({ mutationFn: ayarlariYaz, onSuccess: (a) => qc.setQueryData(["tarama-ayarlari"], a) });
-}
+export { useTaramaAyarlari, useTaramaAyarlariKaydet } from "@/features/taramalar";
 export const useOturum = () => useQuery({ queryKey: ["oturum"], queryFn: oturumGetir });
 export function useGirisBaslat() {
   const qc = useQueryClient();

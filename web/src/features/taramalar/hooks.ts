@@ -1,8 +1,8 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { isIslemi, taramalariGetir } from "./api";
-import { AKTIF_DURUMLAR, type TaramaIsi } from "./types";
+import { ayarlariGetir, ayarlariYaz, isIslemi, taramalariGetir } from "./api";
+import { AKTIF_DURUMLAR, type GenelTaramaAyarlari, type TaramaIsi } from "./types";
 
 export const TARAMA_ANAHTARI = ["taramalar"] as const;
 
@@ -31,5 +31,33 @@ export function useIsIslemi() {
   return useMutation({
     mutationFn: ({ id, ad }: { id: number; ad: "iptal" | "devam" }) => isIslemi(id, ad),
     onSettled: () => qc.invalidateQueries({ queryKey: TARAMA_ANAHTARI }),
+  });
+}
+
+export const AYAR_ANAHTARI = ["tarama-ayarlari"] as const;
+
+export const useTaramaAyarlari = () => useQuery({ queryKey: AYAR_ANAHTARI, queryFn: ayarlariGetir });
+
+export function useTaramaAyarlariKaydet() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: ayarlariYaz, onSuccess: (a) => qc.setQueryData(AYAR_ANAHTARI, a) });
+}
+
+/** Site aç/kapa: ekranda hemen değişir, kaydedilemezse eski hâline döner. */
+export function useSiteAc() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ site, acik }: { site: string; acik: boolean }) => {
+      const a = qc.getQueryData<GenelTaramaAyarlari>(AYAR_ANAHTARI) ?? await ayarlariGetir();
+      return ayarlariYaz({ ...a, siteler: { ...a.siteler, [site]: acik } });
+    },
+    onMutate: async ({ site, acik }) => {
+      await qc.cancelQueries({ queryKey: AYAR_ANAHTARI });
+      const onceki = qc.getQueryData<GenelTaramaAyarlari>(AYAR_ANAHTARI);
+      if (onceki) qc.setQueryData(AYAR_ANAHTARI, { ...onceki, siteler: { ...onceki.siteler, [site]: acik } });
+      return { onceki };
+    },
+    onError: (_h, _d, baglam) => { if (baglam?.onceki) qc.setQueryData(AYAR_ANAHTARI, baglam.onceki); },
+    onSuccess: (a) => qc.setQueryData(AYAR_ANAHTARI, a),
   });
 }
