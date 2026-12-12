@@ -29,6 +29,19 @@ def test_arabam_dogrulama_tanir():
                       "Tarayıcınızı kontrol ediyoruz", "<html></html>") == "dogrulama"
 
 
+def test_sahibinden_basili_tut_dogrulamasi_tanir():
+    # 12 Aralık 2026: 2. sonuç sayfasında çıkan "Basılı Tut" ekranı (gerçek sayfadan kısaltıldı)
+    url = "https://www.sahibinden.com/otomobil/benzin-lpg?price_max=500000&pagingOffset=20"
+    html = ("<html><head><title>Access to this page has been denied</title>"
+            "<script>window._pxAppId = 'PXQerrWGjI';</script></head><body>"
+            "<div class='px-captcha-container'><div id='px-captcha'></div></div></body></html>")
+    metin = ("Bağlantınız kontrol ediliyor...\nDevam edebilmek için lütfen aşağıdaki butona basılı tutun.\n"
+             "Referans Kimliği 060bba80")
+    assert sayfa_turu("sahibinden", url, "Access to this page has been denied", metin, html) == "dogrulama"
+    # metin henüz yüklenmemiş olsa da işaretlemeden tanınır
+    assert sayfa_turu("sahibinden", url, "", "", html) == "dogrulama"
+
+
 def test_arabam_liste_ve_detay():
     html = '<script>window.model = {"Total": 3, "Documents": []};</script>'
     assert sayfa_turu("arabam", "https://www.arabam.com/ikinci-el/otomobil?fuel=LPG", "LPG", "", html) == "liste"
