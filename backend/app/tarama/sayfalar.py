@@ -22,11 +22,14 @@ def sayfa_turu(site: str, url: str, baslik: str, metin_basi: str, html: str) -> 
     yol = urlparse(url).path
     if url.startswith("https://secure.sahibinden.com/giris") or "giriş yapmanız gerekmektedir" in kucuk:
         return "giris"
-    if (re.search(r"bir dakika lütfen|just a moment", baslik or "", re.I)
-            or "tarayıcınızı kontrol ediyoruz" in kucuk
-            or (site == "sahibinden" and yol.startswith("/cs/"))):
-        return "dogrulama"
     agac = HTMLParser(html or "")
+    if (re.search(r"bir dakika lütfen|just a moment|access to this page has been denied", baslik or "", re.I)
+            or "tarayıcınızı kontrol ediyoruz" in kucuk
+            or "bağlantınız kontrol ediliyor" in kucuk
+            or (site == "sahibinden" and yol.startswith("/cs/"))
+            # "Basılı Tut" bot doğrulaması: kullanıcı ekrandan geçer, biz basmayız
+            or agac.css_first("#px-captcha, .px-captcha-container") is not None):
+        return "dogrulama"
     if site == "arabam":
         if ("window.model" in html or "id=\"model-data\"" in html) and "\"Documents\"" in html:
             return "liste"
