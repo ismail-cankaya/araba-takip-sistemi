@@ -1,7 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from "recharts";
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Bolum } from "@/shared/ui";
 import type { PiyasaOzeti } from "../types";
 
@@ -26,30 +25,6 @@ export function HaftalikGrafik({ p }: { p: PiyasaOzeti }) {
             <Line type="monotone" dataKey="medyan" stroke="var(--plaka)" strokeWidth={2.5} dot={{ r: 3, fill: "var(--plaka)" }}
                   isAnimationActive={false} />
           </LineChart>
-        </ResponsiveContainer>
-      </div>
-    </Bolum>
-  );
-}
-
-export function DagilimGrafigi({ p }: { p: PiyasaOzeti }) {
-  const router = useRouter();
-  return (
-    <Bolum baslik="Yıl ve fiyat" aciklama="Yayındaki ilanlar; bir noktaya dokununca ilan açılır.">
-      <div className="h-72 w-full">
-        <ResponsiveContainer>
-          <ScatterChart margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-            <CartesianGrid stroke="var(--cizgi)" />
-            <XAxis dataKey="yil" type="number" domain={["dataMin - 1", "dataMax + 1"]} tick={EKSEN} stroke="var(--cizgi)"
-                   allowDecimals={false} name="Yıl" />
-            <YAxis dataKey="fiyat" type="number" width={64} tick={EKSEN} stroke="var(--cizgi)" tickFormatter={bin} name="Fiyat" />
-            <Tooltip contentStyle={IPUCU} formatter={(v, ad) => (ad === "Fiyat" ? tlMetni(Number(v)) : String(v))} />
-            <Scatter data={p.dagilim.filter((d) => d.yil != null)} fill="var(--plaka)" isAnimationActive={false} className="cursor-pointer"
-                     onClick={(n) => {
-                       const id = (n as unknown as { payload?: { ilan_id?: number } }).payload?.ilan_id;
-                       if (id) router.push(`/ilanlar/${id}`);
-                     }} />
-          </ScatterChart>
         </ResponsiveContainer>
       </div>
     </Bolum>

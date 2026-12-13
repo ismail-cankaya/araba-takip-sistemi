@@ -15,17 +15,18 @@ function ciz(ui: React.ReactNode, yanitlar: Record<string, unknown>) {
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe("Marka Rehberi listeleri", () => {
+describe("Piyasa listeleri", () => {
   it("marka kartları modellere bağlanır", async () => {
     ciz(<MarkaListesi />, { "/api/piyasa/markalar": [
       { marka: "Renault", marka_anahtar: "renault", model_sayisi: 3, adet: 124 },
       { marka: "Fiat", marka_anahtar: "fiat", model_sayisi: 1, adet: 9 },
     ] });
     const renault = await screen.findByRole("link", { name: /Renault/ });
-    expect(renault).toHaveAttribute("href", "/rehber/renault");
+    expect(renault).toHaveAttribute("href", "/piyasa/renault");
     expect(renault).toHaveTextContent("3 model");
     expect(renault).toHaveTextContent("124 ilan");
-    expect(screen.getByRole("link", { name: /Fiat/ })).toHaveAttribute("href", "/rehber/fiat");
+    expect(screen.getByRole("link", { name: /Fiat/ })).toHaveAttribute("href", "/piyasa/fiat");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Piyasa");
   });
 
   it("veri yoksa boş durum", async () => {
@@ -38,9 +39,10 @@ describe("Marka Rehberi listeleri", () => {
       { marka: "Renault", model: "Clio", marka_anahtar: "renault", model_anahtar: "clio", adet: 80 },
     ] });
     const clio = await screen.findByRole("link", { name: /Clio/ });
-    expect(clio).toHaveAttribute("href", "/rehber/renault/clio");
+    expect(clio).toHaveAttribute("href", "/piyasa/renault/clio");
     expect(clio).toHaveTextContent("80 ilan");
     expect(screen.getByRole("heading", { name: "Renault" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Tüm markalar/ })).toHaveAttribute("href", "/piyasa");
   });
 
   it("bilinmeyen markada boş durum", async () => {

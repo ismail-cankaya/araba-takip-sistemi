@@ -11,7 +11,7 @@ let arama = "";
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace, push: vi.fn() }),
   useSearchParams: () => new URLSearchParams(arama),
-  usePathname: () => "/rehber/renault/clio",
+  usePathname: () => "/piyasa/renault/clio",
 }));
 
 const ozet: ModelOzetVerisi = {
@@ -71,7 +71,7 @@ describe("model özeti", () => {
     fetchTaklidi(0);
     ciz(<ModelOzeti marka="renault" model="clio" />);
     fireEvent.click(await screen.findByRole("button", { name: "2010" }));
-    expect(replace).toHaveBeenCalledWith("/rehber/renault/clio?yil=2010", { scroll: false });
+    expect(replace).toHaveBeenCalledWith("/piyasa/renault/clio?yil=2010", { scroll: false });
   });
 
   it("seçili yılın en düşük / ortanca / en yüksek fiyatı ve az veri uyarısı", async () => {
@@ -97,6 +97,16 @@ describe("model özeti", () => {
     ciz(<ModelOzeti marka="renault" model="clio" />);
     expect(await screen.findByRole("link", { name: /Tüm ilanları gör/ }))
       .toHaveAttribute("href", "/ilanlar?marka_anahtar=renault&model_anahtar=clio&yil=2010");
+  });
+});
+
+describe("model özeti bölümleri", () => {
+  it("geri bağlantısı markaya, ne zaman almalı ve haftalık grafik sayfada", async () => {
+    fetchTaklidi(0);
+    ciz(<ModelOzeti marka="renault" model="clio" />);
+    expect(await screen.findByRole("heading", { name: "Ne zaman almalı?" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Haftalık medyan ilan fiyatı" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /renault/i })).toHaveAttribute("href", "/piyasa/renault");
   });
 });
 

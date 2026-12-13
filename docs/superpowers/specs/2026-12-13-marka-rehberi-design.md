@@ -52,3 +52,10 @@ aralığı, fiyat eğilimi, hasar durumu hesaba katılmış fırsat sıralaması
 
 ## Kapsam dışı
 Satış fiyatı tahmini, mevsimsellik, tramer tutarına göre ayrıca sınıflama, marka sayfasında grafik.
+
+## Son adım (İsmail onayıyla, 2026-12-13)
+
+Eski Piyasa sayfası kaldırıldı; Marka Rehberi'nin içeriği onun yerine geçti ve adı **Piyasa** oldu. Menüde tek "Piyasa" girişi
+(Takip grubunda, eski yerinde), adresler `/piyasa`, `/piyasa/{marka}`, `/piyasa/{marka}/{model}`. `/rehber/...` adresleri ve eski
+`/piyasa?model=marka/model` bağlantıları yeni adreslere yönlenir. Haftalık grafik ve "Ne zaman almalı?" `features/piyasa` içinde
+kendi dosyalarına taşındı; eski yıl-fiyat dağılım grafiği yerini yıl seçimli grafiğe bıraktı.

@@ -12,7 +12,7 @@ describe("AppShell", () => {
     await userEvent.click(screen.getByRole("button", { name: "Diğer" }));
     const sayfa = screen.getByRole("dialog", { name: "Diğer" });
     expect(within(sayfa).getByRole("link", { name: /Piyasa/ })).toHaveAttribute("href", "/piyasa");
-    expect(within(sayfa).getByRole("link", { name: /Marka Rehberi/ })).toHaveAttribute("href", "/rehber");
+    expect(within(sayfa).queryByRole("link", { name: /Marka Rehberi/ })).not.toBeInTheDocument();
     expect(within(sayfa).getByRole("link", { name: /Ayarlar/ })).toHaveAttribute("href", "/ayarlar");
   });
 

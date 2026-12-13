@@ -5,7 +5,7 @@ import { ChevronLeft } from "lucide-react";
 import { sayi } from "@/shared/lib/bicim";
 import { EmptyState, HataKutusu, Skeleton } from "@/shared/ui";
 import { useMarkaModelleri } from "../hooks";
-import { KartIzgarasi, RehberKarti } from "./MarkaListesi";
+import { KartIzgarasi, PiyasaKarti } from "./MarkaListesi";
 
 export function GeriBaglantisi({ href, children }: { href: string; children: React.ReactNode }) {
   return (
@@ -21,7 +21,7 @@ export function ModelListesi({ marka }: { marka: string }) {
   return (
     <div className="flex flex-col gap-4">
       <header className="flex flex-col gap-1">
-        <GeriBaglantisi href="/rehber">Tüm markalar</GeriBaglantisi>
+        <GeriBaglantisi href="/piyasa">Tüm markalar</GeriBaglantisi>
         <h1 className="font-baslik text-3xl font-bold tracking-tight">{ad}</h1>
       </header>
       {modeller.isError ? <HataKutusu hata={modeller.error} /> : modeller.isPending ? <Skeleton className="h-48 rounded-kart" /> :
@@ -30,8 +30,8 @@ export function ModelListesi({ marka }: { marka: string }) {
       ) : (
         <KartIzgarasi>
           {modeller.data.map((m) => (
-            <RehberKarti key={m.model_anahtar}
-                         href={`/rehber/${encodeURIComponent(m.marka_anahtar)}/${encodeURIComponent(m.model_anahtar)}`}
+            <PiyasaKarti key={m.model_anahtar}
+                         href={`/piyasa/${encodeURIComponent(m.marka_anahtar)}/${encodeURIComponent(m.model_anahtar)}`}
                          baslik={m.model ?? m.model_anahtar} alt={`${sayi(m.adet)} ilan`} />
           ))}
         </KartIzgarasi>

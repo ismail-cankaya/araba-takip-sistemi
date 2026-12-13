@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { TriangleAlert } from "lucide-react";
-import { EgilimBolumu, HaftalikGrafik, Kutucuk } from "@/features/piyasa";
 import { sayi, tl } from "@/shared/lib/bicim";
 import { cn } from "@/shared/lib/cn";
 import { Bolum, Chip, ChipGrubu, dugmeSinifi, EmptyState, HataKutusu, Skeleton } from "@/shared/ui";
 import { useMarkaModelleri, useModelOzeti } from "../hooks";
 import type { ModelOzetVerisi, YilBandi } from "../types";
+import { EgilimBolumu, Kutucuk } from "./EgilimBolumu";
 import { FirsatListesi } from "./FirsatListesi";
+import { HaftalikGrafik } from "./HaftalikGrafik";
 import { GeriBaglantisi } from "./ModelListesi";
 import { YilFiyatGrafigi } from "./YilFiyatGrafigi";
 
@@ -86,7 +87,7 @@ export function ModelOzeti({ marka, model }: { marka: string; model: string }) {
   return (
     <div className="flex flex-col gap-4">
       <header className="flex flex-col gap-1">
-        <GeriBaglantisi href={`/rehber/${encodeURIComponent(marka)}`}>{satir?.marka ?? marka}</GeriBaglantisi>
+        <GeriBaglantisi href={`/piyasa/${encodeURIComponent(marka)}`}>{satir?.marka ?? marka}</GeriBaglantisi>
         <h1 className="font-baslik text-3xl font-bold tracking-tight">{satir ? `${satir.marka} ${satir.model}` : model}</h1>
       </header>
       {ozet.isError ? <HataKutusu hata={ozet.error} /> : !p ? <Skeleton className="h-64 rounded-kart" /> :

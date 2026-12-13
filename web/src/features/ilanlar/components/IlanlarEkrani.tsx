@@ -48,7 +48,7 @@ export function HasarGizlenenNotu({ sayi: adet, goster }: { sayi: number; goster
   );
 }
 
-/** Marka Rehberi'nden gelinen marka/model/yıl filtresi; × ile üçü birden kalkar. */
+/** Piyasa sayfasından gelinen marka/model/yıl filtresi; × ile üçü birden kalkar. */
 export function AracFiltresiCipi({ filtre, ad, temizle }: { filtre: IlanFiltresi; ad: string | null; temizle: () => void }) {
   if (!filtre.marka_anahtar && !filtre.model_anahtar && filtre.yil == null) return null;
   const arac = ad ?? [filtre.marka_anahtar, filtre.model_anahtar].filter(Boolean).join(" ");

@@ -1,8 +1,13 @@
 import { api } from "@/shared/api/istemci";
-import type { ModelSatiri, PiyasaOzeti } from "./types";
+import type { FirsatListesi, MarkaSatiri, ModelOzetVerisi, ModelSatiri } from "./types";
+import { FIRSAT_SAYFA } from "./types";
 
-export const modelleriGetir = () => api<ModelSatiri[]>("/api/piyasa/modeller");
-export function piyasaGetir(anahtar: string) {
-  const [marka_anahtar, model_anahtar] = anahtar.split("/");
-  return api<PiyasaOzeti>(`/api/piyasa?${new URLSearchParams({ marka_anahtar, model_anahtar })}`);
-}
+/** Marka verilmezse tüm modeller (Aracımı satarsam bunu kullanır). */
+export const modelleriGetir = (marka?: string) =>
+  api<ModelSatiri[]>(marka ? `/api/piyasa/modeller?${new URLSearchParams({ marka_anahtar: marka })}` : "/api/piyasa/modeller");
+export const markalariGetir = () => api<MarkaSatiri[]>("/api/piyasa/markalar");
+export const modelOzetiGetir = (marka: string, model: string) =>
+  api<ModelOzetVerisi>(`/api/piyasa?${new URLSearchParams({ marka_anahtar: marka, model_anahtar: model })}`);
+export const firsatlariGetir = (marka: string, model: string, sayfa: number) =>
+  api<FirsatListesi>(`/api/piyasa/firsatlar?${new URLSearchParams({
+    marka_anahtar: marka, model_anahtar: model, sayfa: String(sayfa), adet: String(FIRSAT_SAYFA) })}`);
