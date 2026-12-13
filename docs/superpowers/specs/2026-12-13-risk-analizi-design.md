@@ -124,3 +124,17 @@ ekspertiz raporunda boyalı ve değişen parçalar vardı.
 - Profil sürümü 2'ye çıktı: site ve açıklamanın "diğer" kalemleri profile girdi. Geçiş 0018 tüm profilleri yeniden hesaplar.
 - **Ana sayfa notu:** `feature/dashboard-overview` dalındaki `app/rozetler.py` kendi rozetlerini üretiyor. Dallar
   birleşince ana sayfa `risk.rozetler` ve `risk.etkin_hasar` ile beslenmeli.
+
+## Aşama 5 durumu (feature/risk-accuracy-evaluation): altyapı hazır, karar İsmail'de
+
+- **Seçim:** `uv run python -m app.dogruluk sec` 40 ilanlık seti seçer. Önce belge görseli okunanlar, sonra çelişkili ve
+  taksi/ticari/kiralık bulgulu ilanlar gelir. Her ilan için profilden ön etiket üretilir ve
+  `backend/data/dogruluk_etiketleri.json` dosyasına yazılır (git dışı). Dosya varsa ezilmez.
+- **Ölçüm:** `uv run python -m app.dogruluk olc` onaylı etiketlerle profilin güncel hâlini karşılaştırır. Ölçülenler:
+  parça doğruluğu, değişen duyarlılığı, tramer duyarlılığı, taksi/ticari/kiralık ve çelişki tespitinin
+  duyarlılık/kesinliği. Ayrıca hata listesi verir.
+- **Bekleyen (İsmail):**
+  1. Etiketleri ilanları açarak düzeltmek ve `"onaylandi": true` yapmak.
+  2. Kabul eşiklerini belirlemek.
+- **Şu anki engel:** Canlı veride fotoğrafı analiz edilmiş ilan yok (0/15 belgeli). Belgeli ilanlar Aşama 6'daki
+  kuyrukla ya da elle "Fotoğrafları analiz et" ile oluşur.
