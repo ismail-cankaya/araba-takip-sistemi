@@ -4,12 +4,13 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db import get_session
-from app.models import Arama, TaramaIsi
-from app.semalar import ElleTaramaGirdi, TaramaIsiCikti
+from app.models import Arama, AramaIlan, Ilan, TaramaIsi
+from app.piyasa import KALKTI
+from app.semalar import EksikDetaySatiri, ElleTaramaGirdi, TaramaIsiCikti
 from app.tarama import sira
 from app.tarama.ayarlar import GenelTaramaAyarlari, etkin_ayarlar, genel_oku, genel_yaz, oturum_oku
 
@@ -59,6 +60,19 @@ def listele(adet: int = 50, arama_id: int | None = None, session: Session = Depe
     if arama_id is not None:
         sorgu = sorgu.where(TaramaIsi.arama_id == arama_id)
     return [_cikti(i, ad) for i, ad in session.execute(sorgu.limit(min(adet, 500))).all()]
+
+
+@router.get("/eksik", response_model=list[EksikDetaySatiri])
+def eksik_detaylar(session: Session = Depends(get_session)):
+    """Arama ve site başına yayındaki, detayı hiç taranmamış ilan sayısı (Eksik detayları tara için)."""
+    simdi = datetime.now(timezone.utc)
+    satirlar = session.execute(
+        select(Arama.id, Arama.ad, Ilan.kaynak, func.count())
+        .join(AramaIlan, AramaIlan.arama_id == Arama.id).join(Ilan, Ilan.id == AramaIlan.ilan_id)
+        .where(Ilan.detay_zamani.is_(None), Ilan.son_gorulme >= simdi - KALKTI,
+               Ilan.ilgilenmiyorum.is_not(True), Ilan.satildi.is_not(True))
+        .group_by(Arama.id, Arama.ad, Ilan.kaynak).order_by(Arama.ad, Ilan.kaynak)).all()
+    return [EksikDetaySatiri(arama_id=a, arama_adi=ad, site=site, adet=n) for a, ad, site, n in satirlar]
 
 
 @router.post("/giris", response_model=TaramaIsiCikti)

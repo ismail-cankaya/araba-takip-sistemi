@@ -38,9 +38,11 @@ def gun_araligi(gun: date) -> tuple[datetime, datetime]:
     return bas, bas + timedelta(days=1)
 
 
-def _uyarilar(detay: IlanDetayi | None, sapma: float | None) -> list[str]:
+def _uyarilar(detay: IlanDetayi | None, sapma: float | None, detay_eksik: bool = False) -> list[str]:
     u: list[str] = []
-    if detay is None:
+    if detay_eksik:
+        u.append("detay eksik, hasar bilinmiyor")
+    elif detay is None:
         u.append("açıklama okunmadı")
     else:
         a = detay.alanlar or {}
@@ -61,7 +63,7 @@ def _satir(session: Session, i: Ilan, sapma: float | None, bas: datetime, son: d
     return {
         "id": i.id, "ad": i.model_adi or "?", "yil": i.yil, "km": i.km, "fiyat": i.son_fiyat, "sapma": sapma,
         "yeni": bas <= i.ilk_gorulme < son, "takip": i.takip,
-        "uyarilar": _uyarilar(session.get(IlanDetayi, i.id), sapma),
+        "uyarilar": _uyarilar(session.get(IlanDetayi, i.id), sapma, i.detay_zamani is None),
     }
 
 

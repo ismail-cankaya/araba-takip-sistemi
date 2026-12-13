@@ -82,6 +82,7 @@ class Ilan(Base):
     satildi: Mapped[bool] = mapped_column(Boolean, default=False)  # kullanıcı "aradım, satılmış" dedi
     site_hasar: Mapped[dict | None] = mapped_column(JSONB)  # detay sayfasının boya/değişen bölümü
     hasar: Mapped[dict | None] = mapped_column(JSONB)  # site + açıklama birleşimi (hasar.birlestir)
+    detay_zamani: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # boşsa detay eksik
 
     fiyatlar: Mapped[list["FiyatGoruntusu"]] = relationship(
         back_populates="ilan",
@@ -281,7 +282,7 @@ class TaramaIsi(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     arama_id: Mapped[int | None] = mapped_column(ForeignKey("aramalar.id", ondelete="CASCADE"), index=True)
     site: Mapped[str] = mapped_column(String(20))
-    mod: Mapped[str] = mapped_column(String(10))  # hizli | detayli | giris
+    mod: Mapped[str] = mapped_column(String(10))  # hizli | detayli | eksik | giris
     tetikleyen: Mapped[str] = mapped_column(String(10))  # program | elle | kacan
     # bekliyor | calisiyor | kullanici_bekleniyor | bitti | hata | atlandi | iptal
     durum: Mapped[str] = mapped_column(String(25), default="bekliyor")

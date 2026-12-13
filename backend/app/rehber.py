@@ -66,12 +66,15 @@ def firsatlar(session: Session, marka_anahtar: str, model_anahtar: str, sayfa: i
     degerleme = {i.id: d for i, d in satirlar}
     egitim = [i for i in tekil(ilanlar) if i.yil is not None and i.km is not None and i.son_fiyat > 0]
     if len(egitim) < ayarlar.degerleme_min_ornek:
-        return {"ilanlar": [], "toplam": 0,
+        return {"ilanlar": [], "toplam": 0, "detay_eksik": 0,
                 "not": (f"Karşılaştırma için en az {ayarlar.degerleme_min_ornek} ilan gerekiyor "
                         f"(şu an {len(egitim)}).")}
     model = GrupModeli.uydur(egitim)
 
-    aktif = [i for i in egitim if i.son_gorulme >= simdi - KALKTI]
+    # Detayı taranmamış ilanın hasar durumu bilinmez: sıralamaya ve sınıf ortancasına alınmaz, ayrıca sayılır.
+    yayinda = [i for i in egitim if i.son_gorulme >= simdi - KALKTI]
+    aktif = [i for i in yayinda if i.detay_zamani is not None]
+    detay_eksik = sum(1 for i in yayinda if i.detay_zamani is None and not i.ilgilenmiyorum and not i.satildi)
     oran = {i.id: i.son_fiyat / float(np.exp(model.log_tahmin(i.yil, i.km, i.vites))) for i in aktif}
     sinif = {i.id: hasar_sinifi(i.hasar) for i in aktif}
     sinif_oranlari: dict[str, list[float]] = {}
@@ -106,5 +109,6 @@ def firsatlar(session: Session, marka_anahtar: str, model_anahtar: str, sayfa: i
             for sapma, _, _, i, s, n, nedenler in dilim
         ],
         "toplam": len(uygun),
+        "detay_eksik": detay_eksik,
         "not": None,
     }

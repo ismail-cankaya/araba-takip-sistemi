@@ -122,6 +122,7 @@ class IlanOzet(BaseModel):
     uymayan: list[str] = []  # öğrenilen tercihlere uymayan yönler
     hasar: dict | None = None  # site + açıklama birleşik boya/değişen (hasar.birlestir)
     hasar_ihlal: list[str] = []  # hasar tercihine uymayan parçalar / kurallar
+    detay_eksik: bool = False  # detay sayfası hiç taranmadı: açıklama ve hasar bilgisi yok
 
 
 class DegerlemeBilgi(BaseModel):
@@ -251,6 +252,13 @@ class PanelCikti(BaseModel):
 
 class ElleTaramaGirdi(BaseModel):
     arama_id: int
-    mod: Literal["hizli", "detayli"]
+    mod: Literal["hizli", "detayli", "eksik"]  # eksik: yalnız detayı eksik ilanlar
     siteler: list[Literal["arabam", "sahibinden"]] = Field(min_length=1)
     zorla: bool = False
+
+
+class EksikDetaySatiri(BaseModel):
+    arama_id: int
+    arama_adi: str
+    site: str
+    adet: int

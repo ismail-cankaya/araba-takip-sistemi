@@ -99,6 +99,7 @@ class FirsatIlani(IlanOzet):
 class FirsatListesi(BaseModel):
     ilanlar: list[FirsatIlani]
     toplam: int
+    detay_eksik: int = 0  # detayı taranmadığı için sıralamaya alınmayan yayındaki ilan
     not_: str | None = Field(None, alias="not", serialization_alias="not")
 
 

@@ -76,7 +76,7 @@ def _ozet_alanlari(ilan: Ilan, simdi: datetime, d: Degerleme | None) -> dict:
         takip=ilan.takip, ilgilenmiyorum=ilan.ilgilenmiyorum,
         ilgilenmeme_nedeni=ilan.ilgilenmeme_nedeni, satildi=ilan.satildi,
         adil_deger=d.adil_deger if d else None, sapma_yuzde=d.sapma_yuzde if d else None,
-        hasar=ilan.hasar,
+        hasar=ilan.hasar, detay_eksik=ilan.detay_zamani is None,
     )
 
 

@@ -86,15 +86,17 @@ def test_uyarilar(session):
     okunmamis = ilan_ekle(session, 1, fiyat=300000)
     tramersiz = ilan_ekle(session, 2, fiyat=300000)
     hasarli = ilan_ekle(session, 3, fiyat=300000)
-    for i, s in ((okunmamis, -9.0), (tramersiz, -10.0), (hasarli, -18.0)):
+    eksik = ilan_ekle(session, 4, fiyat=300000, detay_zamani=None)
+    for i, s in ((okunmamis, -9.0), (tramersiz, -10.0), (hasarli, -18.0), (eksik, -8.5)):
         sapma_ekle(session, i, s)
     detay_ekle(session, tramersiz, hasar_kaydi=None, tramer_tutari=None)
     detay_ekle(session, hasarli, hasar_kaydi=True, tramer_tutari=42000, agir_hasar=True,
                degisen_parcalar=["kaput", "sol ön çamurluk"])
     v = ozet.topla(session, GUN, SIMDI)
     u = {f["id"]: f["uyarilar"] for f in v["firsatlar"]}
-    assert [f["id"] for f in v["firsatlar"]] == [hasarli.id, tramersiz.id, okunmamis.id]
+    assert [f["id"] for f in v["firsatlar"]] == [hasarli.id, tramersiz.id, okunmamis.id, eksik.id]
     assert u[okunmamis.id] == ["açıklama okunmadı"]
+    assert u[eksik.id] == ["detay eksik, hasar bilinmiyor"]
     assert u[tramersiz.id] == ["tramer bilgisi yok, sorun"]
     assert u[hasarli.id] == ["ağır hasar kaydı", "42.000 TL tramer", "değişen: kaput, sol ön çamurluk",
                              "piyasanın çok altında, nedenini sorun"]

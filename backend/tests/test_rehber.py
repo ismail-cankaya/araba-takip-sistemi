@@ -114,9 +114,23 @@ def test_api_firsatlar(session):
         r = c.get("/api/piyasa/firsatlar", params={"marka_anahtar": "renault", "model_anahtar": "clio"})
         assert r.status_code == 200
         j = r.json()
-        assert j["toplam"] == 40 and len(j["ilanlar"]) == 10 and j["not"] is None
+        assert j["toplam"] == 40 and len(j["ilanlar"]) == 10 and j["not"] is None and j["detay_eksik"] == 0
         assert {"hasar_sinifi", "sinif_sapma_yuzde", "fiyat_kategorisi", "az_veri"} <= set(j["ilanlar"][0])
         assert c.get("/api/piyasa/firsatlar", params={"marka_anahtar": "renault", "model_anahtar": "clio",
                                                       "adet": 0}).status_code == 422
     finally:
         app.dependency_overrides.clear()
+
+
+def test_detayi_eksik_ilan_siralamaya_ve_sinif_ortalamasina_girmez(session):
+    pazar_ekle(session, adet=40)
+    oncesi = {i["id"]: i["sinif_sapma_yuzde"] for i in _hepsi(session)}
+    eksikler = [ilan_ekle(session, 9000 + n, fiyat=int(sentetik_fiyat(2014, 150000) * 0.6), detay_zamani=None)
+                for n in range(3)]
+    r = rehber.firsatlar(session, "renault", "clio", simdi=SIMDI)
+    assert r["toplam"] == 40 and r["detay_eksik"] == 3
+    hepsi = _hepsi(session)
+    assert not {e.id for e in eksikler} & {i["id"] for i in hepsi}
+    sonrasi = {i["id"]: i["sinif_sapma_yuzde"] for i in hepsi}
+    # sınıf ortancası eksik ilanlardan etkilenmez (yalnız eğitim verisi değiştiği için küçük kayma olabilir)
+    assert max(abs(sonrasi[k] - oncesi[k]) for k in oncesi) < 3
