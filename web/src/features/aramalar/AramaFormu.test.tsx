@@ -20,6 +20,10 @@ beforeEach(() => {
   fetchSahte = vi.fn(async (yol: string, i?: RequestInit) => {
     const j = (v: unknown, durum = 200) => new Response(JSON.stringify(v), { status: durum, headers: { "Content-Type": "application/json" } });
     if (yol === "/api/meta") return j(meta);
+    if (yol === "/api/taramalar/ayarlar") return j({
+      siteler: { arabam: true, sahibinden: false }, sayfa_bekleme: [20, 40], detay_bekleme: [15, 30], en_az_aralik_saat: 3,
+      gunluk_sayfa: 40, gunluk_detay: 200, sessiz_baslangic: "00:00", sessiz_bitis: "07:00", kullanici_bekleme_dk: 30,
+    });
     if (yol === "/api/aramalar/onizleme") return j({ arabam_linkleri: ["https://www.arabam.com/ikinci-el/otomobil"], yerel_filtreler: [] });
     if (yol === "/api/aramalar") return j({ id: 9 }, 201);
     if (yol === "/api/aramalar/serbest") return j({
@@ -58,6 +62,35 @@ describe("AramaFormu", () => {
     expect(govde.otomatik).toBe(true);
     expect(govde.program).toEqual([{ gunler: [0, 1, 2, 3, 4, 5, 6], saat: "09:00", mod: "hizli", siteler: ["arabam"] }]);
     expect(push).toHaveBeenCalledWith("/aramalar");
+  });
+
+  it("aramaya özel tarama ayarları: boş alanlar genel ayarı kullanır, doldurulanlar kaydedilir", async () => {
+    ciz();
+    await userEvent.type(await screen.findByLabelText("Ad"), "Özel");
+    const sinir = screen.getByLabelText("Site başına günlük sayfa sınırı");
+    expect(await screen.findByText("Boş: genel ayar (40).")).toBeInTheDocument();
+    expect(screen.getByText("Tümü Ayarlar'daki genel değerleri kullanıyor.")).toBeInTheDocument();
+    await userEvent.type(sinir, "80");
+    await userEvent.selectOptions(screen.getByLabelText("sahibinden.com taransın mı"), "evet");
+    await userEvent.type(screen.getByLabelText("Sayfalar arası bekleme en az"), "5");
+    expect(screen.getByText(/İkisini de doldurun/)).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Sayfalar arası bekleme en çok"), "9");
+    expect(screen.getByText("3 ayar bu aramaya özel; boş alanlarda genel ayar geçerli.")).toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole("button", { name: "Kaydet" })[0]);
+    const post = fetchSahte.mock.calls.find(([y, i]) => y === "/api/aramalar" && i?.method === "POST");
+    expect(JSON.parse(String(post?.[1]?.body)).tarama_ayarlari.ozel).toEqual({
+      siteler: { sahibinden: true }, sayfa_bekleme: [5, 9], detay_bekleme: null, en_az_aralik_saat: null, gunluk_sayfa: 80,
+      gunluk_detay: null, sessiz_baslangic: null, sessiz_bitis: null, kullanici_bekleme_dk: null,
+    });
+  });
+
+  it("genel ayarlara dön özel ayarları temizler", async () => {
+    ciz();
+    const sinir = await screen.findByLabelText("Site başına günlük ilan detayı sınırı");
+    await userEvent.type(sinir, "10");
+    await userEvent.click(screen.getByRole("button", { name: "Genel ayarlara dön" }));
+    expect(sinir).toHaveValue(null);
+    expect(screen.getByText("Tümü Ayarlar'daki genel değerleri kullanıyor.")).toBeInTheDocument();
   });
 
   it("arabam.com önizleme linki gösterilir", async () => {

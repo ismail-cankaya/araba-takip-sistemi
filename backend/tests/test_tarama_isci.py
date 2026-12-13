@@ -324,6 +324,15 @@ def test_gunluk_sayfa_siniri(session, bildirimler):
     assert len(bildirimler) == 1 and "Günlük sayfa sınırı doldu" in bildirimler[0]
 
 
+def test_aramaya_ozel_gunluk_sayfa_siniri_ve_bekleme(session, bildirimler):
+    genel_yaz(session, GenelTaramaAyarlari(gunluk_sayfa=1))
+    a = arama_yap(session, ozel={"gunluk_sayfa": 5})
+    onceki = is_yap(session, a)
+    onceki.durum, onceki.sayfa_sayisi = "bitti", 1
+    i = calistir(session, ortam(session, SahteTarayici({})), is_yap(session, a))
+    assert i.sebep != "Günlük sayfa sınırı doldu"
+
+
 def test_gunluk_detay_siniri(session, bildirimler, ollama):
     genel_yaz(session, GenelTaramaAyarlari(gunluk_detay=2))
     a = arama_yap(session, azami_sayfa=1)

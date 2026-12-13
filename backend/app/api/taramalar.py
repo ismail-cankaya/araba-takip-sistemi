@@ -11,7 +11,7 @@ from app.db import get_session
 from app.models import Arama, TaramaIsi
 from app.semalar import ElleTaramaGirdi, TaramaIsiCikti
 from app.tarama import sira
-from app.tarama.ayarlar import GenelTaramaAyarlari, genel_oku, genel_yaz, oturum_oku
+from app.tarama.ayarlar import GenelTaramaAyarlari, etkin_ayarlar, genel_oku, genel_yaz, oturum_oku
 
 router = APIRouter(prefix="/api/taramalar", tags=["taramalar"])
 
@@ -39,7 +39,7 @@ def baslat(girdi: ElleTaramaGirdi, session: Session = Depends(get_session)):
         raise HTTPException(404, "Arama bulunamadı")
     simdi = datetime.now(timezone.utc)
     isler = []
-    acik = genel_oku(session).siteler
+    acik = etkin_ayarlar(session, arama).siteler
     siteler = [s for s in dict.fromkeys(girdi.siteler) if acik.get(s, True)] or list(dict.fromkeys(girdi.siteler))
     try:
         for site in siteler:

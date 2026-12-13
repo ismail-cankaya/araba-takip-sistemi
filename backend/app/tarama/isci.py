@@ -18,7 +18,7 @@ from app.config import ayarlar
 from app.kayit import kayit_sonrasi, sonuclari_birlestir, yakalama_isle
 from app.models import Arama, Ilan, TaramaIsi
 from app.tarama import sira
-from app.tarama.ayarlar import AramaTaramaAyarlari, GenelTaramaAyarlari, genel_oku, oturum_oku, oturum_yaz
+from app.tarama.ayarlar import AramaTaramaAyarlari, GenelTaramaAyarlari, etkin_ayarlar, oturum_oku, oturum_yaz
 from app.tarama.sayfalar import aciklama_bul, sayfa_turu, sayfa_url
 from app.tarama.secim import detay_adaylari
 
@@ -113,8 +113,8 @@ def isi_calistir(ortam: Ortam, is_id: int) -> None:
     s = ortam.session
     is_ = s.get(TaramaIsi, is_id)
     s.commit()
-    c = _Is(o=ortam, is_=is_, genel=genel_oku(s))
     arama = s.get(Arama, is_.arama_id) if is_.arama_id else None
+    c = _Is(o=ortam, is_=is_, genel=etkin_ayarlar(s, arama))
     try:
         if is_.mod == "giris":
             _git_engelsiz(c, SAHIBINDEN_ANA, hedef=None)

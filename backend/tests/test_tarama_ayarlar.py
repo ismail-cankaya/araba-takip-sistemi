@@ -2,14 +2,17 @@ import pytest
 from pydantic import ValidationError
 
 from app.tarama.ayarlar import (
+    AramaOzelAyarlari,
     AramaTaramaAyarlari,
     GenelTaramaAyarlari,
     ProgramSatiri,
+    etkin_ayarlar,
     genel_oku,
     genel_yaz,
     oturum_oku,
     oturum_yaz,
 )
+from app.models import Arama
 from tests.test_api import TEST_ARAMASI, istemci  # noqa: F401
 
 
@@ -70,3 +73,29 @@ def test_arama_programi_kaydedilir(istemci):
     assert a["program"] == [{"gunler": [0, 2], "saat": "09:00", "mod": "detayli", "siteler": ["arabam"]}]
     assert a["tarama_ayarlari"]["azami_sayfa"] == 2
     assert a["tarama_ayarlari"]["azami_detay"] == 50
+
+
+def test_ozel_ayar_yoksa_genel_gecerli(session):
+    genel_yaz(session, GenelTaramaAyarlari(gunluk_sayfa=10))
+    a = Arama(ad="x", tarama_ayarlari={})
+    assert etkin_ayarlar(session, a) == genel_oku(session)
+    assert etkin_ayarlar(session, None).gunluk_sayfa == 10
+
+
+def test_ozel_ayar_yalniz_verilen_alanlari_ezer(session):
+    genel_yaz(session, GenelTaramaAyarlari(gunluk_sayfa=10, en_az_aralik_saat=5))
+    a = Arama(ad="x", tarama_ayarlari={"ozel": {"en_az_aralik_saat": 1, "sayfa_bekleme": [5, 6],
+                                                "siteler": {"sahibinden": False}}})
+    e = etkin_ayarlar(session, a)
+    assert (e.gunluk_sayfa, e.en_az_aralik_saat, e.sayfa_bekleme) == (10, 1, (5, 6))
+    assert e.siteler == {"arabam": True, "sahibinden": False}
+
+
+def test_ozel_ayar_dogrulama():
+    with pytest.raises(ValidationError):
+        AramaOzelAyarlari(sayfa_bekleme=(9, 3))
+    with pytest.raises(ValidationError):
+        AramaOzelAyarlari(sessiz_baslangic="01:00")
+    with pytest.raises(ValidationError):
+        AramaOzelAyarlari(siteler={"baska": True})
+    assert AramaOzelAyarlari(sessiz_baslangic="01:00", sessiz_bitis="01:00").sessiz_bitis == "01:00"
