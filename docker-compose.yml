@@ -66,9 +66,12 @@ services:
     build: ./web
     restart: unless-stopped
     environment:
+      # Tarayıcı API'ye göreli /api/... yoluyla bu sunucu üzerinden ulaşır; API_URL yalnız konteynerler arası adres.
       API_URL: http://api:8000
     ports:
-      - "127.0.0.1:3000:3000"
+      # Arayüz aynı ağdaki cihazlara (telefon vb.) bilgisayarın IP'siyle açılır: http://<bilgisayar-IP>:3000
+      # Yalnız bu bilgisayardan erişim için .env içine WEB_DINLEME_ADRESI=127.0.0.1 yazın.
+      - "${WEB_DINLEME_ADRESI:-0.0.0.0}:3000:3000"
     depends_on:
       - api
 

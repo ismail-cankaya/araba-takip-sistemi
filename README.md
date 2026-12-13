@@ -42,12 +42,13 @@ Gerekenler: Docker Desktop, Google Chrome (ya da Edge).
    ```
 
    Dört servis açılır ve bilgisayar yeniden başlayınca kendiliğinden geri gelir:
-   - Arayüz: http://127.0.0.1:3000
+   - Arayüz: http://127.0.0.1:3000 (aynı Wi-Fi'deki telefon vb. için `http://<bilgisayar-IP>:3000`, aşağıya bakın)
    - API: http://127.0.0.1:8000 (eklenti buraya gönderir)
    - Tarayıcı (otomatik tarama işçisi): ekranda görünmeyen bir Chromium; canlı görünüm http://127.0.0.1:6080/vnc.html. Site oturumları `tarayici_profil` Docker biriminde saklanır.
    - Veritabanı: PostgreSQL, `127.0.0.1:5433` (bu bilgisayardaki diğer PostgreSQL 5432'yi kullandığı için)
 
-   Servisler yalnızca bu bilgisayardan erişilebilir. Telefondan erişim için aşağıdaki "Telefondan erişim" bölümüne bakın.
+   Arayüz dışındaki servisler (API, canlı görünüm, veritabanı) yalnızca bu bilgisayardan erişilebilir. Arayüz aynı ağdaki
+   cihazlara da açıktır; telefondan erişim için aşağıdaki "Telefondan erişim" bölümüne bakın.
 
 4. **Eklentiyi yükle:**
    - Chrome'da `chrome://extensions` adresini açın, sağ üstten **Geliştirici modu**nu açın.
@@ -73,9 +74,40 @@ Gerekenler: Docker Desktop, Google Chrome (ya da Edge).
 
 8. **Bulut AI (isteğe bağlı):** `.env` içindeki `ANTHROPIC_API_KEY=` satırına Anthropic API anahtarınızı yazıp `docker compose up -d` çalıştırın. Boş bırakılırsa yalnızca kural tabanlı sorular görünür. Her ilan için yalnızca düğmeye bastığınızda bir çağrı yapılır ve sonuç saklanır.
 
-## Telefondan erişim (PWA + Tailscale)
+## Telefondan erişim
 
-Servisler internete açılmaz. Telefondan erişmek için ücretsiz Tailscale kişisel planı önerilir:
+### Aynı Wi-Fi'den (ev ağı)
+
+`docker compose up -d` sonrası arayüz aynı ağdaki cihazlardan bilgisayarın IP adresiyle açılır. Ayrı bir ayar gerekmez;
+web API'ye kendi sunucusu üzerinden (`/api/...`) ulaştığı için API adresini değiştirmek de gerekmez.
+
+1. Bilgisayarın IP adresini bulun (PowerShell):
+
+   ```
+   (Get-NetIPConfiguration | Where-Object IPv4DefaultGateway).IPv4Address.IPAddress
+   ```
+
+2. Telefonda `http://<bu-IP>:3000` adresini açın.
+3. Açılmazsa Windows güvenlik duvarı engelliyordur. **Yönetici** PowerShell'de bir kez:
+
+   ```
+   Set-NetConnectionProfile -InterfaceAlias "Wi-Fi" -NetworkCategory Private
+   New-NetFirewallRule -DisplayName "Araba Takip arayüzü (3000)" -Direction Inbound -Protocol TCP -LocalPort 3000 -Profile Private -Action Allow
+   ```
+
+   İlk satır ev Wi-Fi'sini "Özel ağ" yapar (kafe gibi ortak ağlarda arayüz kapalı kalır), ikincisi 3000 portuna yalnız özel ağda izin verir.
+
+Notlar:
+- Arayüzde giriş/şifre yoktur; aynı Wi-Fi'ye bağlı herkes açabilir. Yalnız bu bilgisayardan erişmek için `.env` içine
+  `WEB_DINLEME_ADRESI=127.0.0.1` yazıp `docker compose up -d` çalıştırın.
+- IP adresi modem tarafından değiştirilebilir; sabit kalması için modemde bu bilgisayara IP ayırın (DHCP rezervasyonu).
+- Telegram linklerinin telefonda açılması için `.env` içinde `WEB_BASE_URL=http://<bu-IP>:3000` yazın.
+- Telefon bildirimleri ve "Ana ekrana ekle" HTTPS ister; düz `http://IP` adresinde çalışmaz. Bunlar için Tailscale yolunu kullanın.
+- Tarayıcının canlı görünümü (6080) ve API (8000) bilerek yalnız bu bilgisayara açıktır.
+
+### Her yerden (PWA + Tailscale)
+
+Servisler internete açılmaz. Ev dışından ve HTTPS ile erişmek için ücretsiz Tailscale kişisel planı önerilir:
 
 1. Bilgisayara ve telefona [Tailscale](https://tailscale.com/download) kurup aynı hesapla giriş yapın.
 2. Bilgisayarda (yönetici olmayan bir terminalde) arayüzü yalnızca kendi Tailscale ağınıza HTTPS ile açın:
