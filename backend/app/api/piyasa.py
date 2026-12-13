@@ -34,6 +34,17 @@ class Egilim(BaseModel):
     yorum: str
 
 
+class YilBandi(BaseModel):
+    yil: int
+    adet: int
+    en_dusuk: int
+    dusuk_ust: int | None
+    ortanca: int
+    yuksek_alt: int | None
+    en_yuksek: int
+    az_veri: bool
+
+
 class PiyasaOzeti(BaseModel):
     aktif_adet: int
     medyan_fiyat: int | None
@@ -41,6 +52,7 @@ class PiyasaOzeti(BaseModel):
     egilim: Egilim
     kalkan_adet: int
     ortalama_yayin_gun: int | None
+    yillar: list[YilBandi]
     dagilim: list[Nokta]
 
 
@@ -52,9 +64,21 @@ class ModelSatiri(BaseModel):
     adet: int
 
 
+class MarkaSatiri(BaseModel):
+    marka: str | None
+    marka_anahtar: str
+    model_sayisi: int
+    adet: int
+
+
+@router.get("/markalar", response_model=list[MarkaSatiri])
+def marka_listesi(session: Session = Depends(get_session)):
+    return piyasa.markalar(session)
+
+
 @router.get("/modeller", response_model=list[ModelSatiri])
-def model_listesi(session: Session = Depends(get_session)):
-    return piyasa.modeller(session)
+def model_listesi(marka_anahtar: str | None = None, session: Session = Depends(get_session)):
+    return piyasa.modeller(session, marka_anahtar)
 
 
 @router.get("", response_model=PiyasaOzeti)

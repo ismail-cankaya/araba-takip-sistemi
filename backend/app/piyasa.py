@@ -4,7 +4,7 @@ Yarı elle toplamada her sayfa her gün okunmadığından "kalktı" bir tahmindi
 14 gündür görülmeyen ilan muhtemelen kalkmış sayılır.
 """
 from datetime import date, datetime, time, timedelta, timezone
-from statistics import median
+from statistics import median, quantiles
 
 import numpy as np
 
@@ -21,6 +21,7 @@ HAFTA_SAYISI = 26
 EGILIM_HAFTA = 8
 EGILIM_MIN = 6
 HAFTA_MIN_ILAN = 5
+AZ_VERI = 5  # bir yılda/sınıfta bundan az ilan varsa aralık ve karşılaştırma güvenilmez
 
 
 def _pazartesi(g: date) -> date:
@@ -112,15 +113,45 @@ def ozet(session: Session, marka_anahtar: str, model_anahtar: str, simdi: dateti
         "egilim": egilim(haftalik),
         "kalkan_adet": len(kalkan),
         "ortalama_yayin_gun": round(sum(sureler) / len(sureler)) if sureler else None,
+        "yillar": yil_bantlari([(i.yil, i.son_fiyat) for i, _ in aktif]),
         "dagilim": [{"ilan_id": i.id, "yil": i.yil, "km": i.km, "fiyat": i.son_fiyat,
                      "sapma_yuzde": d.sapma_yuzde if d else None} for i, d in aktif],
     }
 
 
-def modeller(session: Session) -> list[dict]:
+def yil_bantlari(noktalar: list[tuple[int | None, int]]) -> list[dict]:
+    """Yıla göre fiyat aralığı: en düşük, alt/üst çeyrek sınırı, ortanca, en yüksek. 4'ten az ilanda çeyrek yok."""
+    yillar: dict[int, list[int]] = {}
+    for yil, fiyat in noktalar:
+        if yil is not None:
+            yillar.setdefault(yil, []).append(fiyat)
+    sonuc = []
+    for yil in sorted(yillar):
+        f = sorted(yillar[yil])
+        q = quantiles(f, n=4, method="inclusive") if len(f) >= 4 else None
+        sonuc.append({"yil": yil, "adet": len(f), "en_dusuk": f[0], "dusuk_ust": int(q[0]) if q else None,
+                      "ortanca": int(median(f)), "yuksek_alt": int(q[2]) if q else None, "en_yuksek": f[-1],
+                      "az_veri": len(f) < AZ_VERI})
+    return sonuc
+
+
+def markalar(session: Session) -> list[dict]:
+    satirlar = session.execute(
+        select(Ilan.marka_anahtar, func.min(Ilan.marka), func.count(func.distinct(Ilan.model_anahtar)), func.count())
+        .where(Ilan.marka_anahtar.is_not(None), Ilan.model_anahtar.is_not(None))
+        .group_by(Ilan.marka_anahtar)
+        .order_by(func.count().desc(), Ilan.marka_anahtar)
+    ).all()
+    return [{"marka": m, "marka_anahtar": ma, "model_sayisi": ms, "adet": n} for ma, m, ms, n in satirlar]
+
+
+def modeller(session: Session, marka_anahtar: str | None = None) -> list[dict]:
+    kosul = [Ilan.marka_anahtar.is_not(None), Ilan.model_anahtar.is_not(None)]
+    if marka_anahtar is not None:
+        kosul.append(Ilan.marka_anahtar == marka_anahtar)
     satirlar = session.execute(
         select(Ilan.marka_anahtar, Ilan.model_anahtar, func.min(Ilan.marka), func.min(Ilan.model), func.count())
-        .where(Ilan.marka_anahtar.is_not(None), Ilan.model_anahtar.is_not(None))
+        .where(*kosul)
         .group_by(Ilan.marka_anahtar, Ilan.model_anahtar)
         .order_by(func.count().desc(), Ilan.marka_anahtar, Ilan.model_anahtar)
     ).all()
