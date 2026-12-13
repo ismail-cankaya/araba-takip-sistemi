@@ -1,5 +1,5 @@
 import {
-  CarFront, ChartLine, HandCoins, History, House, Newspaper, Radar, Search, Settings, SlidersHorizontal, Wallet,
+  BookOpen, CarFront, ChartLine, HandCoins, History, House, Newspaper, Radar, Search, Settings, SlidersHorizontal, Wallet,
   type LucideIcon,
 } from "lucide-react";
 
@@ -19,6 +19,7 @@ export const MENU: MenuGrubu[] = [
     { yol: "/kayitlar", ad: "Kayıtlar", ikon: History },
   ] },
   { grup: "Araçlar", ogeler: [
+    { yol: "/rehber", ad: "Marka Rehberi", ikon: BookOpen },
     { yol: "/maliyet", ad: "Maliyet", ikon: Wallet },
     { yol: "/satici", ad: "Aracımı satarsam", ikon: HandCoins },
     { yol: "/ozet", ad: "Günlük özet", ikon: Newspaper },

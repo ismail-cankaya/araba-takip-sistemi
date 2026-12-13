@@ -14,14 +14,15 @@ describe("menü", () => {
     expect(MENU.map((g) => g.grup)).toEqual(["Takip", "Toplama", "Araçlar", null]);
     expect(MENU.flatMap((g) => g.ogeler.map((o) => o.ad))).toEqual([
       "Ana sayfa", "İlanlar", "Piyasa", "Aramalar", "Taramalar", "Kayıtlar",
-      "Maliyet", "Aracımı satarsam", "Günlük özet", "Tercihler", "Ayarlar",
+      "Marka Rehberi", "Maliyet", "Aracımı satarsam", "Günlük özet", "Tercihler", "Ayarlar",
     ]);
+    expect(MENU.find((g) => g.grup === "Araçlar")?.ogeler[0].yol).toBe("/rehber");
   });
 
   it("alt çubukta 4 öğe, gerisi Diğer'de", () => {
     expect(ALT_MENU.map((o) => o.yol)).toEqual(["/", "/ilanlar", "/aramalar", "/taramalar"]);
     expect(DIGER_MENU.map((o) => o.ad)).toEqual([
-      "Piyasa", "Kayıtlar", "Maliyet", "Aracımı satarsam", "Günlük özet", "Tercihler", "Ayarlar",
+      "Piyasa", "Kayıtlar", "Marka Rehberi", "Maliyet", "Aracımı satarsam", "Günlük özet", "Tercihler", "Ayarlar",
     ]);
   });
 });
