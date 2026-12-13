@@ -1,11 +1,12 @@
 from datetime import date, datetime, timezone
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app import piyasa, satici
+from app import piyasa, rehber, satici
 from app.db import get_session
+from app.semalar import IlanOzet
 
 router = APIRouter(prefix="/api/piyasa", tags=["piyasa"])
 satici_router = APIRouter(tags=["satici"])
@@ -84,6 +85,27 @@ def model_listesi(marka_anahtar: str | None = None, session: Session = Depends(g
 @router.get("", response_model=PiyasaOzeti)
 def ozet(marka_anahtar: str, model_anahtar: str, session: Session = Depends(get_session)):
     return piyasa.ozet(session, marka_anahtar, model_anahtar)
+
+
+class FirsatIlani(IlanOzet):
+    hasar_sinifi: str
+    sinif_sapma_yuzde: float
+    fiyat_kategorisi: str
+    sinif_orneklem: int
+    az_veri: bool
+    az_veri_nedeni: str | None
+
+
+class FirsatListesi(BaseModel):
+    ilanlar: list[FirsatIlani]
+    toplam: int
+    not_: str | None = Field(None, alias="not", serialization_alias="not")
+
+
+@router.get("/firsatlar", response_model=FirsatListesi, response_model_by_alias=True)
+def firsat_listesi(marka_anahtar: str, model_anahtar: str, sayfa: int = Query(1, ge=1),
+                   adet: int = Query(rehber.FIRSAT_SAYFA, ge=1, le=50), session: Session = Depends(get_session)):
+    return rehber.firsatlar(session, marka_anahtar, model_anahtar, sayfa, adet)
 
 
 class SaticiGirdisi(BaseModel):
