@@ -5,17 +5,19 @@ import { ChevronRight } from "lucide-react";
 import { sayi } from "@/shared/lib/bicim";
 import { EmptyState, HataKutusu, Skeleton } from "@/shared/ui";
 import { useMarkalar } from "../hooks";
+import { MarkaLogosu } from "./MarkaLogosu";
 
 export function KartIzgarasi({ children }: { children: React.ReactNode }) {
   return <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{children}</ul>;
 }
 
-export function PiyasaKarti({ href, baslik, alt }: { href: string; baslik: string; alt: string }) {
+export function PiyasaKarti({ href, baslik, alt, ikon }: { href: string; baslik: string; alt: string; ikon?: React.ReactNode }) {
   return (
     <li>
       <Link href={href} className="flex items-center justify-between gap-3 rounded-kart border border-cizgi bg-kart p-4 shadow-kart
                                    transition-colors hover:border-soluk">
-        <span className="min-w-0">
+        {ikon}
+        <span className="min-w-0 flex-1">
           <span className="block truncate font-baslik text-xl font-semibold">{baslik}</span>
           <span className="rakam block text-sm text-soluk">{alt}</span>
         </span>
@@ -40,7 +42,8 @@ export function MarkaListesi() {
         <KartIzgarasi>
           {markalar.data.map((m) => (
             <PiyasaKarti key={m.marka_anahtar} href={`/piyasa/${encodeURIComponent(m.marka_anahtar)}`}
-                         baslik={m.marka ?? m.marka_anahtar} alt={`${sayi(m.model_sayisi)} model · ${sayi(m.adet)} ilan`} />
+                         baslik={m.marka ?? m.marka_anahtar} alt={`${sayi(m.model_sayisi)} model · ${sayi(m.adet)} ilan`}
+                         ikon={<MarkaLogosu anahtar={m.marka_anahtar} ad={m.marka} dekoratif />} />
           ))}
         </KartIzgarasi>
       )}

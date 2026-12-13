@@ -6,6 +6,7 @@ import { sayi } from "@/shared/lib/bicim";
 import { EmptyState, HataKutusu, Skeleton } from "@/shared/ui";
 import { useMarkaModelleri } from "../hooks";
 import { KartIzgarasi, PiyasaKarti } from "./MarkaListesi";
+import { MarkaLogosu } from "./MarkaLogosu";
 
 export function GeriBaglantisi({ href, children }: { href: string; children: React.ReactNode }) {
   return (
@@ -22,7 +23,10 @@ export function ModelListesi({ marka }: { marka: string }) {
     <div className="flex flex-col gap-4">
       <header className="flex flex-col gap-1">
         <GeriBaglantisi href="/piyasa">Tüm markalar</GeriBaglantisi>
-        <h1 className="font-baslik text-3xl font-bold tracking-tight">{ad}</h1>
+        <div className="flex items-center gap-3">
+          <MarkaLogosu anahtar={marka} ad={ad} className="size-12" />
+          <h1 className="font-baslik text-3xl font-bold tracking-tight">{ad}</h1>
+        </div>
       </header>
       {modeller.isError ? <HataKutusu hata={modeller.error} /> : modeller.isPending ? <Skeleton className="h-48 rounded-kart" /> :
        modeller.data.length === 0 ? (

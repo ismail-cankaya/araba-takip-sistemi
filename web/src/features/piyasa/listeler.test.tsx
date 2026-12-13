@@ -20,11 +20,16 @@ describe("Piyasa listeleri", () => {
     ciz(<MarkaListesi />, { "/api/piyasa/markalar": [
       { marka: "Renault", marka_anahtar: "renault", model_sayisi: 3, adet: 124 },
       { marka: "Fiat", marka_anahtar: "fiat", model_sayisi: 1, adet: 9 },
+      { marka: "Geely", marka_anahtar: "geely", model_sayisi: 1, adet: 4 },
     ] });
     const renault = await screen.findByRole("link", { name: /Renault/ });
     expect(renault).toHaveAttribute("href", "/piyasa/renault");
     expect(renault).toHaveTextContent("3 model");
     expect(renault).toHaveTextContent("124 ilan");
+    expect(renault.querySelector('[style*="/markalar/renault.svg"]')).not.toBeNull();
+    const geely = screen.getByRole("link", { name: /Geely/ });
+    expect(geely.querySelector("[style*='/markalar/']")).toBeNull();
+    expect(geely).toHaveTextContent(/^G/);
     expect(screen.getByRole("link", { name: /Fiat/ })).toHaveAttribute("href", "/piyasa/fiat");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Piyasa");
   });
@@ -42,6 +47,7 @@ describe("Piyasa listeleri", () => {
     expect(clio).toHaveAttribute("href", "/piyasa/renault/clio");
     expect(clio).toHaveTextContent("80 ilan");
     expect(screen.getByRole("heading", { name: "Renault" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Renault logosu" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Tüm markalar/ })).toHaveAttribute("href", "/piyasa");
   });
 
