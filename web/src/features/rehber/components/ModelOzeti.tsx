@@ -26,10 +26,13 @@ function YilAraligi({ b }: { b: YilBandi }) {
   return (
     <section aria-label={`${b.yil} fiyat aralığı`} className="flex flex-col gap-3">
       {b.az_veri && <AzVeriUyarisi>Az veri: {b.yil} yılında yalnız {b.adet} ilan var; aralık yanıltıcı olabilir.</AzVeriUyarisi>}
-      <div className="grid grid-cols-3 gap-3">
-        <Kutucuk ad="En düşük" deger={tl(b.en_dusuk)} />
-        <Kutucuk ad="Ortanca" deger={tl(b.ortanca)} />
-        <Kutucuk ad="En yüksek" deger={tl(b.en_yuksek)} />
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+        {([["En düşük", b.en_dusuk], ["Ortanca", b.ortanca], ["En yüksek", b.en_yuksek]] as const).map(([ad, deger]) => (
+          <div key={ad} className="rounded-kart border border-cizgi bg-kart p-3 sm:p-4">
+            <p className="text-xs text-soluk sm:text-sm">{ad}</p>
+            <p className="rakam mt-1 font-baslik text-base font-bold whitespace-nowrap sm:text-2xl">{tl(deger)}</p>
+          </div>
+        ))}
       </div>
       {b.dusuk_ust != null && b.yuksek_alt != null && (
         <p className="text-sm text-soluk">
