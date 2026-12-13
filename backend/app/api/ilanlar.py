@@ -90,6 +90,9 @@ def listele(
     durum: Durum | None = None,
     q: str | None = None,
     hasar_gizle: bool = True,
+    marka_anahtar: str | None = None,
+    model_anahtar: str | None = None,
+    yil: int | None = None,
     sayfa: int = 1,
     adet: int = 50,
     session: Session = Depends(get_session),
@@ -110,6 +113,12 @@ def listele(
         sorgu = sorgu.where(durum_kosulu(durum, ilk, datetime.now(timezone.utc)))
     if q and q.strip():
         sorgu = sorgu.where(metin_kosulu(q))
+    if marka_anahtar:
+        sorgu = sorgu.where(Ilan.marka_anahtar == marka_anahtar)
+    if model_anahtar:
+        sorgu = sorgu.where(Ilan.model_anahtar == model_anahtar)
+    if yil is not None:
+        sorgu = sorgu.where(Ilan.yil == yil)
     hasar_tercihi = hasar.tercih_getir(session)
     gizli = hasar.gizli_idler(session, hasar_tercihi) if hasar_gizle else set()
     gizlenen = 0
