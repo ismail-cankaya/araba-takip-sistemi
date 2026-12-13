@@ -93,6 +93,29 @@ describe("AramaFormu", () => {
     expect(screen.getByText("Tümü Ayarlar'daki genel değerleri kullanıyor.")).toBeInTheDocument();
   });
 
+  it("en çok detay sayfa × 50; sayfa değişince güncellenir, elle düşürülebilir ama aşılamaz", async () => {
+    ciz();
+    await userEvent.type(await screen.findByLabelText("Ad"), "Detay");
+    const sayfa = screen.getByLabelText("Site başına en çok sayfa");
+    const detay = screen.getByLabelText("Detaylı modda en çok ilan");
+    expect(detay).toHaveValue(150);
+    expect(screen.getByText("3 sayfa × 50 ilan = 150")).toBeInTheDocument();
+    await userEvent.clear(sayfa);
+    await userEvent.type(sayfa, "5");
+    expect(detay).toHaveValue(250);
+    expect(detay).toHaveAttribute("max", "250");
+    await userEvent.clear(detay);
+    await userEvent.type(detay, "40");
+    expect(detay).toHaveValue(40);
+    await userEvent.clear(detay);
+    await userEvent.type(detay, "900");
+    expect(detay).toHaveValue(250);
+    await userEvent.click(screen.getAllByRole("button", { name: "Kaydet" })[0]);
+    const post = fetchSahte.mock.calls.find(([y, i]) => y === "/api/aramalar" && i?.method === "POST");
+    const ta = JSON.parse(String(post?.[1]?.body)).tarama_ayarlari;
+    expect([ta.azami_sayfa, ta.azami_detay]).toEqual([5, 250]);
+  });
+
   it("arabam.com önizleme linki gösterilir", async () => {
     ciz();
     expect(await screen.findByText("https://www.arabam.com/ikinci-el/otomobil")).toBeInTheDocument();

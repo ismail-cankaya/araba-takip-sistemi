@@ -38,6 +38,8 @@ export type IlanOzet = {
   uymayan: string[];
   hasar: HasarOzeti | null;
   hasar_ihlal: string[];
+  /** Detay sayfası hiç taranmadı: açıklama ve boya/değişen bilgisi yok. */
+  detay_eksik: boolean;
 };
 
 export type IlanListesi = { toplam: number; ogeler: IlanOzet[]; hasar_gizlenen: number };

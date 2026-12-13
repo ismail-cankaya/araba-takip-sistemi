@@ -38,6 +38,7 @@ export function IlanKarti({ ilan, kompakt }: { ilan: IlanOzet; kompakt?: boolean
             <Plaka kaynak={ilan.kaynak} />
             {ilan.yeni && <Badge ton="yeni">Yeni</Badge>}
             {ilan.satildi && <Badge ton="notr">Satıldı</Badge>}
+            {ilan.detay_eksik && <Badge ton="dikkat">Detay eksik</Badge>}
           </div>
           <h3 className="line-clamp-2 font-baslik text-base leading-snug font-semibold">
             <Link href={`/ilanlar/${ilan.id}`} className="after:absolute after:inset-0 after:rounded-kart">
@@ -54,7 +55,7 @@ export function IlanKarti({ ilan, kompakt }: { ilan: IlanOzet; kompakt?: boolean
         )}
       </div>
       <FiyatSatiri ilan={ilan} />
-      <PiyasaGostergesi sapma={ilan.sapma_yuzde} adil={ilan.adil_deger} kucuk />
+      <PiyasaGostergesi sapma={ilan.sapma_yuzde} adil={ilan.adil_deger} kucuk detayEksik={ilan.detay_eksik} />
       <HasarSatiri hasar={ilan.hasar} ihlal={ilan.hasar_ihlal} />
       {(ilan.uymayan.length > 0 || ilan.arac_ilan_sayisi > 1 || ilan.kisisel_puan != null) && (
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">

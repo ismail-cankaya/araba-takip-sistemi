@@ -9,13 +9,15 @@ type Props = {
   gereken?: number;
   kucuk?: boolean;
   className?: string;
+  /** Detay taranmadıysa ucuzluk hasardan olabilir: göstergenin altına not düşülür. */
+  detayEksik?: boolean;
 };
 
 const NOKTA = { ucuz: "bg-dusus", pahali: "bg-turuncu", notr: "bg-soluk" };
 const YAZI = { ucuz: "text-dusus", pahali: "text-turuncu", notr: "text-yazi" };
 
 /** Fiyatın piyasa içindeki yeri: ray −%20…+%20, orta çizgi adil değer, sol bölge ucuz. */
-export function PiyasaGostergesi({ sapma, adil, orneklem, gereken = 30, kucuk, className }: Props) {
+export function PiyasaGostergesi({ sapma, adil, orneklem, gereken = 30, kucuk, className, detayEksik }: Props) {
   if (sapma == null || adil == null || !Number.isFinite(sapma)) {
     if (orneklem == null) return null;
     return (
@@ -38,6 +40,11 @@ export function PiyasaGostergesi({ sapma, adil, orneklem, gereken = 30, kucuk, c
         <span className={cn("font-semibold", YAZI[sinif])}>{piyasaMetni(sapma)}</span>
         <span className="rakam text-soluk">adil {tl(adil)}</span>
       </div>
+      {detayEksik && (
+        <p className={cn("mt-1 text-turuncu", kucuk ? "text-xs" : "text-sm")}>
+          Detay taranmadı, hasar bilgisi yok: fiyat farkı hasardan olabilir.
+        </p>
+      )}
     </div>
   );
 }

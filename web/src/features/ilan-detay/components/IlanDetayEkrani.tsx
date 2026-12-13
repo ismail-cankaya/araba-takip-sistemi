@@ -57,6 +57,7 @@ export function IlanDetayEkrani({ id }: { id: number }) {
             <Plaka kaynak={ilan.kaynak} />
             <span>{yayinda === 0 ? "bugün görüldü" : `${yayinda} gündür yayında`}</span>
             {ilan.yeni && <Badge ton="yeni">Yeni</Badge>}
+            {ilan.detay_eksik && <Badge ton="dikkat">Detay eksik</Badge>}
           </div>
           <h1 className="font-baslik text-2xl leading-tight font-bold tracking-tight lg:text-3xl">{ad}</h1>
           <p className="text-soluk">{ozellikSatiri(ilan)}</p>

@@ -23,7 +23,8 @@ export type FirsatIlani = IlanOzet & {
   hasar_sinifi: HasarSinifi; sinif_sapma_yuzde: number; fiyat_kategorisi: FiyatKategorisi; sinif_orneklem: number;
   az_veri: boolean; az_veri_nedeni: string | null;
 };
-export type FirsatListesi = { ilanlar: FirsatIlani[]; toplam: number; not: string | null };
+/** detay_eksik: detayı taranmadığı (hasarı bilinmediği) için sıralamaya alınmayan yayındaki ilan sayısı. */
+export type FirsatListesi = { ilanlar: FirsatIlani[]; toplam: number; detay_eksik?: number; not: string | null };
 
 export const modelAnahtari = (m: ModelSatiri) => `${m.marka_anahtar}/${m.model_anahtar}`;
 

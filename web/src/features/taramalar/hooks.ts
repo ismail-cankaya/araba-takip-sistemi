@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ayarlariGetir, ayarlariYaz, isIslemi, taramalariGetir } from "./api";
+import { ayarlariGetir, ayarlariYaz, eksikDetaylariGetir, isIslemi, taramalariGetir } from "./api";
 import { AKTIF_DURUMLAR, type GenelTaramaAyarlari, type TaramaIsi } from "./types";
 
 export const TARAMA_ANAHTARI = ["taramalar"] as const;
@@ -61,3 +61,9 @@ export function useSiteAc() {
     onSuccess: (a) => qc.setQueryData(AYAR_ANAHTARI, a),
   });
 }
+
+export const EKSIK_ANAHTARI = [...TARAMA_ANAHTARI, "eksik"] as const;
+
+/** Detayı eksik ilan sayıları; tarama sürerken azaldığı için 30 sn'de bir yenilenir. */
+export const useEksikDetaylar = () =>
+  useQuery({ queryKey: EKSIK_ANAHTARI, queryFn: eksikDetaylariGetir, refetchInterval: 30_000 });

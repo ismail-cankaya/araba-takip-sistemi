@@ -7,7 +7,7 @@ export type TaramaIsi = {
   arama_id: number | null;
   arama_adi: string | null;
   site: TaramaSitesi;
-  mod: TaramaModu | "giris";
+  mod: TaramaModu | "eksik" | "giris";
   tetikleyen: "program" | "elle" | "kacan";
   durum: TaramaDurumu;
   sebep: string | null;
@@ -52,7 +52,7 @@ export const canliGorunumAdresi = (makine: string) =>
   `http://${makine || "127.0.0.1"}:6080/vnc.html?autoconnect=1&resize=scale`;
 export const GUN_ADLARI = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 export const SITE_ADLARI: Record<string, string> = { arabam: "arabam.com", sahibinden: "sahibinden.com" };
-export const MOD_ADLARI: Record<string, string> = { hizli: "Hızlı", detayli: "Detaylı", giris: "Giriş" };
+export const MOD_ADLARI: Record<string, string> = { hizli: "Hızlı", detayli: "Detaylı", eksik: "Eksik detay", giris: "Giriş" };
 export const TETIK_ADLARI: Record<string, string> = { program: "program", elle: "elle", kacan: "kaçan" };
 export const DURUM_ADLARI: Record<string, string> = {
   bekliyor: "sırada", calisiyor: "çalışıyor", kullanici_bekleniyor: "sizi bekliyor", bitti: "bitti",
@@ -65,3 +65,6 @@ export function ilerlemeOrani(ilerleme: string | null): number | null {
   if (!m || Number(m[2]) === 0) return null;
   return Math.min(1, Number(m[1]) / Number(m[2]));
 }
+
+/** Arama + site başına yayındaki, detayı hiç taranmamış ilan sayısı. */
+export type EksikDetaySatiri = { arama_id: number; arama_adi: string; site: TaramaSitesi; adet: number };

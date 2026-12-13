@@ -4,6 +4,7 @@ import Link from "next/link";
 import { dugmeSinifi, EmptyState, HataKutusu, Skeleton } from "@/shared/ui";
 import { useTaramalar } from "../hooks";
 import { AKTIF_DURUMLAR } from "../types";
+import { EksikDetaylar } from "./EksikDetaylar";
 import { IsKarti } from "./IsKarti";
 import { TaramaGecmisi } from "./TaramaGecmisi";
 
@@ -26,6 +27,7 @@ export function TaramalarEkrani() {
                           eylem={<Link href="/aramalar" className={dugmeSinifi("ikincil")}>Aramalara git</Link>} />
             ) : <div className="grid gap-3 xl:grid-cols-2">{aktif.map((i) => <IsKarti key={i.id} is={i} />)}</div>}
           </section>
+          <EksikDetaylar />
           <section aria-labelledby="gecmis-baslik" className="flex flex-col gap-3">
             <h2 id="gecmis-baslik" className="font-baslik text-xl font-bold">Geçmiş</h2>
             {gecmis.length === 0 ? <p className="text-soluk">Henüz biten tarama yok.</p> : <TaramaGecmisi isler={gecmis} />}

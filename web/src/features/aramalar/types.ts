@@ -86,8 +86,11 @@ export const bosOzelAyarlar = (): AramaOzelAyarlari => ({
   sessiz_baslangic: null, sessiz_bitis: null, kullanici_bekleme_dk: null,
 });
 
+/** Bir sonuç sayfasındaki ilan (arabam ve sahibinden pagingSize=50); en çok detay = sayfa × bu. */
+export const SAYFA_BASINA_ILAN = 50;
+
 export const varsayilanTaramaAyarlari = (): AramaTaramaAyarlari => ({
-  azami_sayfa: 3, azami_detay: 50, detay_secimi: ["yeni", "fiyat_degisen", "analizsiz"], erken_dur: true, ozel: bosOzelAyarlar(),
+  azami_sayfa: 3, azami_detay: 3 * SAYFA_BASINA_ILAN, detay_secimi: ["yeni", "fiyat_degisen", "analizsiz"], erken_dur: true, ozel: bosOzelAyarlar(),
 });
 
 /** Genelden farklı ayarlanmış alan sayısı. */
