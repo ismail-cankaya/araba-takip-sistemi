@@ -81,6 +81,7 @@ class Ilan(Base):
     ilgilenmeme_nedeni: Mapped[str | None] = mapped_column(String(20))
     satildi: Mapped[bool] = mapped_column(Boolean, default=False)  # kullanıcı "aradım, satılmış" dedi
     site_hasar: Mapped[dict | None] = mapped_column(JSONB)  # detay sayfasının boya/değişen bölümü
+    risk: Mapped[dict | None] = mapped_column(JSONB)  # risk.hesapla: kaynak kaynak birleşik risk profili
     hasar: Mapped[dict | None] = mapped_column(JSONB)  # site + açıklama birleşimi (hasar.birlestir)
     detay_zamani: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # boşsa detay eksik
 

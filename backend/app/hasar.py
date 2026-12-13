@@ -276,6 +276,8 @@ def guncelle(session: Session, ilan: Ilan) -> None:
     d = session.get(IlanDetayi, ilan.id)
     ilan.hasar = birlestir(ilan.site_hasar, aciklama_girdisi(d.alanlar) if d else None)
     session.flush()
+    from app import risk  # risk hasar'ı içe aktarır
+    risk.guncelle(session, ilan)
 
 
 def site_kaydet(session: Session, ilan: Ilan, site: dict, simdi: datetime) -> None:

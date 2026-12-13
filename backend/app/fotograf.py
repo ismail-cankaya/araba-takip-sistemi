@@ -21,6 +21,7 @@ from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import risk
 from app.config import ayarlar
 from app.db import SessionLocal
 from app.hasar import PARCALAR
@@ -260,6 +261,8 @@ def analiz_et(session: Session, ilan_id: int, simdi: datetime | None = None) -> 
             del veri
         _yaz(session, foto_id, "tamam", sinif, okuma, None, simdi)
         edilen += 1
+        if sinif in BELGELER:  # belge okundu: risk profili hemen güncellensin
+            risk.guncelle(session, session.get(Ilan, ilan_id))
     session.commit()
     return {"analiz_edilen": edilen, "hatali": hatali, "kalan": 0}
 

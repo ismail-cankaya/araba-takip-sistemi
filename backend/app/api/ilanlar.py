@@ -205,6 +205,7 @@ def _detay(session: Session, ilan: Ilan) -> IlanDetay:
         degerleme_yetersiz=yetersiz,
         aciklama=AciklamaBilgi(**a) if (a := aciklama_mod.aciklama_bilgisi(session, ilan.id)) else None,
         fotograflar=fotograf.ozet(session, ilan.id),
+        risk=ilan.risk,
         notu=ilan.notu,
         fiyat_gecmisi=[FiyatNoktasi(zaman=f.zaman, fiyat=f.fiyat, ilan_id=f.ilan_id, kaynak=kaynaklar.get(f.ilan_id))
                        for f in g.fiyatlar],

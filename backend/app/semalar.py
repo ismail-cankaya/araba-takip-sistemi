@@ -191,6 +191,7 @@ class AramaKisa(BaseModel):
 
 class IlanDetay(IlanOzet):
     notu: str | None
+    risk: dict | None = None  # risk.hesapla: konu başına kaynaklar, dayanak, güven ve çelişkiler
     fiyat_gecmisi: list[FiyatNoktasi]  # aynı aracın tüm ilanlarından birleşik
     ayni_arac: list[AracIlani] = []
     olasi_ayni: list[AracIlani] = []

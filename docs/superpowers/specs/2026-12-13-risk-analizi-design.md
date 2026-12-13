@@ -92,3 +92,20 @@ ekspertiz raporunda boyalı ve değişen parçalar vardı.
 - **Bu aşamada yapılmayanlar:**
   - Ekspertiz ve tramer okumaları hasar birleştirmesine ve sınıfa henüz girmiyor (Aşama 3).
   - Otomatik kuyruk ve eski ilanlar Aşama 6'da. Fotoğraf listesi, ilan ilk kez detay taramasından geçtiğinde oluşur.
+
+## Aşama 3 sonucu (feature/unified-risk-profile)
+
+- **Risk profili:** `app/risk.py`, `ilanlar.risk` sütununda saklanır (geçiş 0017; mevcut ilanlar geçişte hesaplanır).
+  - Kaynaklar konu konu tutulur: site, açıklama (metin analizi ve alıntılı bulgular), ekspertiz görseli, tramer görseli.
+  - Konular: 13 parça, tramer, ağır hasar, kullanım (taksi/ticari/kiralık/hususi), notlar (airbag, motor, şanzıman, km).
+  - Değer kaynakların en kötüsüdür. Dayanak ve güven öncelikten gelir: belge > site > açıklama. Açıklamanın güveni "orta".
+  - Kaynaklar ayrışırsa çelişki gerekçesiyle yazılır ("Kaput: ekspertiz görseli: değişen, site: orijinal").
+  - Tramerde görseldeki kuruşlu toplam ile sitedeki yuvarlak tutar aynı sayılır (%5 ya da 100 TL pay).
+  - Hiçbir kaynağın bilgi vermediği parça "belirsiz" kalır. "Hasarsız" ancak 13 parçanın hepsi biliniyorsa çıkar.
+  - Parçası belli olmayan hasar ("birkaç parça önemsiz boya") ayrı listelenir ve aracı hasarsız saydırmaz.
+- **Ne zaman yenilenir:** Site hasarı ya da açıklama analizi değişince (`hasar.guncelle`) ve fotoğraf analizinde
+  bir belge okununca.
+- **Canlı veri kopyasında:** 253 profilin 242'si eski hasar sınıfıyla aynı. Farklı olan 11 ilanda eski sınıf
+  "bilinmiyor", yeni sınıf açıklamadaki parçası belirsiz boya/değişen yüzünden "boyalı" ya da "değişenli".
+  25 ilanda kaynaklar arası çelişki var.
+- **API:** İlan detayında `risk`. Arayüz ve sıralama Aşama 4'te.
