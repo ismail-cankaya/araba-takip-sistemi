@@ -1,5 +1,5 @@
 import { api, ApiHatasi, gonder } from "@/shared/api/istemci";
-import type { EksikDetaySatiri, GenelTaramaAyarlari, SiteOturumu, TaramaIsi, TaramaModu, TaramaSitesi } from "./types";
+import type { AnalizKuyrugu, EksikDetaySatiri, GenelTaramaAyarlari, SiteOturumu, TaramaIsi, TaramaModu, TaramaSitesi } from "./types";
 
 export const taramalariGetir = (adet: number) => api<TaramaIsi[]>(`/api/taramalar?adet=${adet}`);
 export const isIslemi = (id: number, ad: "iptal" | "devam") => gonder<TaramaIsi>(`/api/taramalar/${id}/${ad}`, "POST");
@@ -7,6 +7,8 @@ export const ayarlariGetir = () => api<GenelTaramaAyarlari>("/api/taramalar/ayar
 export const ayarlariYaz = (a: GenelTaramaAyarlari) => gonder<GenelTaramaAyarlari>("/api/taramalar/ayarlar", "PUT", a);
 export const oturumGetir = () => api<Record<string, SiteOturumu>>("/api/taramalar/oturum");
 export const eksikDetaylariGetir = () => api<EksikDetaySatiri[]>("/api/taramalar/eksik");
+export const analizKuyruguGetir = () => api<AnalizKuyrugu>("/api/analiz/kuyruk");
+export const analizKuyruguCalistir = () => gonder<{ baslatildi: boolean }>("/api/analiz/kuyruk/calistir", "POST");
 export const girisBaslat = () => gonder<TaramaIsi>("/api/taramalar/giris", "POST");
 
 export type BaslatSonucu = { tamam: true } | { tamam: false; mesaj: string; zorla_gerekli: boolean };

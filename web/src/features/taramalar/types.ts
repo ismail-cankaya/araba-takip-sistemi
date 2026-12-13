@@ -68,3 +68,17 @@ export function ilerlemeOrani(ilerleme: string | null): number | null {
 
 /** Arama + site başına yayındaki, detayı hiç taranmamış ilan sayısı. */
 export type EksikDetaySatiri = { arama_id: number; arama_adi: string; site: TaramaSitesi; adet: number };
+
+/** Otomatik analiz kuyruğu: bekleyen fotoğraf, eski sürümlü açıklama ve risk profili sayıları. */
+export interface AnalizKuyrugu {
+  fotograf_ilan: number;
+  fotograf: number;
+  aciklama: number;
+  risk: number;
+  calisiyor: boolean;
+  otomatik: boolean;
+  son_calisma: {
+    baslangic: string; bitis?: string; risk: number; aciklama: number; fotograf_ilan: number; fotograf: number;
+    durdu: string | null;
+  } | null;
+}

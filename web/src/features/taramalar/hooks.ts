@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ayarlariGetir, ayarlariYaz, eksikDetaylariGetir, isIslemi, taramalariGetir } from "./api";
+import { analizKuyruguGetir, ayarlariGetir, ayarlariYaz, eksikDetaylariGetir, isIslemi, taramalariGetir } from "./api";
 import { AKTIF_DURUMLAR, type GenelTaramaAyarlari, type TaramaIsi } from "./types";
 
 export const TARAMA_ANAHTARI = ["taramalar"] as const;
@@ -67,3 +67,12 @@ export const EKSIK_ANAHTARI = [...TARAMA_ANAHTARI, "eksik"] as const;
 /** Detayı eksik ilan sayıları; tarama sürerken azaldığı için 30 sn'de bir yenilenir. */
 export const useEksikDetaylar = () =>
   useQuery({ queryKey: EKSIK_ANAHTARI, queryFn: eksikDetaylariGetir, refetchInterval: 30_000 });
+
+/** Otomatik analiz kuyruğu; çalışırken 10 sn'de, değilken dakikada bir yenilenir. */
+export function useAnalizKuyrugu() {
+  return useQuery({
+    queryKey: ["analiz-kuyrugu"],
+    queryFn: analizKuyruguGetir,
+    refetchInterval: (q) => (q.state.data?.calisiyor ? 10_000 : 60_000),
+  });
+}

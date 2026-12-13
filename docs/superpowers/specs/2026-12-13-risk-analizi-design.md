@@ -138,3 +138,23 @@ ekspertiz raporunda boyalı ve değişen parçalar vardı.
   2. Kabul eşiklerini belirlemek.
 - **Şu anki engel:** Canlı veride fotoğrafı analiz edilmiş ilan yok (0/15 belgeli). Belgeli ilanlar Aşama 6'daki
   kuyrukla ya da elle "Fotoğrafları analiz et" ile oluşur.
+
+## Aşama 6 sonucu (feature/analysis-queue-backfill)
+
+- **Kuyruk** (`app/analiz_kuyrugu.py`) ayrı bir tablo değil; bekleyen iş veriden okunur:
+  - analiz bekleyen ya da eski sürümle analiz edilmiş aktif fotoğraflar,
+  - ham metni saklı olan ama analiz sürümü eski açıklamalar,
+  - eski sürümlü ya da hiç hesaplanmamış risk profilleri.
+- **Öncelik:** Önce yayında olan ve ilgilenilen ilanlar gelir, en yeni detaylı olan başta. Ardından kalkmış,
+  ilgilenilmeyen ve satılan ilanlar geriye dönük, düşük öncelikle işlenir.
+- **Çalışma:** Zamanlayıcı kuyruğu 15 dakikada bir, tek örnek olarak ve en fazla 12 dakika çalıştırır.
+  - Tarama sürerken çalışmaz, çünkü ekran kartı ve metin modeli taramayla paylaşılıyor.
+  - Metin ya da görsel model kapalıysa durur ve nedenini `son_calisma`ya yazar.
+  - Fotoğraf analiziyle aynı kilidi kullanır, yani elle başlatılan analizle çakışmaz.
+- **Ayar:** `OTOMATIK_ANALIZ=false` ile kapatılır (varsayılan açık).
+- **API:** `GET /api/analiz/kuyruk` ve `POST /api/analiz/kuyruk/calistir` (tarama ya da başka analiz sürüyorsa 409).
+- **Arayüz:** Taramalar sayfasında "Analiz kuyruğu" kartı bekleyenleri ve son çalışmanın durma nedenini gösterir;
+  "Şimdi çalıştır" düğmesi vardır.
+- **Kapsam dışı:** HTML ayrıca saklanmıyor. Tarama zaten ham açıklamayı (aciklama_surumleri) ve fotoğraf listesini
+  (ilan_fotograflari) kaydediyor; yeniden analiz için bu ikisi yetiyor. Ham metni saklanmadan önce analiz edilmiş
+  açıklamalar, ilanın bir sonraki detay taramasında yenilenir.

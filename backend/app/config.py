@@ -14,6 +14,7 @@ class Ayarlar(BaseSettings):
     ollama_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen2.5:7b"
     ollama_gorsel_model: str = "qwen3-vl:8b-instruct"  # fotoğraf sınıflandırma ve belge okuma
+    otomatik_analiz: bool = True  # fotoğraf/açıklama analizi kuyruğu 15 dakikada bir çalışsın mı
     anthropic_api_key: str | None = None
     anthropic_model: str = "claude-opus-5-5"
     vapid_konu: str = "mailto:bildirim@araba-takip.invalid"
