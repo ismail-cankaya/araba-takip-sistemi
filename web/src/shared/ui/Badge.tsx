@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
 import { cn } from "@/shared/lib/cn";
 
-export type BadgeTon = "yeni" | "dusus" | "dikkat" | "notr";
+export type BadgeTon = "yeni" | "dusus" | "dikkat" | "kotu" | "notr";
 
 const TON: Record<BadgeTon, string> = {
   yeni: "bg-sinyal text-sinyal-yazi",
   dusus: "bg-dusus-zemin text-dusus",
   dikkat: "bg-turuncu-zemin text-turuncu",
+  kotu: "bg-kirmizi/15 text-kirmizi",
   notr: "bg-zemin text-soluk",
 };
 

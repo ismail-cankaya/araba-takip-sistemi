@@ -66,11 +66,17 @@ def test_bilgisi_olmayan_gizlenmez(istemci, session):
 
 def test_panel_gizli_ilani_gostermez(istemci, session):
     simdi = datetime.now(timezone.utc)
-    ilan_ekle(session, 1, fiyat=400000, hasar=KAPUT_DEGISEN, ilk=simdi, gorulme=simdi)
-    iyi = ilan_ekle(session, 2, fiyat=400000, ilk=simdi, gorulme=simdi)
+    from app.models import Degerleme
+
+    kotu = ilan_ekle(session, 1, fiyat=400000, hasar=KAPUT_DEGISEN, ilk=simdi, gorulme=simdi)
+    iyi = ilan_ekle(session, 2, fiyat=400000, ilk=simdi, gorulme=simdi, km=1,
+                    hasar={"parcalar": {}, "boyasiz": True, "degisensiz": True})
+    for i in (kotu, iyi):
+        session.add(Degerleme(ilan_id=i.id, adil_deger=1, alt=1, ust=1, sapma_yuzde=-20.0, orneklem=30, zaman=simdi))
+    session.flush()
     _tercih(session, "gizle")
     p = istemci.get("/api/panel").json()
-    assert [o["id"] for o in p["yeniler"]] == [iyi.id] and p["yeni_sayisi"] == 1
+    assert [o["id"] for o in p["firsatlar"]] == [iyi.id] and p["yeni_sayisi"] == 1 and p["firsat_sayisi"] == 1
 
 
 def test_tercih_get_put(istemci):

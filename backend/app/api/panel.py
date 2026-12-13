@@ -1,4 +1,4 @@
-"""Ana sayfa özeti: yeni / düşen / fırsat sayıları, kısa listeler ve tarama durumu."""
+"""Ana sayfa özeti: yeni / düşen / fırsat sayıları, en iyi fırsatlar, son taramalar ve tarama durumu."""
 
 from datetime import datetime, timezone
 
@@ -7,18 +7,21 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from app import hasar
+from app import hasar, rozetler
 from app.api.ilanlar import _ilk_fiyatlar, durum_kosulu, ozetle
 from app.api.taramalar import _cikti
 from app.config import ayarlar
 from app.db import get_session
-from app.models import Arama, Degerleme, Ilan, TaramaIsi
-from app.semalar import PanelCikti, SonrakiTarama
+from app.models import Arama, Degerleme, Ilan, IlanDetayi, TaramaIsi
+from app.ozet import FIRSAT_SINIRI
+from app.piyasa import KALKTI
+from app.semalar import PanelCikti, PanelFirsati, Rozet, SonrakiTarama
 from app.tarama import sira
 from app.tarama.ayarlar import ProgramSatiri
 from app.zamanlayici import GUNLER
 
 router = APIRouter(prefix="/api/panel", tags=["panel"])
+FIRSAT_ADET = 10
 
 
 def _sonraki(session: Session, simdi: datetime) -> SonrakiTarama | None:
@@ -49,20 +52,40 @@ def panel(session: Session = Depends(get_session)):
         return session.scalar(select(func.count()).select_from(
             temel.where(durum_kosulu(durum, ilk, simdi)).subquery())) or 0
 
-    def liste(durum, sira_ifadesi, adet):
-        return session.execute(temel.where(durum_kosulu(durum, ilk, simdi)).options(selectinload(Ilan.fiyatlar))
-                               .order_by(*sira_ifadesi).limit(adet)).all()
+    # Fırsatlar: yayında, detayı taranmış ve hasar durumu bilinen; aynı araçtan tek ilan, en ucuz en üstte.
+    adaylar = session.execute(
+        temel.where(Degerleme.sapma_yuzde <= FIRSAT_SINIRI, Ilan.detay_zamani.is_not(None),
+                    Ilan.hasar.is_not(None), Ilan.satildi.is_not(True), Ilan.son_gorulme >= simdi - KALKTI)
+        .options(selectinload(Ilan.fiyatlar)).order_by(Degerleme.sapma_yuzde, Ilan.id).limit(FIRSAT_ADET * 5)).all()
+    # aynı araç: eşleştirilmiş (arac_id) ya da henüz eşleşmemiş ama her özelliği aynı iki ilan
+    secilen, gorulen = [], set()
+    for i, d in adaylar:
+        anahtarlar = {("ozellik", i.marka_anahtar, i.model_anahtar, i.model_adi, i.yil, i.km, i.son_fiyat, i.il)}
+        if i.arac_id is not None:
+            anahtarlar.add(("arac", i.arac_id))
+        if not rozetler.hasar_biliniyor(i.hasar) or anahtarlar & gorulen:
+            continue
+        gorulen |= anahtarlar
+        secilen.append((i, d))
+        if len(secilen) == FIRSAT_ADET:
+            break
+    bulgular = dict(session.execute(select(IlanDetayi.ilan_id, IlanDetayi.bulgular)
+                                    .where(IlanDetayi.ilan_id.in_([i.id for i, _ in secilen]))).all())
+    firsatlar = [PanelFirsati(**o.model_dump(), rozetler=[Rozet(**r) for r in rozetler.rozetler(i.hasar, bulgular.get(i.id))])
+                 for (i, _), o in zip(secilen, ozetle(session, secilen, hasar_tercihi=hasar_tercihi))]
 
-    dusus = (ilk.c.ilk_fiyat - Ilan.son_fiyat) * 1.0 / ilk.c.ilk_fiyat
-    dusenler = liste("dusen", [dusus.desc(), Ilan.id], 5)
-    yeniler = liste("yeni", [Ilan.ilk_gorulme.desc(), Ilan.id.desc()], 8)
-    aktif = session.execute(select(TaramaIsi, Arama.ad).outerjoin(Arama, Arama.id == TaramaIsi.arama_id)
-                            .where(TaramaIsi.durum.in_(sira.AKTIF))
+    eksik = session.scalar(select(func.count()).select_from(Ilan).where(
+        Ilan.detay_zamani.is_(None), Ilan.son_gorulme >= simdi - KALKTI,
+        Ilan.ilgilenmiyorum.is_not(True), Ilan.satildi.is_not(True))) or 0
+    tarama = select(TaramaIsi, Arama.ad).outerjoin(Arama, Arama.id == TaramaIsi.arama_id)
+    aktif = session.execute(tarama.where(TaramaIsi.durum.in_(sira.AKTIF))
                             .order_by(TaramaIsi.planlanan, TaramaIsi.id).limit(1)).first()
+    son = session.execute(tarama.where(TaramaIsi.durum.notin_(sira.AKTIF))
+                          .order_by(func.coalesce(TaramaIsi.bitis, TaramaIsi.planlanan).desc(), TaramaIsi.id.desc())
+                          .limit(5)).all()
     return PanelCikti(
         yeni_sayisi=sayi("yeni"), dusen_sayisi=sayi("dusen"), firsat_sayisi=sayi("firsat"),
-        dusenler=ozetle(session, dusenler, hasar_tercihi=hasar_tercihi),
-        yeniler=ozetle(session, yeniler, hasar_tercihi=hasar_tercihi),
+        firsatlar=firsatlar, eksik_detay_sayisi=eksik, son_taramalar=[_cikti(*s) for s in son],
         aktif_tarama=_cikti(*aktif) if aktif else None,
         sonraki_tarama=_sonraki(session, simdi),
     )

@@ -267,12 +267,24 @@ class SonrakiTarama(BaseModel):
     mod: str
 
 
+class Rozet(BaseModel):
+    tur: str  # agir_hasar | kullanim | degisen | boyali | hasarsiz | tramer | celiski
+    metin: str
+    ton: Literal["iyi", "dikkat", "kotu", "notr"]
+    aciklama: str | None = None  # alıntı ya da çelişkinin kendisi
+
+
+class PanelFirsati(IlanOzet):
+    rozetler: list[Rozet] = []
+
+
 class PanelCikti(BaseModel):
     yeni_sayisi: int
     dusen_sayisi: int
     firsat_sayisi: int
-    dusenler: list[IlanOzet]
-    yeniler: list[IlanOzet]
+    firsatlar: list[PanelFirsati]  # detayı ve hasarı bilinen, piyasaya göre en ucuz ilanlar
+    eksik_detay_sayisi: int  # yayında, detayı hiç taranmamış ilan
+    son_taramalar: list[TaramaIsiCikti]
     aktif_tarama: TaramaIsiCikti | None
     sonraki_tarama: SonrakiTarama | None
 
