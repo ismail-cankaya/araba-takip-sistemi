@@ -1,4 +1,4 @@
-import type { IlanOzet } from "@/features/ilanlar";
+import type { IlanOzet, RiskProfili } from "@/features/ilanlar";
 
 export type AciklamaAlanlari = {
   hasar_kaydi: boolean | null;
@@ -32,6 +32,7 @@ export type IlanDetay = IlanOzet & {
   degerleme_yetersiz: { orneklem: number; gereken: number } | null;
   aciklama: AciklamaBilgi | null;
   fotograflar?: FotografOzeti | null;
+  risk?: RiskProfili | null;
 };
 
 export type EkspertizOkumasi = { parcalar: Partial<Record<string, "orijinal" | "lokal" | "boyali" | "degisen">>; okunabilir: boolean };

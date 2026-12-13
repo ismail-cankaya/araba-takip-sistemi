@@ -1,4 +1,4 @@
-import type { HasarOzeti } from "@/shared/lib/hasar";
+import type { HasarDurumu, HasarOzeti } from "@/shared/lib/hasar";
 
 export type IlanOzet = {
   id: number;
@@ -40,6 +40,35 @@ export type IlanOzet = {
   hasar_ihlal: string[];
   /** Detay sayfası hiç taranmadı: açıklama ve boya/değişen bilgisi yok. */
   detay_eksik: boolean;
+  /** Hasar satırının kapsamadığı riskler (kullanım geçmişi, çelişki, belge dayanağı...). */
+  risk_rozetleri?: RiskRozeti[];
+  risk_sinifi?: RiskSinifi;
+};
+
+export type RiskRozeti = { tur: string; metin: string; ton: "iyi" | "dikkat" | "kotu" | "notr"; aciklama: string | null };
+export type RiskSinifi = "hasarsiz" | "boyali" | "degisenli" | "ticari" | "agir" | "bilinmiyor";
+export type RiskKaynagi = "ekspertiz" | "tramer_gorseli" | "site" | "aciklama";
+export type RiskGuveni = "yuksek" | "orta" | "dusuk" | "belirsiz";
+
+/** Kaynak kaynak birleşik risk profili (backend app/risk.py). */
+export type RiskProfili = {
+  surum: number;
+  sinif: Exclude<RiskSinifi, "ticari">;
+  parcalar: Record<string, {
+    durum: HasarDurumu | null; kaynaklar: Partial<Record<RiskKaynagi, HasarDurumu>>; dayanak: RiskKaynagi | null;
+    guven: RiskGuveni; celiski: string | null;
+  }>;
+  bilinen_parca: number;
+  belirsiz_hasar: { ad: string; durum: HasarDurumu; kaynak: RiskKaynagi }[];
+  diger?: string[];
+  tramer: { tutar: number | null; kaynaklar: Partial<Record<RiskKaynagi, number>>; dayanak: RiskKaynagi | null;
+            guven: RiskGuveni; celiski: string | null };
+  agir_hasar: { deger: boolean | null; kaynaklar: Partial<Record<RiskKaynagi, boolean>> };
+  kullanim: { deger: string | null; alinti: string | null; kaynak: RiskKaynagi | null; guven: string };
+  notlar: { tur: string; deger: unknown; alinti: string | null; ton: string | null }[];
+  celiskiler: string[];
+  kaynaklar: RiskKaynagi[];
+  belirsiz: string[];
 };
 
 export type IlanListesi = { toplam: number; ogeler: IlanOzet[]; hasar_gizlenen: number };

@@ -8,6 +8,7 @@ import { AciklamaBulgulari } from "./AciklamaBulgulari";
 import { FotografAnalizi } from "./FotografAnalizi";
 import { AyniAracBolumu } from "./AyniAracBolumu";
 import { HasarBolumu } from "./HasarBolumu";
+import { RiskProfiliBolumu } from "./RiskProfiliBolumu";
 import { EylemCubugu, Eylemler } from "./EylemCubugu";
 import { FiyatBlogu } from "./FiyatBlogu";
 import { FiyatGecmisi } from "./FiyatGecmisi";
@@ -68,6 +69,7 @@ export function IlanDetayEkrani({ id }: { id: number }) {
         <div role="tabpanel" aria-labelledby={`sekme-${sekme}`} className="flex flex-col gap-4">
           {sekme === "ozet" && (
             <>
+              <RiskProfiliBolumu ilan={ilan} />
               <HasarBolumu hasar={ilan.hasar} ihlal={ilan.hasar_ihlal} />
               <AciklamaBulgulari ilan={ilan} />
               <FotografAnalizi ilan={ilan} />

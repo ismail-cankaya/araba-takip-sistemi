@@ -91,3 +91,62 @@ def test_guncelle_hasar_ve_foto_ile(session):
     session.flush()
     risk.guncelle(session, i)
     assert i.risk["sinif"] == "boyali" and i.risk["kullanim"]["deger"] == "kiralik"
+
+
+# --- Aşama 4: profilin kullanımı ---
+def test_sinif_ticari_ve_eski_hasar():
+    p = _h(site={"parcalar": TAM_SITE}, bulgular=[{"tur": "kullanim", "deger": "taksi", "alinti": "taksi"}])
+    assert risk.sinif(p) == "ticari"
+    p = _h(site={"parcalar": TAM_SITE}, bulgular=[{"tur": "kullanim", "deger": "hususi"}])
+    assert risk.sinif(p) == "hasarsiz"
+    assert risk.sinif(None, {"parcalar": {"kaput": "boyali"}}) == "boyali" and risk.sinif(None, None) == "bilinmiyor"
+
+
+def test_hasar_ozeti_profilden():
+    p = _h(site={"parcalar": TAM_SITE, "tramer": 1204, "diger": ["Tavan (Dolu Eziği)"]},
+           eks=[{"parcalar": {"kaput": "degisen"}, "okunabilir": True}],
+           tra=[{"toplam": 1203.89, "okunabilir": True}])
+    h = risk.hasar_ozeti(p)
+    assert h["parcalar"]["kaput"] == "degisen" and h["tramer"] == 1204 and h["diger"] == ["Tavan (Dolu Eziği)"]
+    assert (h["boyasiz"], h["degisensiz"]) == (True, False)
+    assert h["kaynaklar"] == ["ekspertiz", "tramer_gorseli", "site"]
+
+
+def test_rozetler():
+    b = [{"tur": "kullanim", "deger": "kiralik", "alinti": "kiralıktan çıkma"},
+         {"tur": "airbag", "deger": "acmis", "alinti": "airbag açtı", "ton": "kotu"},
+         {"tur": "motor", "deger": "yok", "alinti": "motor yapılmadı", "ton": "iyi"}]
+    p = _h(site={"parcalar": TAM_SITE}, bulgular=b, eks=[{"parcalar": {"kaput": "boyali"}, "okunabilir": True}])
+    r = {x["tur"]: x for x in risk.rozetler(p)}
+    assert list(r) == ["kullanim", "airbag", "belge", "celiski"]
+    assert r["kullanim"]["metin"] == "Kiralık çıkması" and r["kullanim"]["aciklama"] == "kiralıktan çıkma"
+    assert r["belge"]["aciklama"] == "ekspertiz görseli" and r["celiski"]["ton"] == "dikkat"
+    assert risk.rozetler(None) == []
+
+
+def test_ekspertizdeki_hasar_tercihi_tetikler_ve_apide_gorunur(session):
+    from fastapi.testclient import TestClient
+
+    from app import hasar
+    from app.db import get_session
+    from app.main import app
+
+    simdi = datetime.now(timezone.utc)
+    i = ilan_ekle(session, 1, fiyat=1)
+    hasar.site_kaydet(session, i, {"parcalar": TAM_SITE}, simdi)
+    session.add(IlanFotografi(ilan_id=i.id, url="u", sira=0, durum="tamam", sinif="ekspertiz_raporu",
+                              okuma={"parcalar": {"kaput": "degisen"}, "okunabilir": True}, ilk_gorulme=simdi))
+    session.flush()
+    risk.guncelle(session, i)
+    hasar.tercih_kaydet(session, {**hasar.VARSAYILAN_TERCIH, "parcalar": {"kaput": "degisen"}, "eylem": "isaretle"})
+    app.dependency_overrides[get_session] = lambda: session
+    try:
+        o = TestClient(app).get("/api/ilanlar?hasar_gizle=false").json()["ogeler"][0]
+        assert o["hasar"]["parcalar"]["kaput"] == "degisen" and o["hasar_ihlal"] == ["kaput"]
+        assert o["risk_sinifi"] == "degisenli" and [r["tur"] for r in o["risk_rozetleri"]] == ["belge", "celiski"]
+        d = TestClient(app).get(f"/api/ilanlar/{i.id}").json()
+        assert d["risk"]["parcalar"]["kaput"]["dayanak"] == "ekspertiz"
+        hasar.tercih_kaydet(session, {**hasar.VARSAYILAN_TERCIH, "parcalar": {"kaput": "degisen"}, "eylem": "gizle"})
+        assert hasar.gizli_idler(session, hasar.tercih_getir(session)) == {i.id}
+    finally:
+        app.dependency_overrides.clear()

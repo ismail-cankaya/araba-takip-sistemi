@@ -8,7 +8,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.db import get_session
-from app import ai, arac, hasar, ozet, pazarlik, rapor, sorular, tercih
+from app import ai, arac, hasar, ozet, pazarlik, rapor, risk, sorular, tercih
 from app import aciklama as aciklama_mod
 from app import fotograf
 from app import degerleme as dg
@@ -78,7 +78,8 @@ def _ozet_alanlari(ilan: Ilan, simdi: datetime, d: Degerleme | None) -> dict:
         takip=ilan.takip, ilgilenmiyorum=ilan.ilgilenmiyorum,
         ilgilenmeme_nedeni=ilan.ilgilenmeme_nedeni, satildi=ilan.satildi,
         adil_deger=d.adil_deger if d else None, sapma_yuzde=d.sapma_yuzde if d else None,
-        hasar=ilan.hasar, detay_eksik=ilan.detay_zamani is None,
+        hasar=risk.etkin_hasar(ilan), detay_eksik=ilan.detay_zamani is None,
+        risk_rozetleri=risk.rozetler(ilan.risk), risk_sinifi=risk.sinif(ilan.risk, ilan.hasar),
     )
 
 
@@ -174,7 +175,7 @@ def ozetle(session: Session, satirlar, kurallar=None, kisisel=None, hasar_tercih
         IlanOzet(**_ozet_alanlari(i, simdi, d), arac_ilan_sayisi=sayilar.get(i.arac_id, 1),
                  kisisel_puan=kisisel(i, d) if kisisel else None,
                  uymayan=tercih.uymayanlar(i, kurallar, d.sapma_yuzde if d else None, detaylar.get(i.id)),
-                 hasar_ihlal=hasar.ihlaller(i.hasar, hasar_tercihi))
+                 hasar_ihlal=hasar.ihlaller(risk.etkin_hasar(i), hasar_tercihi))
         for i, d in satirlar]
 
 
@@ -196,7 +197,7 @@ def _detay(session: Session, ilan: Ilan) -> IlanDetay:
     return IlanDetay(
         **_ozet_alanlari(ilan, simdi, d),
         arac_ilan_sayisi=g.ilan_sayisi,
-        hasar_ihlal=hasar.ihlaller(ilan.hasar, hasar.tercih_getir(session)),
+        hasar_ihlal=hasar.ihlaller(risk.etkin_hasar(ilan), hasar.tercih_getir(session)),
         ayni_arac=[AracIlani.model_validate(i, from_attributes=True) for i in kardesler],
         olasi_ayni=[AracIlani.model_validate(i, from_attributes=True) for i in arac.olasi(session, ilan)],
         arac_gun=(simdi - g.ilk_gorulme).days,

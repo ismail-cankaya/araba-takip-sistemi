@@ -14,7 +14,7 @@ from app import hasar
 from app.hasar import DURUM_ADLARI, PARCA_ADLARI, PARCALAR
 from app.models import Ilan, IlanDetayi, IlanFotografi
 
-SURUM = 1
+SURUM = 2  # 2: site/açıklamanın "diğer" kalemleri profilde
 ONCELIK = ["ekspertiz", "tramer_gorseli", "site", "aciklama"]  # belge > site > açıklama
 GUVEN = {"ekspertiz": "yuksek", "tramer_gorseli": "yuksek", "site": "yuksek", "aciklama": "orta"}
 KAYNAK_ADLARI = {"ekspertiz": "ekspertiz görseli", "tramer_gorseli": "tramer görseli", "site": "site",
@@ -151,6 +151,7 @@ def hesapla(site: dict | None, aciklama_alanlari: dict | None, bulgular: list | 
     return {
         "surum": SURUM, "sinif": sinif, "parcalar": parcalar,
         "bilinen_parca": sum(d is not None for d in durumlar), "belirsiz_hasar": belirsiz_hasar,
+        "diger": list(s.get("diger") or []) + list((a or {}).get("diger") or []),
         "tramer": tramer, "agir_hasar": {"deger": agir, "kaynaklar": agir_bilinen}, "kullanim": kullanim,
         "notlar": notlar, "celiskiler": celiskiler, "kaynaklar": kullanilan,
         "belirsiz": [k for k, bos in (("parcalar", any(d is None for d in durumlar)), ("tramer", tramer["tutar"] is None),
@@ -171,3 +172,89 @@ def guncelle(session: Session, ilan: Ilan) -> None:
     eks, tra = belge_okumalari(session, ilan.id)
     ilan.risk = hesapla(ilan.site_hasar, d.alanlar if d else None, d.bulgular if d else None, eks, tra)
     session.flush()
+
+
+# --- profilin kullanımı (Aşama 4) ---
+KULLANIM_ADLARI = {"taksi": "Taksi çıkması", "ticari": "Ticari kullanılmış", "kiralik": "Kiralık çıkması"}
+NOT_ADLARI = {"airbag": "Airbag", "motor": "Motor", "sanzuman": "Şanzıman"}
+
+
+def sinif(profil: dict | None, eski_hasar: dict | None = None) -> str:
+    """Sıralama sınıfı: ağır hasar > taksi/ticari/kiralık geçmişi > değişenli > boyalı > hasarsız; bilgi yoksa
+    bilinmiyor. Profil yoksa (detay hiç taranmamış) eski birleşik hasardan."""
+    if profil is None:
+        from app.rehber import hasar_sinifi
+        return hasar_sinifi(eski_hasar)
+    if profil["sinif"] == "agir":
+        return "agir"
+    if (profil.get("kullanim") or {}).get("deger") in KULLANIM_ADLARI:
+        return "ticari"
+    return profil["sinif"]
+
+
+def hasar_ozeti(profil: dict) -> dict:
+    """Profili birleşik hasar biçimine çevirir (kartın hasar satırı, tercih ihlalleri ve gizleme için)."""
+    parcalar = {p: v["durum"] for p, v in profil["parcalar"].items() if v["durum"] is not None}
+    belirsiz = {b["durum"] for b in profil.get("belirsiz_hasar") or []}
+    tam = len(parcalar) == len(PARCALAR)
+    durumlar = set(parcalar.values()) | belirsiz
+    tutar = profil["tramer"]["tutar"]
+    return {
+        "parcalar": parcalar, "diger": profil.get("diger") or [],
+        "tramer": round(tutar) if tutar is not None else None, "agir_hasar": profil["agir_hasar"]["deger"],
+        "cakismalar": profil["celiskiler"], "kaynaklar": profil["kaynaklar"],
+        "boyasiz": tam and not durumlar & {"boyali", "lokal"}, "degisensiz": tam and "degisen" not in durumlar,
+    }
+
+
+def etkin_hasar(ilan: Ilan) -> dict | None:
+    """Gösterilen ve tercihlere karşı denetlenen hasar: profil varsa ondan (ekspertiz görseli dahil)."""
+    return hasar_ozeti(ilan.risk) if ilan.risk else ilan.hasar
+
+
+def rozetler(profil: dict | None) -> list[dict]:
+    """Kartta hasar satırının kapsamadığı riskler: ağır hasar, kullanım geçmişi, kötü notlar, belge dayanağı,
+    çelişki. [{tur, metin, ton (iyi|dikkat|kotu|notr), aciklama}]"""
+    if not profil:
+        return []
+    sonuc = []
+    if profil["agir_hasar"]["deger"]:
+        sonuc.append({"tur": "agir_hasar", "metin": "Ağır hasar kaydı", "ton": "kotu",
+                      "aciklama": ", ".join(KAYNAK_ADLARI[k] for k, v in profil["agir_hasar"]["kaynaklar"].items() if v)})
+    k = profil.get("kullanim") or {}
+    if k.get("deger") in KULLANIM_ADLARI:
+        sonuc.append({"tur": "kullanim", "metin": KULLANIM_ADLARI[k["deger"]], "ton": "kotu", "aciklama": k.get("alinti")})
+    for n in profil.get("notlar") or []:
+        if n["tur"] in NOT_ADLARI and n.get("ton") == "kotu":
+            sonuc.append({"tur": n["tur"], "metin": f"{NOT_ADLARI[n['tur']]} işlemi", "ton": "kotu", "aciklama": n.get("alinti")})
+    belgeler = [b for b in ("ekspertiz", "tramer_gorseli") if b in profil["kaynaklar"]]
+    if belgeler:
+        sonuc.append({"tur": "belge", "metin": "Belgeden okundu", "ton": "iyi",
+                      "aciklama": " ve ".join(KAYNAK_ADLARI[b] for b in belgeler)})
+    if profil["celiskiler"]:
+        sonuc.append({"tur": "celiski", "metin": "Kaynaklar çelişiyor", "ton": "dikkat",
+                      "aciklama": "; ".join(profil["celiskiler"][:4])})
+    return sonuc
+
+
+def toplu_hesapla(baglanti) -> int:
+    """Geçişler için: tüm ilanların profilini saklanan veriden yeniden hesaplar (çekirdek SQL, ORM yok)."""
+    import json
+
+    import sqlalchemy as sa
+    belgeler: dict[int, tuple[list, list]] = {}
+    for ilan_id, s, okuma in baglanti.execute(sa.text(
+            "SELECT ilan_id, sinif, okuma FROM ilan_fotograflari WHERE durum = 'tamam' AND okuma IS NOT NULL "
+            "AND sinif IN ('ekspertiz_raporu', 'tramer_ekrani')")).all():
+        eks, tra = belgeler.setdefault(ilan_id, ([], []))
+        (eks if s == "ekspertiz_raporu" else tra).append(okuma)
+    n = 0
+    for ilan_id, site, alanlar, bulgular in baglanti.execute(sa.text(
+            "SELECT i.id, i.site_hasar, d.alanlar, d.bulgular FROM ilanlar i "
+            "LEFT JOIN ilan_detaylari d ON d.ilan_id = i.id")).all():
+        eks, tra = belgeler.get(ilan_id, ([], []))
+        profil = hesapla(site, alanlar, bulgular, eks, tra)
+        baglanti.execute(sa.text("UPDATE ilanlar SET risk = CAST(:r AS jsonb) WHERE id = :id"),
+                         {"r": json.dumps(profil, ensure_ascii=False) if profil else None, "id": ilan_id})
+        n += profil is not None
+    return n

@@ -11,7 +11,7 @@ import numpy as np
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app import hasar
+from app import hasar, risk
 from app.api.ilanlar import _ozet_alanlari
 from app.arac import tekil
 from app.config import ayarlar
@@ -19,12 +19,13 @@ from app.degerleme import GrupModeli
 from app.models import Degerleme, Ilan
 from app.piyasa import AZ_VERI, KALKTI
 
-HasarSinifi = Literal["hasarsiz", "boyali", "degisenli", "agir", "bilinmiyor"]
+HasarSinifi = Literal["hasarsiz", "boyali", "degisenli", "ticari", "agir", "bilinmiyor"]
 FiyatKategorisi = Literal["cok_uygun", "uygun", "piyasa", "pahali", "cok_pahali"]
 
 SINIF_MIN_ORNEK = 3  # daha küçük sınıfın ortancası anlamsız; bu ilanlar listeye girmez
 FIRSAT_SAYFA = 10
-SINIF_ADLARI = {"hasarsiz": "hasarsız", "boyali": "boyalı", "degisenli": "değişenli", "bilinmiyor": "hasarı bilinmeyen"}
+SINIF_ADLARI = {"hasarsiz": "hasarsız", "boyali": "boyalı", "degisenli": "değişenli",
+               "ticari": "taksi/ticari/kiralık geçmişli", "bilinmiyor": "hasarı bilinmeyen"}
 
 
 def hasar_sinifi(h: dict | None) -> HasarSinifi:
@@ -76,7 +77,7 @@ def firsatlar(session: Session, marka_anahtar: str, model_anahtar: str, sayfa: i
     aktif = [i for i in yayinda if i.detay_zamani is not None]
     detay_eksik = sum(1 for i in yayinda if i.detay_zamani is None and not i.ilgilenmiyorum and not i.satildi)
     oran = {i.id: i.son_fiyat / float(np.exp(model.log_tahmin(i.yil, i.km, i.vites))) for i in aktif}
-    sinif = {i.id: hasar_sinifi(i.hasar) for i in aktif}
+    sinif = {i.id: risk.sinif(i.risk, i.hasar) for i in aktif}
     sinif_oranlari: dict[str, list[float]] = {}
     yil_adet: dict[int, int] = {}
     for i in aktif:

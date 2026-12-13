@@ -109,3 +109,18 @@ ekspertiz raporunda boyalı ve değişen parçalar vardı.
   "bilinmiyor", yeni sınıf açıklamadaki parçası belirsiz boya/değişen yüzünden "boyalı" ya da "değişenli".
   25 ilanda kaynaklar arası çelişki var.
 - **API:** İlan detayında `risk`. Arayüz ve sıralama Aşama 4'te.
+
+## Aşama 4 sonucu (feature/risk-badges-ranking)
+
+- **Sınıf profilden:** `risk.sinif`: ağır hasar > taksi/ticari/kiralık geçmişi (yeni "ticari" sınıfı) > değişenli > boyalı
+  > hasarsız; bilgi yoksa "bilinmiyor". Model sayfasının fırsat sıralaması ilanları bu sınıfa göre karşılaştırır;
+  taksi/ticari/kiralık geçmişli araçlar yalnız kendi aralarında kıyaslanır. Profil yoksa eski birleşik hasar kullanılır.
+- **Hasar profilden:** Kartın hasar satırı, hasar tercihi ihlalleri ve "gizle" profilden hesaplanır (`risk.etkin_hasar`).
+  Ekspertiz görselinde bulunan değişen parça artık tercihleri tetikler.
+- **Kart rozetleri:** Hasar satırının kapsamadığı riskler gösterilir. Bunlar ağır hasar, taksi/ticari/kiralık geçmişi,
+  airbag/motor/şanzıman işlemi, belgeden okunduğu bilgisi ve kaynak çelişkisi. Üzerine gelince alıntı ya da çelişki görünür.
+- **İlan detayı:** "Risk profili" bölümü sınıfı ve bilinen parça sayısını gösterir. Parça, tramer, ağır hasar ve
+  kullanım için dayanak kaynağı ve güven yazılır. Notlar ve çelişkiler alıntılarıyla listelenir.
+- Profil sürümü 2'ye çıktı: site ve açıklamanın "diğer" kalemleri profile girdi. Geçiş 0018 tüm profilleri yeniden hesaplar.
+- **Ana sayfa notu:** `feature/dashboard-overview` dalındaki `app/rozetler.py` kendi rozetlerini üretiyor. Dallar
+  birleşince ana sayfa `risk.rozetler` ve `risk.etkin_hasar` ile beslenmeli.

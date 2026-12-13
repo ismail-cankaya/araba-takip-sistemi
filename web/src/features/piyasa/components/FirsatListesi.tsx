@@ -16,7 +16,8 @@ const KATEGORI: Record<FiyatKategorisi, { ad: string; ton: BadgeTon }> = {
   cok_pahali: { ad: "Çok pahalı", ton: "dikkat" },
 };
 const SINIF: Record<HasarSinifi, string> = {
-  hasarsiz: "hasarsız", boyali: "boyalı", degisenli: "değişenli", bilinmiyor: "hasarı bilinmeyen",
+  hasarsiz: "hasarsız", boyali: "boyalı", degisenli: "değişenli", ticari: "taksi/ticari/kiralık geçmişli",
+  bilinmiyor: "hasarı bilinmeyen",
 };
 
 const yuzde = (n: number) => Math.abs(n).toLocaleString("tr-TR", { maximumFractionDigits: 1 });

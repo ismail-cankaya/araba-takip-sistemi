@@ -6,6 +6,7 @@ import { cn } from "@/shared/lib/cn";
 import { Badge, Card, Foto, HasarSatiri, PiyasaGostergesi, Plaka } from "@/shared/ui";
 import type { IlanOzet } from "../types";
 import { IlgilenmiyorumMenusu } from "./IlgilenmiyorumMenusu";
+import { RiskRozetleri } from "./RiskRozetleri";
 import { TakipDugmesi } from "./TakipDugmesi";
 
 export const yuzde = (n: number) => n.toLocaleString("tr-TR", { maximumFractionDigits: 1 });
@@ -57,6 +58,7 @@ export function IlanKarti({ ilan, kompakt }: { ilan: IlanOzet; kompakt?: boolean
       <FiyatSatiri ilan={ilan} />
       <PiyasaGostergesi sapma={ilan.sapma_yuzde} adil={ilan.adil_deger} kucuk detayEksik={ilan.detay_eksik} />
       <HasarSatiri hasar={ilan.hasar} ihlal={ilan.hasar_ihlal} />
+      <RiskRozetleri rozetler={ilan.risk_rozetleri} />
       {(ilan.uymayan.length > 0 || ilan.arac_ilan_sayisi > 1 || ilan.kisisel_puan != null) && (
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
           {ilan.uymayan.length > 0 && (

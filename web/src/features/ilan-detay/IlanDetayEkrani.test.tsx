@@ -124,4 +124,38 @@ describe("İlan detayı", () => {
     ciz();
     expect(await screen.findByText(/Fotoğraf listesi yok/)).toBeInTheDocument();
   });
+
+  it("risk profili: kaynak, güven, alıntı ve çelişkiler", async () => {
+    const bos = { durum: "orijinal", kaynaklar: { site: "orijinal" }, dayanak: "site", guven: "yuksek", celiski: null };
+    const parcalar = Object.fromEntries(["on_tampon", "tavan", "bagaj", "arka_tampon", "sol_on_camurluk", "sol_on_kapi",
+      "sol_arka_kapi", "sol_arka_camurluk", "sag_on_camurluk", "sag_on_kapi", "sag_arka_kapi", "sag_arka_camurluk"].map((p) => [p, bos]));
+    aktifDetay = { ...detay, risk_rozetleri: [{ tur: "kullanim", metin: "Taksi çıkması", ton: "kotu", aciklama: "taksiden çıkma" }],
+      risk: {
+        surum: 2, sinif: "degisenli", bilinen_parca: 13, belirsiz_hasar: [], diger: [], belirsiz: [],
+        parcalar: { ...parcalar, kaput: { durum: "degisen", kaynaklar: { ekspertiz: "degisen", site: "orijinal" },
+                                          dayanak: "ekspertiz", guven: "yuksek", celiski: "ekspertiz görseli: değişen, site: orijinal" } },
+        tramer: { tutar: 1203.89, kaynaklar: { tramer_gorseli: 1203.89 }, dayanak: "tramer_gorseli", guven: "yuksek", celiski: null },
+        agir_hasar: { deger: false, kaynaklar: { site: false } },
+        kullanim: { deger: "taksi", alinti: "taksiden çıkma", kaynak: "aciklama", guven: "orta" },
+        notlar: [{ tur: "airbag", deger: "acmis", alinti: "airbag açmış", ton: "kotu" }],
+        celiskiler: ["Kaput: ekspertiz görseli: değişen, site: orijinal"], kaynaklar: ["ekspertiz", "tramer_gorseli", "site"],
+      } };
+    ciz();
+    const bolum = (await screen.findByRole("heading", { name: "Risk profili" })).closest("section")!;
+    const b = within(bolum);
+    expect(b.getByText("Değişenli")).toBeInTheDocument();
+    expect(b.getByText("Kaput: değişen")).toBeInTheDocument();
+    expect(b.getByText(/ekspertiz görseli, güven yüksek/)).toBeInTheDocument();
+    expect(b.getByText("1.204 ₺")).toBeInTheDocument();
+    expect(b.getByText("taksiden çıkma")).toBeInTheDocument();
+    expect(b.getByText("airbag açmış")).toBeInTheDocument();
+    expect(b.getByText("Kaput: ekspertiz görseli: değişen, site: orijinal")).toBeInTheDocument();
+    expect(b.getByText(/Kaynaklar: ekspertiz görseli, tramer görseli, site/)).toBeInTheDocument();
+  });
+
+  it("risk profili yoksa bölüm çıkmaz", async () => {
+    ciz();
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByRole("heading", { name: "Risk profili" })).not.toBeInTheDocument();
+  });
 });

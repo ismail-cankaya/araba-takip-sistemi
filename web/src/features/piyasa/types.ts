@@ -17,7 +17,7 @@ export type YilBandi = {
   en_yuksek: number; az_veri: boolean;
 };
 export type ModelOzetVerisi = PiyasaOzeti & { yillar: YilBandi[] };
-export type HasarSinifi = "hasarsiz" | "boyali" | "degisenli" | "bilinmiyor";
+export type HasarSinifi = "hasarsiz" | "boyali" | "degisenli" | "ticari" | "bilinmiyor";
 export type FiyatKategorisi = "cok_uygun" | "uygun" | "piyasa" | "pahali" | "cok_pahali";
 export type FirsatIlani = IlanOzet & {
   hasar_sinifi: HasarSinifi; sinif_sapma_yuzde: number; fiyat_kategorisi: FiyatKategorisi; sinif_orneklem: number;

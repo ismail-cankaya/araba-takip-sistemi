@@ -305,5 +305,6 @@ def gizli_idler(session: Session, tercih: dict) -> set[int]:
     """"Gizle" seçiliyse tercihe uymayan ilanlar; takipteki ve hasar bilgisi olmayan ilan hiç gizlenmez."""
     if tercih.get("eylem") != "gizle":
         return set()
-    satirlar = session.execute(select(Ilan.id, Ilan.hasar).where(Ilan.hasar.is_not(None), Ilan.takip.is_(False)))
-    return {i for i, h in satirlar if ihlaller(h, tercih)}
+    from app import risk  # risk hasar'ı içe aktarır
+    satirlar = session.scalars(select(Ilan).where(Ilan.hasar.is_not(None) | Ilan.risk.is_not(None), Ilan.takip.is_(False)))
+    return {i.id for i in satirlar if ihlaller(risk.etkin_hasar(i), tercih)}

@@ -123,6 +123,8 @@ class IlanOzet(BaseModel):
     hasar: dict | None = None  # site + açıklama birleşik boya/değişen (hasar.birlestir)
     hasar_ihlal: list[str] = []  # hasar tercihine uymayan parçalar / kurallar
     detay_eksik: bool = False  # detay sayfası hiç taranmadı: açıklama ve hasar bilgisi yok
+    risk_rozetleri: list[dict] = []  # risk.rozetler: hasar satırının kapsamadığı riskler
+    risk_sinifi: str = "bilinmiyor"  # risk.sinif: sıralama sınıfı
 
 
 class DegerlemeBilgi(BaseModel):
