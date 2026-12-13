@@ -30,7 +30,30 @@ export type IlanDetay = IlanOzet & {
   arac_gun: number | null;
   degerleme: { adil_deger: number; alt: number; ust: number; sapma_yuzde: number; orneklem: number; uyari: string | null } | null;
   degerleme_yetersiz: { orneklem: number; gereken: number } | null;
-  aciklama: { durum: string; kaynak: string; alanlar: AciklamaAlanlari; hata: string | null; zaman: string } | null;
+  aciklama: AciklamaBilgi | null;
+};
+
+/** Açıklamadan kuralla (ya da doğrulanmış model sonucuyla) çıkarılan, metinden alıntılı bulgu. */
+export type AlintiliBulgu = {
+  tur: string;
+  deger: unknown;
+  alinti: string;
+  yontem: "kural" | "model";
+  guven: "yuksek" | "orta";
+  ton: "iyi" | "dikkat" | "bilgi";
+};
+
+export type AciklamaBilgi = {
+  durum: string;
+  kaynak: string;
+  alanlar: AciklamaAlanlari;
+  hata: string | null;
+  zaman: string;
+  bulgular?: AlintiliBulgu[];
+  ozet?: string | null;
+  ozet_kaynak?: string | null;
+  ham_metin?: string | null;
+  surum_sayisi?: number;
 };
 
 export type SoruListesi = { kural: string[]; ai: string[] | null; ai_kullanilabilir: boolean };

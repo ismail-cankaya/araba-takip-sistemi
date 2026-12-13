@@ -25,7 +25,7 @@ def test_aciklama_modeli_beklerken_islem_acik_kalmaz(session, monkeypatch):
     durumlar = []
     monkeypatch.setattr(aciklama, "ollama_istemcisi", lambda: islem_izleyen_ollama(session, durumlar, "{}"))
     aciklama.analiz_et(session, i, "Araç temiz, tramer kaydı 12.000 TL, değişen yok.")
-    assert durumlar == [False]
+    assert durumlar == [False, False]  # analiz ve özet çağrısı
 
 
 def test_rapor_modeli_beklerken_islem_acik_kalmaz(session, monkeypatch):

@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.db import get_session
 from app import ai, arac, hasar, ozet, pazarlik, rapor, sorular, tercih
+from app import aciklama as aciklama_mod
 from app import degerleme as dg
 from app.config import ayarlar
 from app.models import (AiYaniti, Arama, AramaIlan, Degerleme, FiyatGoruntusu, Ilan, IlanDetayi,
@@ -201,7 +202,7 @@ def _detay(session: Session, ilan: Ilan) -> IlanDetay:
         degerleme=DegerlemeBilgi(adil_deger=d.adil_deger, alt=d.alt, ust=d.ust, sapma_yuzde=d.sapma_yuzde,
                                  orneklem=d.orneklem, uyari=dg.uyari(d)) if d else None,
         degerleme_yetersiz=yetersiz,
-        aciklama=AciklamaBilgi.model_validate(a, from_attributes=True) if (a := session.get(IlanDetayi, ilan.id)) else None,
+        aciklama=AciklamaBilgi(**a) if (a := aciklama_mod.aciklama_bilgisi(session, ilan.id)) else None,
         notu=ilan.notu,
         fiyat_gecmisi=[FiyatNoktasi(zaman=f.zaman, fiyat=f.fiyat, ilan_id=f.ilan_id, kaynak=kaynaklar.get(f.ilan_id))
                        for f in g.fiyatlar],

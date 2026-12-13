@@ -145,6 +145,11 @@ class AciklamaBilgi(BaseModel):
     alanlar: dict
     hata: str | None
     zaman: datetime
+    bulgular: list[dict] = []  # alıntılı bulgular (bulgular.cikar)
+    ozet: str | None = None  # yapay zekâ özeti
+    ozet_kaynak: str | None = None
+    ham_metin: str | None = None  # en son görülen orijinal açıklama
+    surum_sayisi: int = 0  # açıklamanın kaç farklı hali görüldü
 
 
 class AciklamaCikti(AciklamaBilgi):

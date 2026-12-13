@@ -9,17 +9,30 @@ from sqlalchemy import select
 from app import aciklama
 from app.db import get_session
 from app.main import app
-from app.models import IlanDetayi
+from app.models import AciklamaSurumu, IlanDetayi
 from tests.yardimci import SIMDI, ilan_ekle
 
 METIN = ("Aracım 2014 model, 168.000 km. Sol ön çamurluk lokal boyalı, kaput değişen. "
          "12.500 TL tramer kaydı var. Takas olmaz. Bilgi için 0532 123 45 67 arayın, ali@ornek.com")
 
 
-def ollama_sahte(icerik: dict | str, durum: int = 200, cagrilar: list | None = None):
+OZET = "Araç 168.000 km'de; kaput değişmiş, sol ön çamurluk lokal boyalı ve 12.500 TL tramer kaydı var."
+
+
+def ollama_sahte(icerik: dict | str, durum: int = 200, cagrilar: list | None = None, ozet: str | None = OZET,
+                 ozetler: list | None = None):
+    """Sahte Ollama: şemalı (format) istekler `icerik`i, özet istekleri `ozet`i döndürür. `cagrilar` yalnızca
+    şemalı istekleri, `ozetler` yalnızca özet isteklerini toplar. ozet=None: özet isteği 500 döner."""
     def isle(istek: httpx.Request):
+        govde_istek = json.loads(istek.content)
+        if "format" not in govde_istek:
+            if ozetler is not None:
+                ozetler.append(govde_istek)
+            if ozet is None or durum != 200:
+                return httpx.Response(500, json={"error": "yok"})
+            return httpx.Response(200, json={"message": {"role": "assistant", "content": ozet}})
         if cagrilar is not None:
-            cagrilar.append(json.loads(istek.content))
+            cagrilar.append(govde_istek)
         govde = icerik if isinstance(icerik, str) else json.dumps(icerik)
         return httpx.Response(durum, json={"message": {"role": "assistant", "content": govde}})
     return httpx.Client(transport=httpx.MockTransport(isle))
@@ -96,17 +109,76 @@ def test_api_bilinmeyen_ilan_404(istemci):
     assert r.status_code == 404 and "arama sayfasını" in r.json()["detail"]
 
 
-def test_api_ham_metin_saklanmaz(istemci, session, monkeypatch):
+def test_api_ham_metin_ve_ozet_ayri_saklanir(istemci, session, monkeypatch):
     monkeypatch.setattr(aciklama, "ollama_istemcisi", lambda: ollama_sahte({}))
     ilan = ilan_ekle(session, 37192113, fiyat=400000)
     r = istemci.post("/api/aciklamalar", json={
         "kaynak": "arabam", "sayfa_url": "https://www.arabam.com/ilan/x/37192113", "metin": METIN})
     assert r.status_code == 200, r.text
     assert r.json()["alanlar"]["tramer_tutari"] == 12500
+    k = session.scalar(select(AciklamaSurumu))
+    assert k.ham_metin == METIN  # orijinal metin hiç değiştirilmeden
+    assert k.ai_ozet == OZET and k.ai_ozet_kaynak.startswith("ollama:")
+    # analiz kaydına ham metin girmez
     d = session.scalar(select(IlanDetayi))
-    kayit = json.dumps(d.alanlar, ensure_ascii=False) + d.metin_ozeti
-    assert "çamurluk lokal boyalı" not in kayit and "0532" not in kayit
-    assert istemci.get(f"/api/ilanlar/{ilan.id}").json()["aciklama"]["alanlar"]["takas"] is False
+    assert "0532" not in json.dumps([d.alanlar, d.bulgular], ensure_ascii=False)
+    a = istemci.get(f"/api/ilanlar/{ilan.id}").json()["aciklama"]
+    assert a["alanlar"]["takas"] is False and a["ham_metin"] == METIN and a["ozet"] == OZET
+    assert a["surum_sayisi"] == 1
+    tramer = [b for b in a["bulgular"] if b["tur"] == "tramer"][0]
+    assert tramer["deger"] == 12500 and tramer["alinti"] in METIN and "0532" not in tramer["alinti"]
+
+
+def test_ollama_kapaliyken_ham_metin_yine_saklanir_ozet_sonra_uretilir(session, monkeypatch):
+    monkeypatch.setattr(aciklama, "ollama_istemcisi", lambda: ollama_sahte("x", durum=500))
+    ilan = ilan_ekle(session, 1, fiyat=400000)
+    d = aciklama.analiz_et(session, ilan, METIN, simdi=SIMDI)
+    k = session.scalar(select(AciklamaSurumu))
+    assert d.durum == "hata" and k.ham_metin == METIN and k.ai_ozet is None
+    assert [b["tur"] for b in d.bulgular if b["tur"] == "tramer"] == ["tramer"]  # kurallar yine çalışır
+    ozetler = []
+    monkeypatch.setattr(aciklama, "ollama_istemcisi", lambda: ollama_sahte({}, ozetler=ozetler))
+    aciklama.analiz_et(session, ilan, METIN, simdi=SIMDI)
+    assert session.scalar(select(AciklamaSurumu)).ai_ozet == OZET and len(ozetler) == 1
+    aciklama.analiz_et(session, ilan, METIN, simdi=SIMDI)
+    assert len(ozetler) == 1  # özet varsa yeniden üretilmez
+
+
+def test_ozet_hatasi_analizi_bozmaz(session, monkeypatch):
+    monkeypatch.setattr(aciklama, "ollama_istemcisi", lambda: ollama_sahte({}, ozet=None))
+    ilan = ilan_ekle(session, 1, fiyat=400000)
+    assert aciklama.analiz_et(session, ilan, METIN, simdi=SIMDI).durum == "tamam"
+    assert session.scalar(select(AciklamaSurumu)).ai_ozet is None
+
+
+def test_ozete_telefon_ve_eposta_gitmez(session, monkeypatch):
+    ozetler = []
+    monkeypatch.setattr(aciklama, "ollama_istemcisi", lambda: ollama_sahte({}, ozetler=ozetler))
+    aciklama.analiz_et(session, ilan_ekle(session, 1, fiyat=400000), METIN, simdi=SIMDI)
+    giden = json.dumps(ozetler, ensure_ascii=False)
+    assert "0532" not in giden and "ali@" not in giden and "[telefon]" in giden
+
+
+def test_degisen_aciklama_yeni_surum_acar_eskisi_kalir(session, monkeypatch):
+    monkeypatch.setattr(aciklama, "ollama_istemcisi", lambda: ollama_sahte({}))
+    ilan = ilan_ekle(session, 1, fiyat=400000)
+    aciklama.analiz_et(session, ilan, METIN, simdi=SIMDI)
+    aciklama.analiz_et(session, ilan, METIN, simdi=SIMDI)
+    yeni = "Aracım hatasız boyasız, tramer kaydı yoktur."
+    aciklama.analiz_et(session, ilan, yeni, simdi=SIMDI)
+    surumler = list(session.scalars(select(AciklamaSurumu).order_by(AciklamaSurumu.id)))
+    assert [s.ham_metin for s in surumler] == [METIN, yeni]
+    b = aciklama.aciklama_bilgisi(session, ilan.id)
+    assert b["ham_metin"] == yeni and b["surum_sayisi"] == 2
+
+
+def test_satir_sonlari_ham_metinde_ve_alintida_korunur(session, monkeypatch):
+    monkeypatch.setattr(aciklama, "ollama_istemcisi", lambda: ollama_sahte({}))
+    metin = "Araç bilgileri\nTramer: 5.000 TL\nKaput boyalı\n\n\n\nAli Bey 0532 123 45 67"
+    d = aciklama.analiz_et(session, ilan_ekle(session, 1, fiyat=400000), metin, simdi=SIMDI)
+    assert session.scalar(select(AciklamaSurumu)).ham_metin == metin
+    assert {b["alinti"] for b in d.bulgular} >= {"Tramer: 5.000 TL", "Kaput boyalı"}
+    assert aciklama.temizle_satirli(metin) == "Araç bilgileri\nTramer: 5.000 TL\nKaput boyalı\n\nAli Bey [telefon]"
 
 
 def test_tutarlilik_duzeltmeleri():
@@ -157,7 +229,8 @@ def test_api_ne_metin_ne_hasar_422(istemci, session):
 @pytest.mark.parametrize("metin", ["Motor şanzıman hatasız, sağ ön kapı değişen", "mekanik olarak hatasız araç"])
 def test_motor_hatasiz_boya_degisen_demek_degil(metin):
     a = aciklama.kural_cikar(metin)
-    assert a["degisen_parcalar"] is None and a["boyali_parcalar"] is None
+    assert a["degisen_parcalar"] in (None, ["sağ ön kapı"])  # yalnızca anlatılan parça, genel beyan değil
+    assert a["boyali_parcalar"] is None
 
 
 def test_hatasiz_tek_basina_temiz():
@@ -194,7 +267,7 @@ def test_hasar_anlatilan_metinde_genel_beyan_gecersiz():
     k = aciklama.kural_cikar("Aracımızda DEĞİŞEN YOK BOYA 4 PARÇA SAĞ ARKA KAPI ÇAMURLUK HATASIZ BOYASIZ")
     assert k["degisen_parcalar"] == [] and k["boyali_parcalar"] is None and k["lokal_boyali_parcalar"] is None
     k = aciklama.kural_cikar("Hatasız, sol ön kapı boyalı.")
-    assert k["boyali_parcalar"] is None and k["degisen_parcalar"] == []
+    assert k["boyali_parcalar"] == ["sol ön kapı"] and k["degisen_parcalar"] == []
 
 
 def test_degisen_yok_degisensiz_sayilir():

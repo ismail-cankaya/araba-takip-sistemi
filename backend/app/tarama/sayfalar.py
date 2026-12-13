@@ -64,7 +64,9 @@ def aciklama_bul(site: str, html: str) -> str | None:
         el = agac.css_first(secici)
         if el is None:
             continue
-        metin = re.sub(r"\s+", " ", el.text(separator=" ")).strip()
+        # satır sonları korunur (ham metin saklanır); satır içi boşluklar sadeleşir
+        satirlar = [re.sub(r"\s+", " ", s).strip() for s in el.text(separator="\n").split("\n")]
+        metin = re.sub(r"\n{3,}", "\n\n", "\n".join(satirlar)).strip()
         metin = re.sub(r"^açıklama\b\s*", "", metin, flags=re.I)
         if len(metin) >= EN_AZ_ACIKLAMA:
             return metin[:EN_COK_ACIKLAMA]

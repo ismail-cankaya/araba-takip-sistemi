@@ -150,7 +150,7 @@ class MarkaModelAgaci(Base):
 
 
 class IlanDetayi(Base):
-    """Açıklamadan çıkarılan alanlar. Ham açıklama metni saklanmaz; yalnızca özeti (sha256)."""
+    """Açıklamanın son analizi: çıkarılan alanlar ve alıntılı bulgular. Ham metin AciklamaSurumu'nda."""
 
     __tablename__ = "ilan_detaylari"
 
@@ -161,6 +161,24 @@ class IlanDetayi(Base):
     durum: Mapped[str] = mapped_column(String(10))  # bekliyor | tamam | hata
     hata: Mapped[str | None] = mapped_column(Text)
     zaman: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    bulgular: Mapped[list | None] = mapped_column(JSONB)  # bulgular.cikar: alıntılı risk bulguları
+
+
+class AciklamaSurumu(Base):
+    """Bir ilan açıklamasının ham (orijinal) metni ve yapay zekâ özeti; metin değişirse yeni satır açılır."""
+
+    __tablename__ = "aciklama_surumleri"
+    __table_args__ = (UniqueConstraint("ilan_id", "metin_ozeti"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    ilan_id: Mapped[int] = mapped_column(ForeignKey("ilanlar.id", ondelete="CASCADE"), index=True)
+    metin_ozeti: Mapped[str] = mapped_column(String(64))  # ham metnin sha256'sı
+    ham_metin: Mapped[str] = mapped_column(Text)
+    ai_ozet: Mapped[str | None] = mapped_column(Text)
+    ai_ozet_kaynak: Mapped[str | None] = mapped_column(String(100))
+    ai_ozet_zamani: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ilk_gorulme: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    son_gorulme: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class Degerleme(Base):

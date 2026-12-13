@@ -24,7 +24,9 @@ const maliyet = {
 };
 
 let fetchSahte: ReturnType<typeof vi.fn>;
+let aktifDetay: unknown = detay;
 beforeEach(() => {
+  aktifDetay = detay;
   fetchSahte = vi.fn(async (yol: string, init?: RequestInit) => {
     const govde = (v: unknown) => new Response(JSON.stringify(v), { status: 200, headers: { "Content-Type": "application/json" } });
     if (yol.includes("/maliyet")) return govde(maliyet);
@@ -32,7 +34,7 @@ beforeEach(() => {
     if (yol.includes("/raporlar")) return govde([]);
     if (yol.includes("/pazarlik")) return govde({ indirim_yuzde: 5, acilis: 600000, hedef: 610000, vazgecme: 630000, gerekceler: [] });
     if (init?.method === "PATCH") return govde({ ...detay, ...JSON.parse(String(init.body)) });
-    return govde(detay);
+    return govde(aktifDetay);
   });
   vi.stubGlobal("fetch", fetchSahte);
 });
@@ -68,5 +70,29 @@ describe("İlan detayı", () => {
     ciz();
     const bolum = await screen.findByRole("region", { name: "Satıcıya sorulacaklar" });
     expect(await within(bolum).findByText("Tramer kaydı var mı?")).toBeInTheDocument();
+  });
+
+  it("açıklamanın yapay zekâ özetini, alıntılı bulgularını ve orijinal metnini gösterir", async () => {
+    const ham = "Araç bilgileri\n2019'a kadar taksi olarak kullanıldı.\nHASAR KAYDI 45000 TL VARDIR";
+    aktifDetay = { ...detay, aciklama: {
+      durum: "tamam", kaynak: "ollama:qwen2.5:7b", hata: null, zaman: "2026-12-10T08:00:00Z",
+      alanlar: { hasar_kaydi: true, tramer_tutari: 45000, agir_hasar: null, boyali_parcalar: null,
+                 lokal_boyali_parcalar: null, degisen_parcalar: null, ekspertiz_var: null, takas: null, acil: null,
+                 pazarlik: null, sinyaller: [] },
+      bulgular: [
+        { tur: "kullanim", deger: "taksi", alinti: "2019'a kadar taksi olarak kullanıldı", yontem: "kural", guven: "yuksek", ton: "dikkat" },
+        { tur: "tramer", deger: 45000, alinti: "HASAR KAYDI 45000 TL VARDIR", yontem: "kural", guven: "yuksek", ton: "dikkat" },
+      ],
+      ozet: "Araç 2019'a kadar taksiydi; 45.000 TL tramer kaydı var.", ozet_kaynak: "ollama:qwen2.5:7b",
+      ham_metin: ham, surum_sayisi: 2,
+    } };
+    ciz();
+    expect(await screen.findByText("Araç 2019'a kadar taksiydi; 45.000 TL tramer kaydı var.")).toBeInTheDocument();
+    expect(screen.getByText("Taksi olarak kullanılmış")).toBeInTheDocument();
+    expect(screen.getByText("2019'a kadar taksi olarak kullanıldı")).toBeInTheDocument();
+    expect(screen.getByText("Tramer 45.000 ₺")).toBeInTheDocument();
+    expect(screen.getByText("Orijinal açıklamayı göster")).toBeInTheDocument();
+    expect(screen.getByText((_, el) => el?.tagName === "P" && el.textContent === ham)).toBeInTheDocument();
+    expect(screen.getByText(/2 farklı hali görüldü/)).toBeInTheDocument();
   });
 });

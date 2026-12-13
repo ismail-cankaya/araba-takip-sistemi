@@ -41,3 +41,25 @@ ekspertiz raporunda boyalı ve değişen parçalar vardı.
    onayı; parça doğruluğu, değişen/tramer duyarlılığı, taksi ve çelişki tespiti; eşikler İsmail'le belirlenir.
 6. **Otomatik çalışma ve geriye dönük.** Tarama HTML ve foto listesini kaydeder, analiz kuyruğa düşer; ayrı işçi
    (~1 dk/ilan); eski ilanlar düşük öncelikle; sürümü eski analizler yenilenir.
+
+## Aşama 1 sonucu (feature/risk-asama-1-aciklama)
+
+- **Ham metin ve özet ayrı saklanır:** `aciklama_surumleri` tablosu (geçiş 0015). Ham metin hiç değiştirilmeden
+  saklanır, açıklama değişince yeni satır açılır ve eski satırlar kalır. Ham metin Ollama çalışmasa da kaydedilir.
+  Yapay zekâ özeti yerel modelle üretilir; model telefonu ve e-postası temizlenmiş metni görür. Özet üretilemezse
+  sonraki taramada yeniden denenir. Ham metin buluta gönderilmez.
+- **Alıntılı bulgular:** `ilan_detaylari.bulgular` alanında `{tur, deger, alinti ≤120, yontem, guven, ton}` biçiminde.
+  - Bulgu türleri: tramer, hasar kaydı, ağır hasar, parça, parça sayısı, genel beyan, kullanım (taksi/ticari/kiralık/
+    hususi), airbag, motor, şanzıman, km ve ekspertiz.
+  - Bulguları kurallar bulur. Model iki dar işte kullanılır:
+    - Kuralın karar veremediği kullanım cümlesi için kapalı bir soru. Cevap ancak cümlede ilgili sözcük geçiyorsa alınır.
+    - Açıklama modelinin bulduğu parçalar. Parça ile durum sözcüğü aynı virgül bölümünde geçmeli ve kurallar o parçaya
+      başka bir durum vermemiş olmalı.
+  - Alıntılarda kişi adları "[ad]" ile örtülür.
+- `aciklama.SURUM = 3`. Kurallar artık "X değişen" ve "değişen parçalar: X, Y" kalıplarındaki parçaları da bulur.
+- Tarama, açıklamayı satır sonlarını koruyarak okur.
+- Arayüz: yapay zekâ özeti, alıntılı bulgular ve "Orijinal açıklamayı göster" bölümü. Açıklama değiştiyse kaç farklı hali
+  görüldüğü de yazılır.
+- Gerçek modelle deneme (qwen2.5:7b): taksi geçmişi, tramer, iki değişen parça, lokal boya, şanzıman revizyonu,
+  motor beyanı ve airbag bulgularının hepsi doğru çıktı. Bir ilan ~4 sn sürdü. Özet okunur durumda, ancak tramer
+  gibi bazı ayrıntıları atlayabiliyor; esas bilgi bulgulardır.
