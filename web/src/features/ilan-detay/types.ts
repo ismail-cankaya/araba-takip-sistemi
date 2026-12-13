@@ -31,6 +31,30 @@ export type IlanDetay = IlanOzet & {
   degerleme: { adil_deger: number; alt: number; ust: number; sapma_yuzde: number; orneklem: number; uyari: string | null } | null;
   degerleme_yetersiz: { orneklem: number; gereken: number } | null;
   aciklama: AciklamaBilgi | null;
+  fotograflar?: FotografOzeti | null;
+};
+
+export type EkspertizOkumasi = { parcalar: Partial<Record<string, "orijinal" | "lokal" | "boyali" | "degisen">>; okunabilir: boolean };
+export type TramerOkumasi = {
+  kayitlar: { tarih: string | null; tutar: number }[];
+  toplam: number | null;
+  hasar_kaydi_yok: boolean;
+  okunabilir: boolean;
+};
+export type BelgeOkumasi<T> = { url: string; sira: number; aktif: boolean; okuma: T | null; zaman: string | null };
+
+/** Fotoğrafların yerel görsel modelle analizi. */
+export type FotografOzeti = {
+  toplam: number;
+  analiz_edilen: number;
+  bekleyen: number;
+  hatali: number;
+  siniflar: Record<string, number>;
+  ekspertiz: BelgeOkumasi<EkspertizOkumasi>[];
+  tramer: BelgeOkumasi<TramerOkumasi>[];
+  calisiyor: boolean;
+  model: string;
+  zaman: string | null;
 };
 
 /** Açıklamadan kuralla (ya da doğrulanmış model sonucuyla) çıkarılan, metinden alıntılı bulgu. */

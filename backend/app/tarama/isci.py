@@ -14,7 +14,7 @@ from typing import Callable, Protocol
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import aciklama, bildirim, hasar
+from app import aciklama, bildirim, fotograf, hasar
 from app.config import ayarlar
 from app.kayit import kayit_sonrasi, sonuclari_birlestir, yakalama_isle
 from app.models import Arama, AramaIlan, Degerleme, Ilan, TaramaIsi
@@ -284,6 +284,8 @@ def _detay_ac(c: _Is, ilan_id: int, url: str, ilerleme: str) -> bool:
     sayfa, tur = _git_engelsiz(c, url, hedef=("detay",))
     metin = aciklama_bul(site, sayfa.html)
     site_hasar = hasar.hasar_bul(site, sayfa.html)
+    ilan = s.get(Ilan, ilan_id)
+    fotograf.liste_kaydet(s, ilan, fotograf.foto_adresleri(site, sayfa.html, ilan.kaynak_ilan_no), c.o.simdi())
     if site_hasar is not None:
         hasar.site_kaydet(s, s.get(Ilan, ilan_id), site_hasar, c.o.simdi())
     okunamayan, analiz = is_.aciklama_okunamayan, is_.analiz_edilen

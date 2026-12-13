@@ -5,6 +5,7 @@ import { ozellikSatiri } from "@/features/ilanlar";
 import { Badge, Card, EmptyState, HataKutusu, Plaka, Skeleton, Tabs } from "@/shared/ui";
 import { useIlanDetay } from "../hooks";
 import { AciklamaBulgulari } from "./AciklamaBulgulari";
+import { FotografAnalizi } from "./FotografAnalizi";
 import { AyniAracBolumu } from "./AyniAracBolumu";
 import { HasarBolumu } from "./HasarBolumu";
 import { EylemCubugu, Eylemler } from "./EylemCubugu";
@@ -69,6 +70,7 @@ export function IlanDetayEkrani({ id }: { id: number }) {
             <>
               <HasarBolumu hasar={ilan.hasar} ihlal={ilan.hasar_ihlal} />
               <AciklamaBulgulari ilan={ilan} />
+              <FotografAnalizi ilan={ilan} />
               <PiyasaDegeri ilan={ilan} />
               <SaticiSorulari id={ilan.id} />
               <AyniAracBolumu ilan={ilan} />

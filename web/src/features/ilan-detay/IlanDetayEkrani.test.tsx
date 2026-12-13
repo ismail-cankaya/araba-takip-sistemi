@@ -32,6 +32,7 @@ beforeEach(() => {
     if (yol.includes("/maliyet")) return govde(maliyet);
     if (yol.includes("/sorular")) return govde({ kural: ["Tramer kaydı var mı?"], ai: null, ai_kullanilabilir: false });
     if (yol.includes("/raporlar")) return govde([]);
+    if (yol.includes("/fotograflar/analiz")) return govde({ durum: "basladi" });
     if (yol.includes("/pazarlik")) return govde({ indirim_yuzde: 5, acilis: 600000, hedef: 610000, vazgecme: 630000, gerekceler: [] });
     if (init?.method === "PATCH") return govde({ ...detay, ...JSON.parse(String(init.body)) });
     return govde(aktifDetay);
@@ -94,5 +95,33 @@ describe("İlan detayı", () => {
     expect(screen.getByText("Orijinal açıklamayı göster")).toBeInTheDocument();
     expect(screen.getByText((_, el) => el?.tagName === "P" && el.textContent === ham)).toBeInTheDocument();
     expect(screen.getByText(/2 farklı hali görüldü/)).toBeInTheDocument();
+  });
+
+  it("fotoğraflardan okunan ekspertiz ve tramer bilgisini gösterir, analizi başlatır", async () => {
+    aktifDetay = { ...detay, fotograflar: {
+      toplam: 12, analiz_edilen: 10, bekleyen: 2, hatali: 0, calisiyor: false, model: "qwen3-vl:8b-instruct",
+      zaman: "2026-12-10T08:00:00Z", siniflar: { dis: 8, ekspertiz_raporu: 1, tramer_ekrani: 1 },
+      ekspertiz: [{ url: "https://cdn/1.jpg", sira: 3, aktif: true, zaman: null,
+                    okuma: { okunabilir: true, parcalar: { kaput: "boyali", tavan: "degisen", bagaj: "orijinal",
+                                                           on_tampon: "orijinal" } } }],
+      tramer: [{ url: "https://cdn/2.jpg", sira: 4, aktif: false, zaman: null,
+                 okuma: { okunabilir: true, hasar_kaydi_yok: false, toplam: 1203.89,
+                          kayitlar: [{ tarih: "2021-03-12", tutar: 650.68 }, { tarih: null, tutar: 553.21 }] } }],
+    } };
+    ciz();
+    expect(await screen.findByText("Kaput: boyalı")).toBeInTheDocument();
+    expect(screen.getByText("Tavan: değişen")).toBeInTheDocument();
+    expect(screen.getByText("9 parça okunamadı.")).toBeInTheDocument();
+    expect(screen.getByText("12.03.2021: 650,68 ₺")).toBeInTheDocument();
+    expect(screen.getByText("Toplam 1.203,89 ₺")).toBeInTheDocument();
+    expect(screen.getByText("5. fotoğraf (ilandan kaldırılmış)")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Kalanları analiz et" }));
+    expect(fetchSahte.mock.calls.some(([yol, init]) =>
+      String(yol).includes("/fotograflar/analiz") && init?.method === "POST")).toBe(true);
+  });
+
+  it("fotoğraf listesi yoksa açıklar", async () => {
+    ciz();
+    expect(await screen.findByText(/Fotoğraf listesi yok/)).toBeInTheDocument();
   });
 });

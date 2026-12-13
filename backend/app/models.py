@@ -181,6 +181,27 @@ class AciklamaSurumu(Base):
     son_gorulme: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class IlanFotografi(Base):
+    """İlan fotoğrafı ve görsel model sonucu. Fotoğrafın kendisi saklanmaz; yalnızca adresi, sınıfı ve okunan bilgi."""
+
+    __tablename__ = "ilan_fotograflari"
+    __table_args__ = (UniqueConstraint("ilan_id", "url"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    ilan_id: Mapped[int] = mapped_column(ForeignKey("ilanlar.id", ondelete="CASCADE"), index=True)
+    url: Mapped[str] = mapped_column(Text)
+    sira: Mapped[int] = mapped_column(Integer)
+    aktif: Mapped[bool] = mapped_column(Boolean, default=True)  # sayfada hâlâ var mı
+    durum: Mapped[str] = mapped_column(String(10))  # bekliyor | tamam | hata
+    sinif: Mapped[str | None] = mapped_column(String(20))  # fotograf.SINIFLAR
+    okuma: Mapped[dict | None] = mapped_column(JSONB)  # ekspertiz parçaları ya da tramer kayıtları
+    hata: Mapped[str | None] = mapped_column(Text)
+    model: Mapped[str | None] = mapped_column(String(60))
+    surum: Mapped[int] = mapped_column(Integer, default=0)
+    ilk_gorulme: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    zaman: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # son analiz
+
+
 class Degerleme(Base):
     __tablename__ = "degerlemeler"
 

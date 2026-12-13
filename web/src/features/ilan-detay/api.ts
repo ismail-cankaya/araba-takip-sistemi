@@ -16,5 +16,6 @@ export const raporGonder = (id: number, tur: RaporTuru, metin: string) =>
 export const ayniAracBirlestir = (id: number, digerId: number) =>
   gonder<IlanDetay>(yol(id, "/ayni-arac"), "POST", { diger_id: digerId });
 export const aractanAyir = (id: number) => gonder<IlanDetay>(yol(id, "/arac"), "DELETE");
+export const fotografAnalizi = (id: number) => gonder<{ durum: string }>(yol(id, "/fotograflar/analiz"), "POST");
 export const aciklamaGonder = (kaynak: string, sayfa_url: string, metin: string) =>
   gonder<unknown>("/api/aciklamalar", "POST", { kaynak, sayfa_url, metin });

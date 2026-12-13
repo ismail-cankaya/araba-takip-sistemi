@@ -199,6 +199,28 @@ class IlanDetay(IlanOzet):
     degerleme: DegerlemeBilgi | None = None
     degerleme_yetersiz: DegerlemeYetersiz | None = None
     aciklama: AciklamaBilgi | None = None
+    fotograflar: "FotografOzeti | None" = None
+
+
+class BelgeOkumasi(BaseModel):
+    url: str
+    sira: int
+    aktif: bool  # sayfada hâlâ var mı
+    okuma: dict | None
+    zaman: datetime | None
+
+
+class FotografOzeti(BaseModel):
+    toplam: int
+    analiz_edilen: int
+    bekleyen: int
+    hatali: int
+    siniflar: dict[str, int]
+    ekspertiz: list[BelgeOkumasi]
+    tramer: list[BelgeOkumasi]
+    calisiyor: bool
+    model: str
+    zaman: datetime | None
 
 
 class IlanGuncelle(BaseModel):

@@ -2,7 +2,7 @@ import json
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.db import get_session
 from app import ai, arac, hasar, ozet, pazarlik, rapor, sorular, tercih
 from app import aciklama as aciklama_mod
+from app import fotograf
 from app import degerleme as dg
 from app.config import ayarlar
 from app.models import (AiYaniti, Arama, AramaIlan, Degerleme, FiyatGoruntusu, Ilan, IlanDetayi,
@@ -203,6 +204,7 @@ def _detay(session: Session, ilan: Ilan) -> IlanDetay:
                                  orneklem=d.orneklem, uyari=dg.uyari(d)) if d else None,
         degerleme_yetersiz=yetersiz,
         aciklama=AciklamaBilgi(**a) if (a := aciklama_mod.aciklama_bilgisi(session, ilan.id)) else None,
+        fotograflar=fotograf.ozet(session, ilan.id),
         notu=ilan.notu,
         fiyat_gecmisi=[FiyatNoktasi(zaman=f.zaman, fiyat=f.fiyat, ilan_id=f.ilan_id, kaynak=kaynaklar.get(f.ilan_id))
                        for f in g.fiyatlar],
@@ -338,3 +340,15 @@ def rapor_listesi(ilan_id: int, session: Session = Depends(get_session)) -> list
     kayitlar = session.scalars(select(RaporAnalizi).where(RaporAnalizi.ilan_id == ilan.id)
                                .order_by(RaporAnalizi.zaman.desc(), RaporAnalizi.id.desc()).limit(10))
     return [_rapor_ciktisi(r, ilan) for r in kayitlar]
+
+
+@router.post("/{ilan_id}/fotograflar/analiz", status_code=202)
+def fotograf_analizi(ilan_id: int, arka: BackgroundTasks, session: Session = Depends(get_session)) -> dict:
+    """Fotoğrafları yerel görsel modelle arka planda analiz eder; sonuç ilan detayındaki `fotograflar`da görünür."""
+    _getir(session, ilan_id)
+    if fotograf.ozet(session, ilan_id) is None:
+        raise HTTPException(409, "Fotoğraf listesi yok: ilanın detayını yeniden tarayın")
+    if not fotograf.baslat(ilan_id):
+        raise HTTPException(409, "Başka bir fotoğraf analizi sürüyor; bitince yeniden deneyin")
+    arka.add_task(fotograf.arka_planda_analiz, ilan_id)
+    return {"durum": "basladi"}

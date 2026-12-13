@@ -63,3 +63,32 @@ ekspertiz raporunda boyalı ve değişen parçalar vardı.
 - Gerçek modelle deneme (qwen2.5:7b): taksi geçmişi, tramer, iki değişen parça, lokal boya, şanzıman revizyonu,
   motor beyanı ve airbag bulgularının hepsi doğru çıktı. Bir ilan ~4 sn sürdü. Özet okunur durumda, ancak tramer
   gibi bazı ayrıntıları atlayabiliyor; esas bilgi bulgulardır.
+
+## Aşama 2 sonucu (feature/listing-photo-analysis)
+
+- **Fotoğraf listesi:** Detay taraması, sayfadaki fotoğraf adreslerini `ilan_fotograflari` tablosuna yazar (geçiş
+  0016). Analiz bu adımda çalışmaz.
+  - arabam: yalnızca ilanın kendi numarasını taşıyan fotoğraflar alınır (benzer ilan fotoğrafları elenir), 1920x1080
+    boyutunda, en çok 40 adet.
+  - sahibinden: sayfada bulunan en büyük sürüm alınır. Bu taraf gerçek bir sayfayla denenmedi, çünkü sahibinden
+    otomatik tarayıcıya doğrulama sayfası gösteriyor.
+  - Sayfadan kalkan fotoğraf silinmez, "pasif" olarak işaretlenir.
+- **Analiz:** İlan detayındaki "Fotoğrafları analiz et" düğmesi, analizi arka planda başlatır. Aynı anda yalnızca bir
+  analiz çalışır.
+  - Her fotoğraf 512 px'te sınıflandırılır. Ekspertiz raporu ve tramer ekranı ayrıca 1536 px'te okunur. Model
+    `qwen3-vl:8b-instruct`.
+  - Fotoğraflar diske yazılmaz, yalnızca bellekte işlenir. Şasi no ve plaka şemada istenmez, cevapta gelse de saklanmaz.
+  - Görsel model kapalıysa analiz durur, kalan fotoğraflar beklemede kalır. Tek bir fotoğrafın hatası diğerlerini durdurmaz.
+- **Ekspertiz istemi:** Şemadaki durum etiketle ("İŞLEM GÖRMÜŞ BOYANMIŞ", "DEĞİŞMİŞ") ya da renkle gösterilir.
+  - İlk istem renk açıklamasına yönlendiriyordu; 13 parçanın 13'ü "değişen" okundu (2/13).
+  - Etiketi açıkça anlatan istemle 12/13 doğru (tavan yine kaçtı).
+  - 9'dan fazla parça "değişen" okunursa sonuç şüpheli sayılır ve "okunamadı" gösterilir.
+- **Canlı deneme:** 6 ilan, 133 fotoğraf. Fotoğraf başına ortalama ~3 saniye (indirme dahil); 40 fotoğraflı ilan
+  ~2 dakika.
+  - Sınıflandırmada yanlış belge alarmı çıkmadı.
+  - Tramer ekranı doğru okundu: 650,68 + 553,21 = 1.203,89 TL.
+- **Arayüz:** "Fotoğraflardan okunanlar" bölümü. Ekspertizde hasarlı parçalar, tramerde kayıtlar ve toplam gösterilir;
+  sınıf sayıları ve fotoğraf bağlantıları da yer alır. Analiz sürerken sayfa kendini yeniler.
+- **Bu aşamada yapılmayanlar:**
+  - Ekspertiz ve tramer okumaları hasar birleştirmesine ve sınıfa henüz girmiyor (Aşama 3).
+  - Otomatik kuyruk ve eski ilanlar Aşama 6'da. Fotoğraf listesi, ilan ilk kez detay taramasından geçtiğinde oluşur.

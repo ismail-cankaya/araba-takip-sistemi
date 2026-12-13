@@ -8,7 +8,11 @@ import type { RaporTuru } from "./types";
 export const detayAnahtari = (id: number) => [...ILAN_ANAHTARI, "detay", id] as const;
 
 export function useIlanDetay(id: number) {
-  return useQuery({ queryKey: detayAnahtari(id), queryFn: () => a.detayGetir(id) });
+  return useQuery({
+    queryKey: detayAnahtari(id), queryFn: () => a.detayGetir(id),
+    // fotoğraf analizi arka planda sürerken sonuçlar geldikçe görünsün
+    refetchInterval: (q) => (q.state.data?.fotograflar?.calisiyor ? 4000 : false),
+  });
 }
 
 export const useSorular = (id: number) =>
@@ -55,3 +59,11 @@ export const useAyniArac = (id: number) =>
     g.tur === "birlestir" ? a.ayniAracBirlestir(id, g.digerId) : a.aractanAyir(g.digerId));
 export const useAciklamaAnalizi = (id: number) =>
   useDetayYazimi(id, (g: { kaynak: string; url: string; metin: string }) => a.aciklamaGonder(g.kaynak, g.url, g.metin));
+
+export function useFotografAnalizi(id: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => a.fotografAnalizi(id),
+    onSettled: () => qc.invalidateQueries({ queryKey: detayAnahtari(id) }),
+  });
+}
