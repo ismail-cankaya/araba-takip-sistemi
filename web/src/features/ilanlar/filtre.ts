@@ -9,11 +9,14 @@ export type IlanFiltresi = {
   q: string;
   ilgilenmiyorum_gizle: boolean;
   hasar_gizle: boolean;
+  marka_anahtar: string | null;
+  model_anahtar: string | null;
+  yil: number | null;
 };
 
 export const VARSAYILAN_FILTRE: IlanFiltresi = {
   arama_id: null, durum: null, sadece_takip: false, kaynak: null, siralama: "yeni", q: "", ilgilenmiyorum_gizle: true,
-  hasar_gizle: true,
+  hasar_gizle: true, marka_anahtar: null, model_anahtar: null, yil: null,
 };
 
 const DURUMLAR: IlanDurumu[] = ["yeni", "dusen", "firsat"];
@@ -24,6 +27,7 @@ export function filtreyiOku(p: URLSearchParams): IlanFiltresi {
   const durum = p.get("durum") as IlanDurumu;
   const siralama = p.get("siralama") as Siralama;
   const kaynak = p.get("kaynak");
+  const yil = Number(p.get("yil"));
   return {
     arama_id: Number.isInteger(arama) && arama > 0 ? arama : null,
     durum: DURUMLAR.includes(durum) ? durum : null,
@@ -33,6 +37,9 @@ export function filtreyiOku(p: URLSearchParams): IlanFiltresi {
     q: p.get("q") ?? "",
     ilgilenmiyorum_gizle: p.get("ilgilenmiyorum_gizle") !== "false",
     hasar_gizle: p.get("hasar_gizle") !== "false",
+    marka_anahtar: p.get("marka_anahtar") || null,
+    model_anahtar: p.get("model_anahtar") || null,
+    yil: p.get("yil") && Number.isInteger(yil) && yil > 1900 ? yil : null,
   };
 }
 
@@ -47,6 +54,9 @@ export function filtreyiYaz(f: IlanFiltresi): string {
   if (f.q) p.set("q", f.q);
   if (!f.ilgilenmiyorum_gizle) p.set("ilgilenmiyorum_gizle", "false");
   if (!f.hasar_gizle) p.set("hasar_gizle", "false");
+  if (f.marka_anahtar) p.set("marka_anahtar", f.marka_anahtar);
+  if (f.model_anahtar) p.set("model_anahtar", f.model_anahtar);
+  if (f.yil != null) p.set("yil", String(f.yil));
   return p.toString();
 }
 

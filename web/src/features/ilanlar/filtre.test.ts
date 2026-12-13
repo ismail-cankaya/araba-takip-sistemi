@@ -16,8 +16,17 @@ describe("ilan filtresi URL'de", () => {
 
   it("gidiş-dönüş eşit", () => {
     const f = { ...VARSAYILAN_FILTRE, arama_id: 3, durum: "firsat" as const, sadece_takip: true, kaynak: "arabam",
-      siralama: "km" as const, q: "clio izmir", ilgilenmiyorum_gizle: false, hasar_gizle: false };
+      siralama: "km" as const, q: "clio izmir", ilgilenmiyorum_gizle: false, hasar_gizle: false,
+      marka_anahtar: "renault", model_anahtar: "clio", yil: 2012 };
     expect(filtreyiOku(new URLSearchParams(filtreyiYaz(f)))).toEqual(f);
+  });
+
+  it("marka, model ve yıl okunur; geçersiz yıl düşer", () => {
+    const f = filtreyiOku(new URLSearchParams("marka_anahtar=renault&model_anahtar=clio&yil=2010"));
+    expect([f.marka_anahtar, f.model_anahtar, f.yil]).toEqual(["renault", "clio", 2010]);
+    expect(filtreyiYaz(f)).toBe("marka_anahtar=renault&model_anahtar=clio&yil=2010");
+    expect(filtreyiOku(new URLSearchParams("yil=abc")).yil).toBeNull();
+    expect(filtreyiOku(new URLSearchParams("")).marka_anahtar).toBeNull();
   });
 
   it("API sorgusu sayfa ve adet içerir", () => {
