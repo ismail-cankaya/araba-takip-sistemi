@@ -16,6 +16,7 @@ describe("menü", () => {
       "Ana sayfa", "İlanlar", "Piyasa", "Aramalar", "Taramalar", "Kayıtlar",
       "Maliyet", "Aracımı satarsam", "Günlük özet", "Tercihler", "Ayarlar",
     ]);
+    expect(MENU.flatMap((g) => g.ogeler).find((o) => o.ad === "Piyasa")?.yol).toBe("/piyasa");
   });
 
   it("alt çubukta 4 öğe, gerisi Diğer'de", () => {

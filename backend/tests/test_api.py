@@ -280,3 +280,19 @@ def test_ilan_metin_aramasi(istemci, session):
     assert [i["id"] for i in istemci.get("/api/ilanlar?q= 3 ").json()["ogeler"]] == [sabit.id]
     for joker in ("%25", "_", "%25_"):
         assert istemci.get(f"/api/ilanlar?q={joker}").json()["toplam"] == 0, joker
+
+
+def test_ilanlar_marka_model_yil_filtresi(istemci, session):
+    from tests.yardimci import ilan_ekle
+    ilan_ekle(session, 1, fiyat=400000)
+    ilan_ekle(session, 2, fiyat=410000)
+    ilan_ekle(session, 3, fiyat=300000, yil=2010)
+    ilan_ekle(session, 4, fiyat=500000, marka="Fiat", model="Egea")
+
+    def toplam(**p):
+        return istemci.get("/api/ilanlar", params=p).json()["toplam"]
+
+    assert toplam(marka_anahtar="renault", model_anahtar="clio") == 3
+    assert toplam(marka_anahtar="renault", model_anahtar="clio", yil=2010) == 1
+    assert toplam(marka_anahtar="fiat") == 1
+    assert toplam() == 4

@@ -37,11 +37,11 @@ describe("Tabs", () => {
 describe("Sheet", () => {
   it("Esc ile kapanır, kapalıyken içerik yok", () => {
     const kapat = vi.fn();
-    const { rerender } = render(<Sheet acik baslik="Diğer" onKapat={kapat}><a href="/piyasa">Piyasa</a></Sheet>);
+    const { rerender } = render(<Sheet acik baslik="Diğer" onKapat={kapat}><a href="#piyasa">Piyasa</a></Sheet>);
     expect(screen.getByRole("dialog", { name: "Diğer" })).toBeInTheDocument();
     fireEvent.keyDown(document, { key: "Escape" });
     expect(kapat).toHaveBeenCalledOnce();
-    rerender(<Sheet acik={false} baslik="Diğer" onKapat={kapat}><a href="/piyasa">Piyasa</a></Sheet>);
+    rerender(<Sheet acik={false} baslik="Diğer" onKapat={kapat}><a href="#piyasa">Piyasa</a></Sheet>);
     expect(screen.queryByText("Piyasa")).not.toBeInTheDocument();
   });
 

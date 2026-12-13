@@ -1,8 +1,19 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { modelleriGetir, piyasaGetir } from "./api";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { firsatlariGetir, markalariGetir, modelleriGetir, modelOzetiGetir } from "./api";
+import { FIRSAT_SAYFA } from "./types";
 
-export const useModeller = () => useQuery({ queryKey: ["piyasa", "modeller"], queryFn: modelleriGetir });
-export const usePiyasa = (anahtar: string) =>
-  useQuery({ queryKey: ["piyasa", anahtar], queryFn: () => piyasaGetir(anahtar), enabled: !!anahtar });
+export const useModeller = () => useQuery({ queryKey: ["piyasa", "modeller"], queryFn: () => modelleriGetir() });
+export const useMarkalar = () => useQuery({ queryKey: ["piyasa", "markalar"], queryFn: markalariGetir });
+export const useMarkaModelleri = (marka: string) =>
+  useQuery({ queryKey: ["piyasa", "modeller", marka], queryFn: () => modelleriGetir(marka) });
+export const useModelOzeti = (marka: string, model: string) =>
+  useQuery({ queryKey: ["piyasa", `${marka}/${model}`], queryFn: () => modelOzetiGetir(marka, model) });
+export const useFirsatlar = (marka: string, model: string) =>
+  useInfiniteQuery({
+    queryKey: ["piyasa", "firsatlar", marka, model],
+    queryFn: ({ pageParam }) => firsatlariGetir(marka, model, pageParam),
+    initialPageParam: 1,
+    getNextPageParam: (son, hepsi) => (hepsi.length * FIRSAT_SAYFA < son.toplam ? hepsi.length + 1 : undefined),
+  });

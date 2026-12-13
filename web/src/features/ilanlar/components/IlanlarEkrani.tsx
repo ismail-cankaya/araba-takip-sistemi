@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo } from "react";
 import { sayi } from "@/shared/lib/bicim";
@@ -47,6 +48,24 @@ export function HasarGizlenenNotu({ sayi: adet, goster }: { sayi: number; goster
   );
 }
 
+/** Piyasa sayfasından gelinen marka/model/yıl filtresi; × ile üçü birden kalkar. */
+export function AracFiltresiCipi({ filtre, ad, temizle }: { filtre: IlanFiltresi; ad: string | null; temizle: () => void }) {
+  if (!filtre.marka_anahtar && !filtre.model_anahtar && filtre.yil == null) return null;
+  const arac = ad ?? [filtre.marka_anahtar, filtre.model_anahtar].filter(Boolean).join(" ");
+  const metin = [arac, filtre.yil != null ? String(filtre.yil) : ""].filter(Boolean).join(" · ");
+  return (
+    <div className="flex">
+      <span className="inline-flex h-9 items-center gap-1 rounded-full border border-yazi bg-yazi pl-4 pr-1 text-sm font-medium text-kart">
+        <span>{metin}</span>
+        <button type="button" onClick={temizle} aria-label="Filtreyi kaldır"
+                className="grid size-7 place-items-center rounded-full hover:bg-white/15">
+          <X className="size-4" aria-hidden />
+        </button>
+      </span>
+    </div>
+  );
+}
+
 export function IlanlarEkrani() {
   const router = useRouter();
   const pathname = usePathname();
@@ -71,6 +90,8 @@ export function IlanlarEkrani() {
         <h1 className="font-baslik text-3xl font-bold tracking-tight">İlanlar</h1>
         {toplam != null && <span className="rakam text-soluk">{sayi(toplam)} ilan</span>}
       </header>
+      <AracFiltresiCipi filtre={filtre} temizle={() => degistir({ marka_anahtar: null, model_anahtar: null, yil: null })}
+                        ad={filtre.model_anahtar && ilanlar[0] ? [ilanlar[0].marka, ilanlar[0].model].filter(Boolean).join(" ") || null : null} />
       <IlanFiltreleri filtre={filtre} degistir={degistir} kisiselVar={kisiselVar} gorunum={gorunum} setGorunum={setGorunum} />
       <HasarGizlenenNotu sayi={gizlenen} goster={() => degistir({ hasar_gizle: false })} />
       {!filtre.hasar_gizle && (

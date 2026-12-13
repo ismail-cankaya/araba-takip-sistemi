@@ -81,3 +81,33 @@ def test_egilim_az_ilanli_haftalar_sayilmaz():
     e = piyasa.egilim(h)
     assert e["durum"] == "yatay" and e["hafta_sayisi"] == 6
     assert piyasa.egilim([{**x, "adet": 2} for x in _haftalar([400000] * 8)])["durum"] == "yetersiz"
+
+
+def test_markalar(session, pazar):
+    assert piyasa.markalar(session) == [
+        {"marka": "Renault", "marka_anahtar": "renault", "model_sayisi": 1, "adet": 4},
+        {"marka": "Fiat", "marka_anahtar": "fiat", "model_sayisi": 1, "adet": 1},
+    ]
+
+
+def test_modeller_marka_filtresi(session, pazar):
+    assert [m["model"] for m in piyasa.modeller(session, "fiat")] == ["Egea"]
+    assert len(piyasa.modeller(session)) == 2
+
+
+def test_yil_bantlari():
+    b = piyasa.yil_bantlari([(2010, 100), (2010, 200), (2010, 300), (2010, 400), (2010, 500), (2012, 900), (None, 1)])
+    assert [x["yil"] for x in b] == [2010, 2012]
+    assert b[0] == {"yil": 2010, "adet": 5, "en_dusuk": 100, "dusuk_ust": 200, "ortanca": 300, "yuksek_alt": 400,
+                    "en_yuksek": 500, "az_veri": False}
+    assert b[1] == {"yil": 2012, "adet": 1, "en_dusuk": 900, "dusuk_ust": None, "ortanca": 900, "yuksek_alt": None,
+                    "en_yuksek": 900, "az_veri": True}
+
+
+def test_api_markalar_ve_yillar(istemci, pazar):
+    r = istemci.get("/api/piyasa/markalar")
+    assert r.status_code == 200 and r.json()[0]["marka_anahtar"] == "renault"
+    assert [m["model"] for m in istemci.get("/api/piyasa/modeller", params={"marka_anahtar": "fiat"}).json()] == ["Egea"]
+    p = istemci.get("/api/piyasa", params={"marka_anahtar": "renault", "model_anahtar": "clio"}).json()
+    assert p["yillar"][0]["yil"] == 2014 and p["yillar"][0]["adet"] == 3 and p["yillar"][0]["az_veri"] is True
+    assert istemci.get("/api/piyasa", params={"marka_anahtar": "yok", "model_anahtar": "yok"}).json()["yillar"] == []
