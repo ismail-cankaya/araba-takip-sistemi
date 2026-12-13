@@ -5,3 +5,4 @@ export { SiteSecimi } from "./components/SiteSecimi";
 export { AktifTaramaDurumu } from "./components/AktifTaramaDurumu";
 export { TaramaDugmeleri } from "./components/TaramaDugmeleri";
 export { TaramalarEkrani } from "./components/TaramalarEkrani";
+export { CanliGorunumBaglantisi } from "./components/CanliGorunumBaglantisi";

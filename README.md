@@ -44,11 +44,11 @@ Gerekenler: Docker Desktop, Google Chrome (ya da Edge).
    Dört servis açılır ve bilgisayar yeniden başlayınca kendiliğinden geri gelir:
    - Arayüz: http://127.0.0.1:3000 (aynı Wi-Fi'deki telefon vb. için `http://<bilgisayar-IP>:3000`, aşağıya bakın)
    - API: http://127.0.0.1:8000 (eklenti buraya gönderir)
-   - Tarayıcı (otomatik tarama işçisi): ekranda görünmeyen bir Chromium; canlı görünüm http://127.0.0.1:6080/vnc.html. Site oturumları `tarayici_profil` Docker biriminde saklanır.
+   - Tarayıcı (otomatik tarama işçisi): ekranda görünmeyen bir Chromium; canlı görünüm http://127.0.0.1:6080/vnc.html (telefondan `http://<bilgisayar-IP>:6080/vnc.html`). Site oturumları `tarayici_profil` Docker biriminde saklanır.
    - Veritabanı: PostgreSQL, `127.0.0.1:5433` (bu bilgisayardaki diğer PostgreSQL 5432'yi kullandığı için)
 
-   Arayüz dışındaki servisler (API, canlı görünüm, veritabanı) yalnızca bu bilgisayardan erişilebilir. Arayüz aynı ağdaki
-   cihazlara da açıktır; telefondan erişim için aşağıdaki "Telefondan erişim" bölümüne bakın.
+   API ve veritabanı yalnızca bu bilgisayardan erişilebilir. Arayüz ve canlı görünüm aynı ağdaki cihazlara da açıktır;
+   telefondan erişim için aşağıdaki "Telefondan erişim" bölümüne bakın.
 
 4. **Eklentiyi yükle:**
    - Chrome'da `chrome://extensions` adresini açın, sağ üstten **Geliştirici modu**nu açın.
@@ -92,18 +92,22 @@ web API'ye kendi sunucusu üzerinden (`/api/...`) ulaştığı için API adresin
 
    ```
    Set-NetConnectionProfile -InterfaceAlias "Wi-Fi" -NetworkCategory Private
-   New-NetFirewallRule -DisplayName "Araba Takip arayüzü (3000)" -Direction Inbound -Protocol TCP -LocalPort 3000 -Profile Private -Action Allow
+   New-NetFirewallRule -DisplayName "Araba Takip arayüzü (3000, 6080)" -Direction Inbound -Protocol TCP -LocalPort 3000,6080 -Profile Private -Action Allow
    ```
 
-   İlk satır ev Wi-Fi'sini "Özel ağ" yapar (kafe gibi ortak ağlarda arayüz kapalı kalır), ikincisi 3000 portuna yalnız özel ağda izin verir.
+   İlk satır ev Wi-Fi'sini "Özel ağ" yapar (kafe gibi ortak ağlarda kapalı kalır), ikincisi arayüze (3000) ve canlı
+   görünüme (6080) yalnız özel ağda izin verir.
 
 Notlar:
-- Arayüzde giriş/şifre yoktur; aynı Wi-Fi'ye bağlı herkes açabilir. Yalnız bu bilgisayardan erişmek için `.env` içine
+- Arayüzde ve canlı görünümde giriş/şifre yoktur; aynı Wi-Fi'ye bağlı herkes açabilir. Canlı görünüm, sahibinden
+  oturumu açık tarayıcıyı kullanmayı da sağlar. Yalnız bu bilgisayardan erişmek için `.env` içine
   `WEB_DINLEME_ADRESI=127.0.0.1` yazıp `docker compose up -d` çalıştırın.
 - IP adresi modem tarafından değiştirilebilir; sabit kalması için modemde bu bilgisayara IP ayırın (DHCP rezervasyonu).
-- Telegram linklerinin telefonda açılması için `.env` içinde `WEB_BASE_URL=http://<bu-IP>:3000` yazın.
+- Telegram ve günlük özet linkleri, arayüzü telefondan en son açtığınız adrese kendiliğinden gider (IP değişirse
+  telefondan bir kez açmanız yeterli). `.env` içinde `WEB_BASE_URL`'ye 127.0.0.1 dışında bir adres yazarsanız hep o kullanılır.
+- Arayüzdeki "Canlı görünüm" düğmeleri, arayüz hangi adresten açıldıysa canlı görünümü de oradan açar.
 - Telefon bildirimleri ve "Ana ekrana ekle" HTTPS ister; düz `http://IP` adresinde çalışmaz. Bunlar için Tailscale yolunu kullanın.
-- Tarayıcının canlı görünümü (6080) ve API (8000) bilerek yalnız bu bilgisayara açıktır.
+- API (8000) ve veritabanı bilerek yalnız bu bilgisayara açıktır.
 
 ### Her yerden (PWA + Tailscale)
 
@@ -122,7 +126,7 @@ Servisler internete açılmaz. Ev dışından ve HTTPS ile erişmek için ücret
 4. **Bildirimler (Telegram'sız da):** telefonda uygulamayı açıp **Kayıtlar** sayfasında **Bu cihazda bildirim al** deyin ve izin verin; Telegram'a giden mesajların aynısı (kayıt özeti, bakma zamanı) bildirim olarak gelir. **Deneme bildirimi** ile kontrol edin. iPhone'da bildirim için uygulama önce ana ekrana eklenmiş olmalı (iOS 16.4+). Bilgisayardaki tarayıcıda da 127.0.0.1 adresinde çalışır.
 5. **Günlük özet:** her akşam 21:30'da (`GUNLUK_OZET_SAATI`) o gün kayıt yaptıysanız tek bir özet gelir: kaç yeni ilan, piyasanın %8+ altındakiler, fiyatı düşenler ve her biri için "tramer bilgisi yok, sorun" gibi uyarılar. Sayılar ilanlardan hesaplanır; sonuna yapay zekâ 2-3 cümlelik bir yorum ekler (anahtar varsa bulut modeli, yoksa Ollama). Yorumda ilanlarda olmayan bir sayı geçerse yorum atılır. Geçmiş özetler ve **Bugünün özetini oluştur** düğmesi **Özet** sayfasında.
 
-Not: Telegram mesajlarındaki linklerin telefonda da açılması için `.env` içindeki `WEB_BASE_URL`'yi bu adresle değiştirebilirsiniz.
+Not: Tailscale adresini telefondan açtığınızda Telegram linkleri de kendiliğinden ona gider; sabitlemek için `.env` içindeki `WEB_BASE_URL`'ye bu adresi yazın.
 
 ## Günlük kullanım
 

@@ -47,7 +47,9 @@ export type SiteOturumu = {
 };
 
 export const AKTIF_DURUMLAR: TaramaDurumu[] = ["bekliyor", "calisiyor", "kullanici_bekleniyor"];
-export const CANLI_GORUNUM = "http://127.0.0.1:6080/vnc.html?autoconnect=1&resize=scale";
+/** Tarayıcının canlı görünümü (noVNC, port 6080), arayüzün açıldığı makine adıyla: telefondan da açılır. */
+export const canliGorunumAdresi = (makine: string) =>
+  `http://${makine || "127.0.0.1"}:6080/vnc.html?autoconnect=1&resize=scale`;
 export const GUN_ADLARI = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 export const SITE_ADLARI: Record<string, string> = { arabam: "arabam.com", sahibinden: "sahibinden.com" };
 export const MOD_ADLARI: Record<string, string> = { hizli: "Hızlı", detayli: "Detaylı", giris: "Giriş" };

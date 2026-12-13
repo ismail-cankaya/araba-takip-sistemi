@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app import push
 from app.config import ayarlar
+from app.web_adresi import web_adresi
 from app.db import SessionLocal
 from app.degerleme import piyasa_metni
 from app.kayit import YakalamaSonucu
@@ -54,7 +55,7 @@ def kayit_ozeti_metni(arama: Arama, sonuc: YakalamaSonucu, sapmalar: dict[int, f
     if yeniler:
         satirlar = [f"{len(yeniler)} yeni ilan:"] + [_ilan_satiri(i, (sapmalar or {}).get(i.id)) for i in yeniler[:EN_COK_SATIR]]
         if len(yeniler) > EN_COK_SATIR:
-            satirlar.append(f"ve {len(yeniler) - EN_COK_SATIR} ilan daha: {ayarlar.web_base_url}/ilanlar?arama_id={arama.id}")
+            satirlar.append(f"ve {len(yeniler) - EN_COK_SATIR} ilan daha: {web_adresi()}/ilanlar?arama_id={arama.id}")
         bolumler.append("\n".join(satirlar))
     if dusenler:
         satirlar = [f"Fiyatı düşen {len(dusenler)} ilan:"]
@@ -64,12 +65,12 @@ def kayit_ozeti_metni(arama: Arama, sonuc: YakalamaSonucu, sapmalar: dict[int, f
         if len(dusenler) > EN_COK_SATIR:
             satirlar.append(
                 f"ve {len(dusenler) - EN_COK_SATIR} ilan daha: "
-                f"{ayarlar.web_base_url}/ilanlar?arama_id={arama.id}&siralama=dusus"
+                f"{web_adresi()}/ilanlar?arama_id={arama.id}&siralama=dusus"
             )
         bolumler.append("\n".join(satirlar))
     if gizlenen:
         bolumler.append(f"{len(gizlenen)} yeni ilan tercihlerinize uymadığı için listelenmedi: "
-                        f"{ayarlar.web_base_url}/ilanlar?arama_id={arama.id}")
+                        f"{web_adresi()}/ilanlar?arama_id={arama.id}")
     if yeniden:
         satirlar = [f"Yeniden yayınlanan {len(yeniden)} ilan:"]
         for i, o in yeniden[:EN_COK_SATIR]:
@@ -88,7 +89,7 @@ def hatirlatma_metni(arama: Arama, linkler: list[str], son_kayit: datetime | Non
     else:
         saat = int((simdi - son_kayit).total_seconds() // 3600)
         durum = f"son kayıt {saat} saat önce" if saat >= 1 else "son kayıt 1 saatten yeni"
-    satirlar = [f"{arama.ad}: bakma zamanı · {durum}", *linkler, f"{ayarlar.web_base_url}/aramalar/{arama.id}"]
+    satirlar = [f"{arama.ad}: bakma zamanı · {durum}", *linkler, f"{web_adresi()}/aramalar/{arama.id}"]
     return "\n".join(satirlar)
 
 
@@ -138,7 +139,7 @@ CANLI_GORUNUM = "http://127.0.0.1:6080/vnc.html?autoconnect=1&resize=scale"
 def kullanici_bekleniyor_metni(site: str, sebep: str) -> str:
     return (f"Tarama sizi bekliyor: {sebep}\n"
             f"Canlı görünümden çözüp Taramalar sayfasında Devam'a basın: {CANLI_GORUNUM}\n"
-            f"{ayarlar.web_base_url}/taramalar")
+            f"{web_adresi()}/taramalar")
 
 
 def tarama_ozeti_metni(arama: Arama, kayit_metni: str | None, is_) -> str | None:

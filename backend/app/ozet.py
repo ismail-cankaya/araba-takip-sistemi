@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session, aliased
 
 from app import aciklama, ai
 from app.config import ayarlar
+from app.web_adresi import web_adresi
 from app.degerleme import piyasa_metni
 from app.models import Arama, Degerleme, FiyatGoruntusu, GunlukOzet, Ilan, IlanDetayi, Yakalama
 
@@ -118,7 +119,7 @@ def _baslik(gun: str) -> str:
 
 
 def _link(ilan_id: int) -> str:
-    return f"{ayarlar.web_base_url.rstrip('/')}/ilanlar/{ilan_id}"
+    return f"{web_adresi()}/ilanlar/{ilan_id}"
 
 
 def metin(veri: dict, yorum: str | None) -> str:

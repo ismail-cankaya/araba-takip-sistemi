@@ -10,7 +10,11 @@ async function ilet(req: NextRequest, { params }: { params: Promise<{ yol: strin
   const govde = ["GET", "HEAD"].includes(req.method) ? undefined : await req.text();
   const yanit = await fetch(hedef, {
     method: req.method,
-    headers: { "Content-Type": req.headers.get("content-type") ?? "application/json" },
+    headers: {
+      "Content-Type": req.headers.get("content-type") ?? "application/json",
+      // Telegram linkleri telefonda da açılsın diye API, arayüzün hangi adresten açıldığını öğrenir.
+      "X-Arayuz-Adresi": req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "",
+    },
     body: govde,
     cache: "no-store",
   });
