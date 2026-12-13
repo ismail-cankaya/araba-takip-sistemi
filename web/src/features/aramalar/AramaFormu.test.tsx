@@ -41,6 +41,8 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const ciz = () => render(<QueryClientProvider client={yeniSorguIstemcisi()}><AramaFormu /></QueryClientProvider>);
+/** Kapalı bölümü açar. */
+const ac = async (ad: RegExp) => userEvent.click(await screen.findByRole("button", { name: ad }));
 
 describe("AramaFormu", () => {
   it("otomatik kapalıyken program gizli, hatırlatma saatleri görünür", async () => {
@@ -52,6 +54,7 @@ describe("AramaFormu", () => {
   it("otomatik açılınca program satırı eklenir ve kaydedilir", async () => {
     ciz();
     await userEvent.type(await screen.findByLabelText("Ad"), "LPG Clio");
+    await ac(/Tarama ayarları/);
     await userEvent.click(screen.getByRole("checkbox", { name: /programa göre otomatik tara/ }));
     expect(screen.queryByLabelText("Hatırlatma saatleri")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Program satırı ekle" }));
@@ -67,6 +70,7 @@ describe("AramaFormu", () => {
   it("aramaya özel tarama ayarları: boş alanlar genel ayarı kullanır, doldurulanlar kaydedilir", async () => {
     ciz();
     await userEvent.type(await screen.findByLabelText("Ad"), "Özel");
+    await ac(/Tarama ayarları/);
     const sinir = screen.getByLabelText("Site başına günlük sayfa sınırı");
     expect(await screen.findByText("Boş: genel ayar (40).")).toBeInTheDocument();
     expect(screen.getByText("Tümü Ayarlar'daki genel değerleri kullanıyor.")).toBeInTheDocument();
@@ -86,6 +90,7 @@ describe("AramaFormu", () => {
 
   it("genel ayarlara dön özel ayarları temizler", async () => {
     ciz();
+    await ac(/Tarama ayarları/);
     const sinir = await screen.findByLabelText("Site başına günlük ilan detayı sınırı");
     await userEvent.type(sinir, "10");
     await userEvent.click(screen.getByRole("button", { name: "Genel ayarlara dön" }));
@@ -96,6 +101,7 @@ describe("AramaFormu", () => {
   it("en çok detay sayfa × 50; sayfa değişince güncellenir, elle düşürülebilir ama aşılamaz", async () => {
     ciz();
     await userEvent.type(await screen.findByLabelText("Ad"), "Detay");
+    await ac(/Tarama ayarları/);
     const sayfa = screen.getByLabelText("Site başına en çok sayfa");
     const detay = screen.getByLabelText("Detaylı modda en çok ilan");
     expect(detay).toHaveValue(150);
@@ -133,5 +139,85 @@ describe("AramaFormu", () => {
       parcalar: { tavan: "boya", kaput: "degisen" }, en_cok_degisen: 1, en_cok_boyali: null, tramer_ust: 20000,
       agir_hasar: true, eylem: "gizle",
     });
+  });
+
+  it("ilk açılışta yalnız Temel açık; kapalı başlıklarda seçim özeti", async () => {
+    ciz();
+    const temel = await screen.findByRole("button", { name: /Temel/ });
+    expect(temel).toHaveAttribute("aria-expanded", "true");
+    for (const ad of [/Marka ve model/, /Fiyat, yıl ve km/, /Özellikler/, /Tarama ayarları/]) {
+      expect(screen.getByRole("button", { name: ad })).toHaveAttribute("aria-expanded", "false");
+    }
+    expect(screen.getByRole("button", { name: /Marka ve model/ })).toHaveTextContent("Tüm markalar");
+    expect(screen.getByRole("button", { name: /Fiyat, yıl ve km/ })).toHaveTextContent("Sınır yok");
+    expect(screen.getByRole("button", { name: /Tarama ayarları/ })).toHaveTextContent("Elle; hatırlatma 09:00, 20:00 · 3 sayfa, en çok 150 detay");
+    await ac(/Fiyat, yıl ve km/);
+    await userEvent.type(screen.getByLabelText("Fiyat (₺) en çok"), "500000");
+    await userEvent.type(screen.getByLabelText("Yıl en az"), "2015");
+    await ac(/Fiyat, yıl ve km/);
+    expect(screen.getByRole("button", { name: /Fiyat, yıl ve km/ })).toHaveTextContent("en çok 500.000 ₺ · en az 2015");
+  });
+
+  it("hatalı alanın bölümü kendiliğinden açılır, hata yazılır ve gönderilmez", async () => {
+    ciz();
+    await ac(/Fiyat, yıl ve km/);
+    await userEvent.type(screen.getByLabelText("Yıl en az"), "2020");
+    await userEvent.type(screen.getByLabelText("Yıl en çok"), "2010");
+    await ac(/Fiyat, yıl ve km/);
+    await ac(/Temel/);  // Temel'i kapat: ad hatası onu yeniden açmalı
+    await userEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+    expect(screen.getByRole("button", { name: /Temel/ })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: /Fiyat, yıl ve km/ })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Aramaya bir ad verin.")).toBeInTheDocument();
+    expect(screen.getByText("Yıl: en az, en çoktan büyük olamaz.")).toBeInTheDocument();
+    expect(screen.getByText("2 alanda düzeltme gerekiyor")).toBeInTheDocument();
+    expect(fetchSahte.mock.calls.some(([y, i]) => y === "/api/aramalar" && i?.method === "POST")).toBe(false);
+    // düzeltince hata kalkar
+    await userEvent.type(screen.getByLabelText("Ad"), "Düzgün");
+    expect(screen.queryByText("Aramaya bir ad verin.")).not.toBeInTheDocument();
+  });
+
+  it("geçersiz hatırlatma saati Tarama ayarlarını açar", async () => {
+    ciz();
+    await userEvent.type(await screen.findByLabelText("Ad"), "Saat");
+    await ac(/Tarama ayarları/);
+    const saat = screen.getByLabelText("Hatırlatma saatleri");
+    await userEvent.clear(saat);
+    await userEvent.type(saat, "9, 25:00");
+    await ac(/Tarama ayarları/);
+    expect(screen.getByRole("button", { name: /Tarama ayarları/ })).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+    expect(screen.getByRole("button", { name: /Tarama ayarları/ })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Geçersiz saat: 9, 25:00 (SS:DD, ör. 09:00).")).toBeVisible();
+  });
+
+  it("sunucunun 422 hatası alanına ve bölümüne yerleşir", async () => {
+    const eski = fetchSahte.getMockImplementation() as (y: string, i?: RequestInit) => Promise<Response>;
+    fetchSahte.mockImplementation(async (yol: string, i?: RequestInit) => {
+      if (yol === "/api/aramalar" && i?.method === "POST") {
+        return new Response(JSON.stringify({ detail: [{ type: "value_error", loc: ["body", "filtreler", "km_max"],
+          msg: "Value error, km çok büyük" }] }), { status: 422, headers: { "Content-Type": "application/json" } });
+      }
+      return eski(yol, i);
+    });
+    ciz();
+    await userEvent.type(await screen.findByLabelText("Ad"), "Sunucu");
+    await userEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+    expect(await screen.findByText("km çok büyük")).toBeVisible();
+    expect(screen.getByRole("button", { name: /Fiyat, yıl ve km/ })).toHaveAttribute("aria-expanded", "true");
+    expect(push).not.toHaveBeenCalledWith("/aramalar");
+  });
+
+  it("kaydedilmemiş değişiklik belli olur ve sayfadan çıkarken uyarır", async () => {
+    ciz();
+    await screen.findByLabelText("Ad");
+    expect(screen.getByRole("status")).toHaveTextContent("Yeni arama");
+    const olay = () => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; };
+    expect(olay()).toBe(false);
+    await userEvent.type(screen.getByLabelText("Ad"), "x");
+    expect(screen.getByRole("status")).toHaveTextContent("Kaydedilmemiş değişiklikler");
+    expect(olay()).toBe(true);
+    await userEvent.clear(screen.getByLabelText("Ad"));
+    expect(screen.getByRole("status")).toHaveTextContent("Yeni arama");
   });
 });

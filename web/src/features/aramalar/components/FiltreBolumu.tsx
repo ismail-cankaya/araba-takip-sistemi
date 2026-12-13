@@ -2,8 +2,9 @@
 
 import { Plus, X } from "lucide-react";
 import { useId, useMemo, useState } from "react";
-import { Bolum, Button, Input, Select } from "@/shared/ui";
+import { Button, Input, Select } from "@/shared/ui";
 import { anahtar, type Filtreler, type Meta } from "../types";
+import { AlanHatasi } from "./AcilirBolum";
 import { SecimListesi } from "./SecimListesi";
 
 type Props = { f: Filtreler; degistir: (d: Partial<Filtreler>) => void; meta: Meta };
@@ -72,39 +73,52 @@ function ModelSecimi({ f, degistir, meta }: Props) {
 const secenek = (l: { anahtar: string; ad: string }[]) => l.map((x) => ({ deger: x.anahtar, ad: x.ad }));
 const duz = (l: string[]) => l.map((x) => ({ deger: x, ad: x }));
 
-export function FiltreBolumu({ f, degistir, meta }: Props) {
+/** Marka ve model seçimi (bölüm gövdesi). */
+export function MarkaModelAlanlari({ f, degistir, meta }: Props) {
   return (
-    <>
-      <Bolum baslik="Araç">
-        <div className="flex flex-col gap-5">
-          <div>
-            <SecimListesi etiket="Marka" aranabilir secenekler={secenek(meta.markalar)} secili={f.markalar}
-                          degisti={(v) => degistir({ markalar: v })} />
-            <p className="mt-1.5 text-sm text-soluk">Liste, arabam.com sayfası ilk kez tarandığında dolar.</p>
-          </div>
-          <ModelSecimi f={f} degistir={degistir} meta={meta} />
-        </div>
-      </Bolum>
-      <Bolum baslik="Aralıklar">
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Aralik etiket="Yıl" alt={f.yil_min} ust={f.yil_max} degisti={(a, u) => degistir({ yil_min: a, yil_max: u })} />
-          <Aralik etiket="Km" adim={1000} alt={f.km_min} ust={f.km_max} degisti={(a, u) => degistir({ km_min: a, km_max: u })} />
-          <Aralik etiket="Fiyat (₺)" adim={1000} alt={f.fiyat_min} ust={f.fiyat_max}
-                  degisti={(a, u) => degistir({ fiyat_min: a, fiyat_max: u })} />
-        </div>
-      </Bolum>
-      <Bolum baslik="Özellikler">
-        <div className="grid gap-5 lg:grid-cols-2">
-          <SecimListesi etiket="Yakıt" secenekler={secenek(meta.yakitlar)} secili={f.yakitlar} degisti={(v) => degistir({ yakitlar: v })} />
-          <SecimListesi etiket="Vites" secenekler={secenek(meta.vitesler)} secili={f.vitesler} degisti={(v) => degistir({ vitesler: v })} />
-          <SecimListesi etiket="Satıcı" secenekler={secenek(meta.satici_tipleri)} secili={f.satici_tipleri}
-                        degisti={(v) => degistir({ satici_tipleri: v })} />
-          <SecimListesi etiket="Kasa tipi" secenekler={duz(meta.kasalar)} secili={f.kasalar} degisti={(v) => degistir({ kasalar: v })} />
-          <SecimListesi etiket="Renk" aranabilir secenekler={duz(meta.renkler)} secili={f.renkler} degisti={(v) => degistir({ renkler: v })} />
-          <SecimListesi etiket="İl" aranabilir secenekler={secenek(meta.iller)} secili={f.iller} degisti={(v) => degistir({ iller: v })} />
-        </div>
-      </Bolum>
-    </>
+    <div className="flex flex-col gap-5">
+      <div>
+        <SecimListesi etiket="Marka" aranabilir secenekler={secenek(meta.markalar)} secili={f.markalar}
+                      degisti={(v) => degistir({ markalar: v })} />
+        <p className="mt-1.5 text-sm text-soluk">Liste, arabam.com sayfası ilk kez tarandığında dolar.</p>
+      </div>
+      <ModelSecimi f={f} degistir={degistir} meta={meta} />
+    </div>
   );
 }
 
+/** Fiyat, yıl ve km aralıkları; hatalar alanın altında. */
+export function AralikAlanlari({ f, degistir, hatalar = {} }: Omit<Props, "meta"> & { hatalar?: Record<string, string> }) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-3">
+      <div data-alan="fiyat">
+        <Aralik etiket="Fiyat (₺)" adim={1000} alt={f.fiyat_min} ust={f.fiyat_max}
+                degisti={(a, u) => degistir({ fiyat_min: a, fiyat_max: u })} />
+        <AlanHatasi mesaj={hatalar.fiyat} />
+      </div>
+      <div data-alan="yil">
+        <Aralik etiket="Yıl" alt={f.yil_min} ust={f.yil_max} degisti={(a, u) => degistir({ yil_min: a, yil_max: u })} />
+        <AlanHatasi mesaj={hatalar.yil} />
+      </div>
+      <div data-alan="km">
+        <Aralik etiket="Km" adim={1000} alt={f.km_min} ust={f.km_max} degisti={(a, u) => degistir({ km_min: a, km_max: u })} />
+        <AlanHatasi mesaj={hatalar.km} />
+      </div>
+    </div>
+  );
+}
+
+/** Yakıt, vites, satıcı, kasa, renk, il. */
+export function OzellikAlanlari({ f, degistir, meta }: Props) {
+  return (
+    <div className="grid gap-5 lg:grid-cols-2">
+      <SecimListesi etiket="Yakıt" secenekler={secenek(meta.yakitlar)} secili={f.yakitlar} degisti={(v) => degistir({ yakitlar: v })} />
+      <SecimListesi etiket="Vites" secenekler={secenek(meta.vitesler)} secili={f.vitesler} degisti={(v) => degistir({ vitesler: v })} />
+      <SecimListesi etiket="Satıcı" secenekler={secenek(meta.satici_tipleri)} secili={f.satici_tipleri}
+                    degisti={(v) => degistir({ satici_tipleri: v })} />
+      <SecimListesi etiket="Kasa tipi" secenekler={duz(meta.kasalar)} secili={f.kasalar} degisti={(v) => degistir({ kasalar: v })} />
+      <SecimListesi etiket="Renk" aranabilir secenekler={duz(meta.renkler)} secili={f.renkler} degisti={(v) => degistir({ renkler: v })} />
+      <SecimListesi etiket="İl" aranabilir secenekler={secenek(meta.iller)} secili={f.iller} degisti={(v) => degistir({ iller: v })} />
+    </div>
+  );
+}
