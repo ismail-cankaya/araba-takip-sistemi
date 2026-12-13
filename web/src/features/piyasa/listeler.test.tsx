@@ -34,6 +34,25 @@ describe("Piyasa listeleri", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Piyasa");
   });
 
+  it("marka kartı kare: logo üstte büyük, ad altında, sayılar en altta; logosuzda baş harf aynı boyda", async () => {
+    ciz(<MarkaListesi />, { "/api/piyasa/markalar": [
+      { marka: "Renault", marka_anahtar: "renault", model_sayisi: 3, adet: 124 },
+      { marka: "Geely", marka_anahtar: "geely", model_sayisi: 1, adet: 4 },
+    ] });
+    const renault = await screen.findByRole("link", { name: /Renault/ });
+    expect(renault).toHaveClass("aspect-square");
+    const [logo, ad, sayilar] = Array.from(renault.children);
+    expect(logo.getAttribute("data-boyut")).toBe("buyuk");
+    expect(ad).toHaveTextContent(/^Renault$/);
+    expect(sayilar).toHaveTextContent("3 model · 124 ilan");
+    const geelyLogo = screen.getByRole("link", { name: /Geely/ }).firstElementChild!;
+    expect(geelyLogo.getAttribute("data-boyut")).toBe("buyuk");
+    const boy = (e: Element) => e.className.match(/(^|\s)(size-\S+)/)?.[2];
+    expect(boy(geelyLogo)).toBeDefined();
+    expect(boy(geelyLogo)).toBe(boy(logo));
+    expect(geelyLogo).toHaveTextContent("G");
+  });
+
   it("veri yoksa boş durum", async () => {
     ciz(<MarkaListesi />, { "/api/piyasa/markalar": [] });
     expect(await screen.findByText("Henüz kayıtlı ilan yok")).toBeInTheDocument();
