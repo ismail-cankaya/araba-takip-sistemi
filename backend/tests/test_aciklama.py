@@ -163,3 +163,98 @@ def test_motor_hatasiz_boya_degisen_demek_degil(metin):
 def test_hatasiz_tek_basina_temiz():
     a = aciklama.kural_cikar("Aracım hatasız, boyasız, tramer kaydı yoktur.")
     assert a["degisen_parcalar"] == [] and a["boyali_parcalar"] == []
+
+
+# --- Aşama 0: canlı ilanlarda görülen hatalar ---
+@pytest.mark.parametrize("metin, tutar", [
+    ("HASAR KAYDI SADECE 1.522 TL EKSPERİ AŞAĞIDA İŞARETLİDİR", 1522),
+    ("KİLOMETRESİ ORİJİNALDİR HASAR KAYDI YENİ KAYITLI 45000 BİN TL VARDIR ÇELİK SİBOP", 45000),
+    ("ŞASE PODYE HATASIZ HASAR KAYDI SADECE 352₺ VE 754₺ MOTOR KUSURSUZ", 1106),
+    ("DEĞİŞEN YOK TRAMER 1.100 TL HATASIZ", 1100),
+    ("tramer kaydı 2 adet toplam 5.000 tl", 5000),
+    ("Tramer 8 bin TL", 8000),
+])
+def test_kural_tramer_kaliplari(metin, tutar):
+    k = aciklama.kural_cikar(aciklama.temizle(metin))
+    assert k["tramer_tutari"] == tutar and k["hasar_kaydi"] is True
+
+
+def test_tramer_sayisi_para_birimi_olmadan_alinmaz():
+    k = aciklama.kural_cikar("Tramer kaydı var 2 airbag yenilendi")
+    assert k["tramer_tutari"] is None and k["hasar_kaydi"] is True
+
+
+@pytest.mark.parametrize("metin", ["ŞASE PODYE HATASIZ", "ÖN KAPUT TAVAN BOYASIZ", "kaput ve tavan hatasız orjinal"])
+def test_parca_icin_soylenen_hatasiz_genel_beyan_degil(metin):
+    k = aciklama.kural_cikar(aciklama.temizle(metin))
+    assert k["boyali_parcalar"] is None and k["degisen_parcalar"] is None
+
+
+def test_hasar_anlatilan_metinde_genel_beyan_gecersiz():
+    k = aciklama.kural_cikar("Aracımızda DEĞİŞEN YOK BOYA 4 PARÇA SAĞ ARKA KAPI ÇAMURLUK HATASIZ BOYASIZ")
+    assert k["degisen_parcalar"] == [] and k["boyali_parcalar"] is None and k["lokal_boyali_parcalar"] is None
+    k = aciklama.kural_cikar("Hatasız, sol ön kapı boyalı.")
+    assert k["boyali_parcalar"] is None and k["degisen_parcalar"] == []
+
+
+def test_degisen_yok_degisensiz_sayilir():
+    assert aciklama.kural_cikar("Aracımızda değişen yok, bakımlı.")["degisen_parcalar"] == []
+    assert aciklama.kural_cikar("Değişen parça yoktur.")["degisen_parcalar"] == []
+
+
+def _model(**alanlar):
+    return {**{k: None for k in aciklama.ALANLAR}, "sinyaller": [], **alanlar}
+
+
+def test_modelin_bos_listesi_parca_yok_demek_degil():
+    metin = "EXPERTİZ AŞAĞIDAKİ ŞEMADA İŞARETLENDİĞİ GİBİDİR MOTOR YÜRÜYEN AKSAMI MASRAFSIZ"
+    a = aciklama.birlestir(aciklama.kural_cikar(metin),
+                           _model(boyali_parcalar=[], lokal_boyali_parcalar=[], degisen_parcalar=[]), metin)
+    assert a["boyali_parcalar"] is None and a["degisen_parcalar"] is None and a["lokal_boyali_parcalar"] is None
+
+
+def test_kural_beyani_model_bos_listesinde_korunur():
+    metin = "Aracım hatasız, boyasız."
+    a = aciklama.birlestir(aciklama.kural_cikar(metin), _model(boyali_parcalar=[], degisen_parcalar=[]), metin)
+    assert a["boyali_parcalar"] == [] and a["degisen_parcalar"] == []
+
+
+def test_tramer_ve_hasar_kaydinda_kural_esastir():
+    metin = "HASAR KAYDI YENİ KAYITLI 45000 BİN TL VARDIR"
+    a = aciklama.birlestir(aciklama.kural_cikar(metin), _model(hasar_kaydi=False, tramer_tutari=None), metin)
+    assert a["hasar_kaydi"] is True and a["tramer_tutari"] == 45000
+
+
+def test_modelin_hasar_kaydi_yok_demesi_tek_basina_kabul_edilmez():
+    metin = "Bakımları yapıldı, temiz araç."
+    a = aciklama.birlestir(aciklama.kural_cikar(metin), _model(hasar_kaydi=False, agir_hasar=False), metin)
+    assert a["hasar_kaydi"] is None and a["agir_hasar"] is None
+
+
+def test_modelin_metinde_gecmeyen_tramer_tutari_atilir():
+    metin = "Tramer kaydı mevcut, detay için arayın."
+    a = aciklama.birlestir(aciklama.kural_cikar(metin), _model(tramer_tutari=15000), metin)
+    assert a["tramer_tutari"] is None and a["hasar_kaydi"] is True
+    metin = "Tramer kaydı mevcut: on beş bin değil 15.000 lira"
+    a = aciklama.birlestir(aciklama.kural_cikar(metin), _model(tramer_tutari=15000), metin)
+    assert a["tramer_tutari"] == 15000
+
+
+def test_bakim_kalemi_ve_metinde_gecmeyen_parca_atilir():
+    metin = "Akü ve lastikleri yenidir. Tavanı değişmiş ve muhtelif yerlerinde boya var."
+    a = aciklama.birlestir(aciklama.kural_cikar(metin),
+                           _model(degisen_parcalar=["akü", "lastikler", "tavan"], boyali_parcalar=["sol ön kapı"]),
+                           metin)
+    assert a["degisen_parcalar"] == ["tavan"] and a["boyali_parcalar"] is None
+
+
+def test_analiz_surumu_yazilir_ve_eski_surum_yeniden_analiz_edilir(session, monkeypatch):
+    cagrilar = []
+    monkeypatch.setattr(aciklama, "ollama_istemcisi", lambda: ollama_sahte({}, cagrilar=cagrilar))
+    ilan = ilan_ekle(session, 1, fiyat=400000)
+    d = aciklama.analiz_et(session, ilan, METIN, simdi=SIMDI)
+    assert d.alanlar["surum"] == aciklama.SURUM
+    d.alanlar = {**d.alanlar, "surum": 1}
+    session.flush()
+    aciklama.analiz_et(session, ilan, METIN, simdi=SIMDI)
+    assert len(cagrilar) == 2

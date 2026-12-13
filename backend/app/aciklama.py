@@ -1,8 +1,9 @@
 """İlan açıklamasından hasar, tramer, boya/değişen ve satış sinyallerini çıkarma.
 
-Önce kural tabanlı çıkarım yapılır, sonra yerel Ollama modeli JSON şemasıyla sorulur;
-modelin bulduğu değerler kuralınkinin üstüne yazılır. Ham açıklama metni saklanmaz,
-yalnızca çıkarılan alanlar ve metnin özeti (sha256) saklanır.
+Önce kural tabanlı çıkarım yapılır, sonra yerel Ollama modeli JSON şemasıyla sorulur. Tramer, hasar kaydı ve
+ağır hasarda kural esastır; model yalnızca metinde doğrulanabilen değerle tamamlar. Modelin boş parça listesi
+"parça yok" sayılmaz: bunu yalnızca açıklamadaki açık bir genel beyan ("boyasız", "değişen yok") söyleyebilir.
+Ham açıklama metni saklanmaz, yalnızca çıkarılan alanlar ve metnin özeti (sha256) saklanır.
 """
 import hashlib
 import json
@@ -17,6 +18,9 @@ from app.config import ayarlar
 from app.models import Ilan, IlanDetayi
 
 EN_UZUN = 6000
+# 2: boş liste yalnızca açık beyandan gelir; tramer/hasar kaydı/ağır hasar kuraldan. Eski sürümün bu alanları
+# güvenilmez (hasar.aciklama_girdisi) ve aynı metin yeniden geldiğinde analiz tekrarlanır.
+SURUM = 2
 BOOL_ALANLAR = ["hasar_kaydi", "agir_hasar", "ekspertiz_var", "takas", "acil", "pazarlik"]
 LISTE_ALANLAR = ["boyali_parcalar", "lokal_boyali_parcalar", "degisen_parcalar"]
 ALANLAR = ["hasar_kaydi", "tramer_tutari", "agir_hasar", *LISTE_ALANLAR,
@@ -25,9 +29,22 @@ ALANLAR = ["hasar_kaydi", "tramer_tutari", "agir_hasar", *LISTE_ALANLAR,
 _TELEFON = re.compile(r"\+?\d[\d\s().-]{8,}\d")
 _EPOSTA = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 _SAYI = r"(\d{1,3}(?:[.\s]\d{3})+|\d+(?:,\d+)?)"
-_TRAMER_ONCE = re.compile(_SAYI + r"\s*(bin)?\s*(?:tl|₺|lira)?\s*(?:l[ıi]k\s*)?(?:tramer|hasar kayd)")
-_TRAMER_SONRA = re.compile(
-    r"(?:tramer|hasar kayd[ıi])\w*\s*(?:kayd[ıi]\w*\s*)?[:=]?\s*" + _SAYI + r"\s*(bin)?\s*(?:tl|₺|lira)?")
+_PARA = r"\s*(bin)?\s*(tl\b|₺|lira)?"
+_TRAMER_ONCE = re.compile(_SAYI + r"\s*(bin)?\s*(tl\b|₺|lira)?\s*(?:l[ıi]k\s*)?(?:tramer|hasar kayd)")
+# "hasar kaydı sadece 1.522 TL", "hasar kaydı yeni kayıtlı 45000 bin tl vardır", "tramer kaydı 2 adet toplam 5.000"
+_DOLGU = (r"(?:\s*(?:[:=]|sadece|yaln[ıi]zca|yaln[ıi]z|toplam|yeni|kay[ıi]tl[ıi]|kayd[ıi]\w*|tutar[ıi]\w*|var|mevcut|"
+          r"olarak|yakla[şs][ıi]k|\d+\s*adet)\b)*")
+_TRAMER_SONRA = re.compile(r"(?:tramer|hasar kayd[ıi])\w*" + _DOLGU + r"\s*" + _SAYI + _PARA)
+_EK_TUTAR = re.compile(r"\s*(?:ve|\+|,|ile)\s*" + _SAYI + _PARA)
+# Genel beyanın parçaya ya da mekaniğe ait olduğunu gösteren önceki sözcükler ("şase podye hatasız", "kaput boyasız")
+_KISMI = re.compile(r"motor|şanz|mekanik|olarak|yürüyen|aksam|şase|şasi|podye|havuz|direk|kaput|tavan|bagaj|bağaj|"
+                    r"kap[ıi]|çamurluk|tampon|marşpiyel|panel|ön$|arka$|sağ$|sol$|iç$|dış$")
+_BEYAN_SOZ = {"hatasız", "boyasız", "değişensiz", "tramersiz", "ve", "orjinal", "orijinal", "aracımız", "aracım",
+              "araç", "aracımızda"}
+_BOYA_ANLATIMI = re.compile(r"\bboyal[ıi]|\bboya\s*(?:\d+|bir|iki|üç|dört|beş)\s*parça|\d+\s*parça\s*boya|lokal boya|"
+                            r"boya(?:s[ıi])? (?:var|mevcut)|\bboyand")
+_DEGISEN_ANLATIMI = re.compile(r"değişen\s*(?:parça\s*)?[:=-]|\bdeğişmiş|\d+\s*parça\s*değiş|değişen\s*(?:\d|bir|iki)|"
+                               r"(?:kap[ıi]|çamurluk|kaput|tavan|bagaj|tampon)\w*\s+(?:\w+\s+)?değiş")
 
 
 def temizle(metin: str) -> str:
@@ -46,7 +63,33 @@ def _kucuk(metin: str) -> str:
 
 def _sayi(deger: str, bin_: str | None) -> int:
     n = float(re.sub(r"[.\s]", "", deger).replace(",", "."))
-    return int(n * 1000 if bin_ else n)
+    return int(n * 1000 if bin_ and n < 1000 else n)  # "45000 bin tl" = 45000
+
+
+def _tramer(t: str) -> int | None:
+    """Açıklamadaki tramer tutarı; ardışık tutarlar ("352₺ ve 754₺") toplanır. Para birimi ya da "bin" yoksa
+    sayı ancak 500 ve üstüyse tutar sayılır ("tramer kaydı var 2 airbag" bir tutar değildir)."""
+    for desen in (_TRAMER_ONCE, _TRAMER_SONRA):
+        for m in desen.finditer(t):
+            n = _sayi(m.group(1), m.group(2))
+            if not (m.group(2) or m.group(3)) and (n < 500 or desen is _TRAMER_ONCE):  # "2015 tramer..." yıl olabilir
+                continue
+            toplam, son = n, m.end()
+            while (ek := _EK_TUTAR.match(t, son)) and (ek.group(2) or ek.group(3)):
+                toplam, son = toplam + _sayi(ek.group(1), ek.group(2)), ek.end()
+            return toplam
+    return None
+
+
+def _genel_beyan(t: str, desen: str) -> bool:
+    """`desen` araç geneli için söylenmiş mi: önceki iki sözcük (beyan sözcükleri atlanarak) bir parçayı ya da
+    mekaniği anlatıyorsa ("şase podye hatasız", "motor şanzıman hatasız") genel beyan değildir."""
+    for m in re.finditer(desen, t):
+        onceki = re.split(r"[.!?\n;]", t[:m.start()])[-1]
+        sozcukler = [w for w in re.findall(r"[\wçğıöşü]+", onceki) if w not in _BEYAN_SOZ][-2:]
+        if not any(_KISMI.search(w) for w in sozcukler):
+            return True
+    return False
 
 
 def _ara(desen: str, metin: str) -> bool:
@@ -58,9 +101,7 @@ def kural_cikar(metin: str) -> dict:
     a: dict = {k: None for k in ALANLAR}
     a["sinyaller"] = []
 
-    m = _TRAMER_ONCE.search(t) or _TRAMER_SONRA.search(t)
-    if m:
-        a["tramer_tutari"] = _sayi(m.group(1), m.group(2))
+    a["tramer_tutari"] = _tramer(t)
     if _ara(r"tramersiz|(?<!ağır )(?:tramer|hasar) kayd[ıi]\s*(?:yok|bulunmam)|(?<!ağır )hasar kay[ıi]ts[ıi]z|tramer yok", t) \
             and not a["tramer_tutari"]:
         a["hasar_kaydi"] = False
@@ -72,11 +113,12 @@ def kural_cikar(metin: str) -> dict:
     elif _ara(r"ağır hasar kay[ıi]tl[ıi]|ağır hasarl[ıi]", t):
         a["agir_hasar"] = True
 
-    if _ara(r"(?<!motor )(?<!şanzıman )(?<!mekanik )(?<!mekanik olarak )(?<!motoru )hatas[ıi]z", t):
-        a["boyali_parcalar"] = a["lokal_boyali_parcalar"] = a["degisen_parcalar"] = []
-    if _ara(r"boyas[ıi]z", t):
+    # Genel beyan ancak metin aynı konuda hasar anlatmıyorsa geçerlidir ("BOYA 4 PARÇA ... HATASIZ BOYASIZ")
+    hatasiz = _genel_beyan(t, r"\bhatas[ıi]z")
+    if (hatasiz or _genel_beyan(t, r"\bboyas[ıi]z")) and not _BOYA_ANLATIMI.search(t):
         a["boyali_parcalar"] = a["lokal_boyali_parcalar"] = []
-    if _ara(r"değişens[ıi]z", t):
+    if (hatasiz or _genel_beyan(t, r"\bdeğişens[ıi]z|değişen(?:i| parça)? (?:yok|bulunmamaktadır)")) \
+            and not _DEGISEN_ANLATIMI.search(t):
         a["degisen_parcalar"] = []
 
     if _ara(r"takas (?:olmaz|yok|düşünülmüyor|kabul edilmez|yapılmaz)|takass[ıi]z", t):
@@ -160,9 +202,44 @@ def ollama_cikar(metin: str) -> dict:
     return _dogrula(ham)
 
 
-def birlestir(kural: dict, model: dict) -> dict:
-    a = {k: model.get(k) if model.get(k) is not None else kural.get(k) for k in ALANLAR if k != "sinyaller"}
+def _ascii(metin: str) -> str:
+    return _kucuk(metin).translate(str.maketrans("çğıöşü", "cgiosu"))
+
+
+def _metinde_parca(ad: str, metin_ascii: str) -> bool:
+    """Parça adı kaportaya ait ve kök sözcüğü ("tavan", "kapı") metinde geçiyor mu."""
+    if not hasar.KAPORTA.search(_kucuk(ad)):
+        return False
+    return any(w[:4] in metin_ascii for w in re.findall(r"\w+", _ascii(ad))
+               if len(w) >= 4 and w not in ("orta", "yarim"))
+
+
+def birlestir(kural: dict, model: dict, metin: str) -> dict:
+    """Kural ve model çıkarımlarını birleştirir.
+
+    Tramer, hasar kaydı ve ağır hasarda kural esastır: model "yok" diyerek bilgi ekleyemez, bir tutarı ancak metinde
+    geçiyorsa verebilir. Parça listelerinde modelin yalnızca metinde geçen kaporta parçaları alınır; model boş liste
+    verirse kuralın değeri (açık beyandan gelen boş liste ya da None = bilinmiyor) kalır.
+    """
+    t, ta = _kucuk(metin), _ascii(metin)
+    rakamlar = re.sub(r"\D", "", metin)
+    a = {k: model.get(k) if model.get(k) is not None else kural.get(k) for k in ["ekspertiz_var", "takas", "acil", "pazarlik"]}
+    tramer = kural.get("tramer_tutari")
+    mt = model.get("tramer_tutari")
+    if tramer is None and mt and str(mt) in rakamlar and re.search(r"tramer|hasar kayd", t):
+        tramer = mt
+    a["tramer_tutari"] = tramer
+    if kural.get("hasar_kaydi") is not None:
+        a["hasar_kaydi"] = kural["hasar_kaydi"]
+    else:
+        a["hasar_kaydi"] = True if tramer or model.get("hasar_kaydi") is True else None
+    agir = kural.get("agir_hasar")
+    a["agir_hasar"] = agir if agir is not None else (True if model.get("agir_hasar") is True and "ağır hasar" in t else None)
+    for k in LISTE_ALANLAR:
+        liste = [p for p in model.get(k) or [] if _metinde_parca(p, ta)]
+        a[k] = liste or kural.get(k)
     a["sinyaller"] = model.get("sinyaller") or kural.get("sinyaller") or []
+    a["surum"] = SURUM
     return a
 
 
@@ -190,16 +267,17 @@ def analiz_et(session: Session, ilan: Ilan, metin: str, simdi: datetime | None =
     temiz = temizle(metin)
     ozet = hashlib.sha256(temiz.encode()).hexdigest()
     d = session.get(IlanDetayi, ilan.id)
-    if d is not None and d.metin_ozeti == ozet and d.durum == "tamam":
+    if d is not None and d.metin_ozeti == ozet and d.durum == "tamam" and (d.alanlar or {}).get("surum") == SURUM:
         return d
     kural = kural_cikar(temiz)
     ilan_id = ilan.id
     session.commit()  # model saniyeler sürebilir: beklerken veritabanı işlemi açık kalmasın
     try:
-        alanlar = tutarlilik(birlestir(kural, ollama_cikar(temiz)), temiz)
+        alanlar = tutarlilik(birlestir(kural, ollama_cikar(temiz), temiz), temiz)
         kaynak, durum, hata = f"ollama:{ayarlar.ollama_model}", "tamam", None
     except Exception as e:  # Ollama kapalı, zaman aşımı, geçersiz JSON...
-        alanlar, kaynak, durum, hata = kural, "kural", "hata", f"Ollama: {type(e).__name__}: {str(e)[:200]}"
+        alanlar, kaynak, durum, hata = ({**kural, "surum": SURUM}, "kural", "hata",
+                                         f"Ollama: {type(e).__name__}: {str(e)[:200]}")
     d = session.get(IlanDetayi, ilan_id)
     if d is None:
         d = IlanDetayi(ilan_id=ilan_id)
