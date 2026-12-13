@@ -10,7 +10,7 @@ import { etkinModel, type PiyasaOzeti } from "../types";
 import { ModelSecimi } from "./ModelSecimi";
 import { DagilimGrafigi, HaftalikGrafik } from "./PiyasaGrafikleri";
 
-function Kutucuk({ ad, deger }: { ad: string; deger: string }) {
+export function Kutucuk({ ad, deger }: { ad: string; deger: string }) {
   return (
     <Card className="p-4">
       <p className="text-sm text-soluk">{ad}</p>
@@ -19,7 +19,7 @@ function Kutucuk({ ad, deger }: { ad: string; deger: string }) {
   );
 }
 
-function Egilim({ p }: { p: PiyasaOzeti }) {
+export function EgilimBolumu({ p }: { p: PiyasaOzeti }) {
   const e = p.egilim;
   const renk = e.durum === "dusuyor" ? "text-dusus" : e.durum === "yukseliyor" ? "text-kirmizi" : "";
   return (
@@ -62,7 +62,7 @@ export function PiyasaEkrani() {
             <Kutucuk ad="Muhtemelen kalkan" deger={sayi(p.kalkan_adet)} />
             <Kutucuk ad="Ort. yayında kalma" deger={p.ortalama_yayin_gun != null ? `${p.ortalama_yayin_gun} gün` : "—"} />
           </div>
-          <Egilim p={p} />
+          <EgilimBolumu p={p} />
           <div className="grid gap-4 xl:grid-cols-2">
             <HaftalikGrafik p={p} />
             <DagilimGrafigi p={p} />
