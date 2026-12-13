@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app import piyasa, rehber, satici
+from app import hasar, piyasa, rehber, satici
 from app.db import get_session
 from app.semalar import IlanOzet
 
@@ -80,6 +80,33 @@ def marka_listesi(session: Session = Depends(get_session)):
 @router.get("/modeller", response_model=list[ModelSatiri])
 def model_listesi(marka_anahtar: str | None = None, session: Session = Depends(get_session)):
     return piyasa.modeller(session, marka_anahtar)
+
+
+class MarkaOzeti(BaseModel):
+    adet: int  # İlanlar listesindeki sayı (yayından kalkanlar dahil)
+    aktif_adet: int  # yayındaki (son 14 günde görülen) tekil araç
+    model_sayisi: int
+    medyan_fiyat: int | None  # yayındaki ilanların medyan fiyatı
+    degisim_7: float | None  # model bazında medyan fiyat değişimi, %
+    degisim_30: float | None
+    firsat: int
+    yeni: int
+
+
+class MarkaOzetSatiri(MarkaOzeti):
+    marka: str | None
+    marka_anahtar: str
+
+
+class MarkaOzetleri(BaseModel):
+    toplam: MarkaOzeti
+    markalar: list[MarkaOzetSatiri]
+
+
+@router.get("/marka-ozetleri", response_model=MarkaOzetleri)
+def marka_ozetleri(session: Session = Depends(get_session)):
+    """İlanlar sekmeleri ve ana sayfa için; hasar tercihiyle gizlenen ilanlar listede olduğu gibi dışarıda."""
+    return piyasa.marka_ozetleri(session, haric=hasar.gizli_idler(session, hasar.tercih_getir(session)))
 
 
 @router.get("", response_model=PiyasaOzeti)

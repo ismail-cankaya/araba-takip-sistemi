@@ -22,6 +22,9 @@ EGILIM_HAFTA = 8
 EGILIM_MIN = 6
 HAFTA_MIN_ILAN = 5
 AZ_VERI = 5  # bir yılda/sınıfta bundan az ilan varsa aralık ve karşılaştırma güvenilmez
+DONEM = timedelta(days=7)  # bir andaki "yayında" kümesi: o andan önceki 7 günde görülenler
+DEGISIM_MIN = 3  # model değişimi için o anda ve kıyaslanan anda en az bu kadar ilan
+YENI_SURESI = timedelta(hours=48)  # api.ilanlar.YENI_SURESI ile aynı
 
 
 def _pazartesi(g: date) -> date:
@@ -157,3 +160,66 @@ def modeller(session: Session, marka_anahtar: str | None = None) -> list[dict]:
     ).all()
     return [{"marka": m, "model": mo, "marka_anahtar": ma, "model_anahtar": moa, "adet": n}
             for ma, moa, m, mo, n in satirlar]
+
+
+def _donem_fiyatlari(ilanlar: list[Ilan], an: datetime) -> list[int]:
+    """`an`da yayında sayılan ilanların o andaki fiyatları; aynı araç iki ilanla görünse de bir kez."""
+    secilen: dict = {}
+    for i in sorted(ilanlar, key=lambda x: (x.son_gorulme, x.id)):
+        if i.ilk_gorulme <= an and i.son_gorulme >= an - DONEM:
+            secilen[grup_anahtari(i)] = _fiyat(i, an)
+    return list(secilen.values())
+
+
+def _degisim(modeller: dict[str, list[Ilan]], simdi: datetime, gun: int) -> float | None:
+    """Model bazında medyan fiyat değişimi (%), modellerin bugünkü ilan sayısıyla ağırlıklı ortalama.
+    Karşılaştırma her modelin kendi geçmişiyledir: ilan karışımı değişince (pahalı model gelince) fiyat değişmiş
+    görünmez. Yeterli ilanı olmayan model hesaba girmez; hiçbiri yoksa None."""
+    toplam = agirlik = 0.0
+    for ilanlar in modeller.values():
+        simdiki, onceki = _donem_fiyatlari(ilanlar, simdi), _donem_fiyatlari(ilanlar, simdi - timedelta(days=gun))
+        if len(simdiki) < DEGISIM_MIN or len(onceki) < DEGISIM_MIN:
+            continue
+        toplam += len(simdiki) * (median(simdiki) / median(onceki) - 1)
+        agirlik += len(simdiki)
+    return round(toplam / agirlik * 100, 1) if agirlik else None
+
+
+def _satir(ilanlar: list[tuple[Ilan, Degerleme | None]], simdi: datetime, firsat_siniri: float) -> dict:
+    aktif = [i.son_fiyat for i in tekil([i for i, _ in ilanlar]) if i.son_gorulme >= simdi - KALKTI and i.son_fiyat > 0]
+    modeller: dict[str, list[Ilan]] = {}
+    for i, _ in ilanlar:
+        if i.marka_anahtar and i.model_anahtar:
+            modeller.setdefault(f"{i.marka_anahtar}/{i.model_anahtar}", []).append(i)
+    return {
+        "adet": len(ilanlar), "aktif_adet": len(aktif), "model_sayisi": len(modeller),
+        "medyan_fiyat": int(median(aktif)) if aktif else None,
+        "degisim_7": _degisim(modeller, simdi, 7), "degisim_30": _degisim(modeller, simdi, 30),
+        "firsat": sum(1 for _, d in ilanlar if d is not None and d.sapma_yuzde <= firsat_siniri),
+        "yeni": sum(1 for i, _ in ilanlar if i.ilk_gorulme >= simdi - YENI_SURESI),
+    }
+
+
+def marka_ozetleri(session: Session, simdi: datetime | None = None, haric: set[int] | None = None) -> dict:
+    """Tüm ilanlar ve marka başına özet: ilan sayısı, yayındaki medyan fiyat, 7/30 gün değişim, fırsat ve yeni ilan.
+
+    Sayılar İlanlar listesinin varsayılan görünümüyle aynı kümeden: "ilgilenmiyorum" denenler ve `haric` (hasar
+    tercihiyle gizlenenler) dışarıda. Markalar ilan sayısına göre sıralı."""
+    from app.ozet import FIRSAT_SINIRI  # döngüsel içe aktarmayı önlemek için burada
+    simdi = simdi or datetime.now(timezone.utc)
+    haric = haric or set()
+    satirlar = [(i, d) for i, d in session.execute(
+        select(Ilan, Degerleme).outerjoin(Degerleme, Degerleme.ilan_id == Ilan.id)
+        .where(Ilan.ilgilenmiyorum.is_(False)).options(selectinload(Ilan.fiyatlar))
+    ).all() if i.id not in haric]
+    markalar: dict[str, list] = {}
+    for i, d in satirlar:
+        if i.marka_anahtar and i.model_anahtar:
+            markalar.setdefault(i.marka_anahtar, []).append((i, d))
+    sonuc = []
+    for anahtar, liste in markalar.items():
+        adlar = sorted({i.marka for i, _ in liste if i.marka})
+        sonuc.append({"marka": adlar[0] if adlar else None, "marka_anahtar": anahtar,
+                      **_satir(liste, simdi, FIRSAT_SINIRI)})
+    sonuc.sort(key=lambda r: (-r["adet"], r["marka_anahtar"]))
+    return {"toplam": _satir(satirlar, simdi, FIRSAT_SINIRI), "markalar": sonuc}

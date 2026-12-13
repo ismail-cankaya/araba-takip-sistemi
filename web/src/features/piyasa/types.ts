@@ -31,3 +31,19 @@ export const modelAnahtari = (m: ModelSatiri) => `${m.marka_anahtar}/${m.model_a
 /** Arayüzde gösterilen az veri sınırı (backend `piyasa.AZ_VERI` ile aynı). */
 export const AZ_VERI = 5;
 export const FIRSAT_SAYFA = 10;
+
+/** İlanlar listesinin varsayılan görünümüyle aynı kümeden özet (ilgilenilmeyen ve hasar tercihiyle gizlenen dışarıda). */
+export type MarkaOzeti = {
+  adet: number;
+  aktif_adet: number;
+  model_sayisi: number;
+  /** Yayındaki ilanların medyan fiyatı; arayüzde "ortalama fiyat". */
+  medyan_fiyat: number | null;
+  /** Model bazında medyan fiyat değişimi, %; ilan karışımındaki değişim fiyat değişimi sayılmaz. */
+  degisim_7: number | null;
+  degisim_30: number | null;
+  firsat: number;
+  yeni: number;
+};
+export type MarkaOzetSatiri = MarkaOzeti & { marka: string | null; marka_anahtar: string };
+export type MarkaOzetleri = { toplam: MarkaOzeti; markalar: MarkaOzetSatiri[] };

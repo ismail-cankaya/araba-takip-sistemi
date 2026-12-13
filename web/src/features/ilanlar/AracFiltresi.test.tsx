@@ -9,13 +9,19 @@ describe("araç filtresi çipi", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("marka, model ve yılı gösterir; × üçünü birden temizler", () => {
+  it("marka, model ve yılı gösterir; × model ve yılı temizler", () => {
     const temizle = vi.fn();
     render(<AracFiltresiCipi filtre={{ ...VARSAYILAN_FILTRE, marka_anahtar: "renault", model_anahtar: "clio", yil: 2010 }}
                              ad="Renault Clio" temizle={temizle} />);
     expect(screen.getByText("Renault Clio · 2010")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /filtreyi kaldır/i }));
     expect(temizle).toHaveBeenCalledOnce();
+  });
+
+  it("yalnız marka seçiliyse görünmez (marka sekmeyle seçilir)", () => {
+    const { container } = render(<AracFiltresiCipi filtre={{ ...VARSAYILAN_FILTRE, marka_anahtar: "renault" }} ad={null}
+                                                   temizle={() => {}} />);
+    expect(container).toBeEmptyDOMElement();
   });
 
   it("ad bilinmiyorsa anahtarları gösterir", () => {

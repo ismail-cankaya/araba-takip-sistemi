@@ -1,6 +1,7 @@
-import { ModelListesi } from "@/features/piyasa";
+import { redirect } from "next/navigation";
 
+/** Marka piyasası artık İlanlar sekmesinde, marka sekmesi seçili olarak. */
 export default async function Sayfa({ params }: { params: Promise<{ marka: string }> }) {
   const { marka } = await params;
-  return <ModelListesi marka={decodeURIComponent(marka)} />;
+  redirect(`/ilanlar?${new URLSearchParams({ marka: decodeURIComponent(marka) })}`);
 }

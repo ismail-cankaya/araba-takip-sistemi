@@ -22,9 +22,12 @@ describe("ilan filtresi URL'de", () => {
   });
 
   it("marka, model ve yıl okunur; geçersiz yıl düşer", () => {
-    const f = filtreyiOku(new URLSearchParams("marka_anahtar=renault&model_anahtar=clio&yil=2010"));
+    const f = filtreyiOku(new URLSearchParams("marka=renault&model=clio&yil=2010"));
     expect([f.marka_anahtar, f.model_anahtar, f.yil]).toEqual(["renault", "clio", 2010]);
-    expect(filtreyiYaz(f)).toBe("marka_anahtar=renault&model_anahtar=clio&yil=2010");
+    expect(filtreyiYaz(f)).toBe("marka=renault&model=clio&yil=2010");
+    // eski bağlantılar
+    expect(filtreyiOku(new URLSearchParams("marka_anahtar=fiat&model_anahtar=egea")))
+      .toMatchObject({ marka_anahtar: "fiat", model_anahtar: "egea" });
     expect(filtreyiOku(new URLSearchParams("yil=abc")).yil).toBeNull();
     expect(filtreyiOku(new URLSearchParams("")).marka_anahtar).toBeNull();
   });
@@ -36,6 +39,8 @@ describe("ilan filtresi URL'de", () => {
     expect(s.get("q")).toBe("egea");
     expect(s.get("ilgilenmiyorum_gizle")).toBe("true");
     expect(s.get("hasar_gizle")).toBe("true");
+    const m = new URLSearchParams(apiSorgusu({ ...VARSAYILAN_FILTRE, marka_anahtar: "renault", model_anahtar: "clio" }, 1, 10));
+    expect([m.get("marka_anahtar"), m.get("model_anahtar"), m.get("marka")]).toEqual(["renault", "clio", null]);
   });
 
   it("hasar gizleme yalnızca kapalıyken URL'ye yazılır", () => {

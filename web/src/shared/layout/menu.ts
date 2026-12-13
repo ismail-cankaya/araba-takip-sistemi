@@ -1,5 +1,5 @@
 import {
-  CarFront, ChartLine, HandCoins, History, House, Newspaper, Radar, Search, Settings, SlidersHorizontal, Wallet,
+  CarFront, HandCoins, History, House, Newspaper, Radar, Search, Settings, SlidersHorizontal, Wallet,
   type LucideIcon,
 } from "lucide-react";
 
@@ -11,7 +11,6 @@ export const MENU: MenuGrubu[] = [
   { grup: "Takip", ogeler: [
     { yol: "/", ad: "Ana sayfa", ikon: House, alt: true },
     { yol: "/ilanlar", ad: "İlanlar", ikon: CarFront, alt: true },
-    { yol: "/piyasa", ad: "Piyasa", ikon: ChartLine },
   ] },
   { grup: "Toplama", ogeler: [
     { yol: "/aramalar", ad: "Aramalar", ikon: Search, alt: true },
@@ -33,8 +32,11 @@ const TUMU = MENU.flatMap((g) => g.ogeler);
 export const ALT_MENU = TUMU.filter((o) => o.alt);
 export const DIGER_MENU = TUMU.filter((o) => !o.alt);
 
+/** Menüde ayrı öğesi olmayan, başka bir öğeye ait sayfalar: model piyasa sayfaları İlanlar sekmesinin parçası. */
+const EK_YOLLAR: Record<string, string[]> = { "/ilanlar": ["/piyasa"] };
+
 /** "/" yalnız tam eşleşir; diğerleri alt yolları da kapsar ("/ilanlar/5" → İlanlar). */
 export function aktifMi(yol: string, pathname: string): boolean {
   if (yol === "/") return pathname === "/";
-  return pathname === yol || pathname.startsWith(`${yol}/`);
+  return [yol, ...(EK_YOLLAR[yol] ?? [])].some((y) => pathname === y || pathname.startsWith(`${y}/`));
 }
