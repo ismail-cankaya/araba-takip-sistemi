@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.config import ayarlar
 from app.models import Arama, TaramaIsi
-from app.tarama.ayarlar import ProgramSatiri, genel_oku
+from app.tarama.ayarlar import ProgramSatiri, etkin_ayarlar
 from app.tarama.program import sessiz_mi, son_planlanan
 
 AKTIF = ("bekliyor", "calisiyor", "kullanici_bekleniyor")
@@ -25,10 +25,10 @@ class AralikHatasi(EklenemezHatasi):
 
 def is_ekle(session: Session, arama: Arama | None, site: str, mod: str, tetikleyen: str, simdi: datetime,
             zorla: bool = False) -> TaramaIsi:
-    genel = genel_oku(session)
+    genel = etkin_ayarlar(session, arama)
     site_adi = SITE_ADI.get(site, site)
     if not genel.siteler.get(site, False):
-        raise EklenemezHatasi(f"{site_adi} taraması ayarlarda kapalı")
+        raise EklenemezHatasi(f"{site_adi} taraması {'bu aramanın ayarlarında' if arama else 'ayarlarda'} kapalı")
     arama_id = arama.id if arama else None
     aktif = session.scalar(select(TaramaIsi.id).where(
         TaramaIsi.site == site, TaramaIsi.durum.in_(AKTIF),

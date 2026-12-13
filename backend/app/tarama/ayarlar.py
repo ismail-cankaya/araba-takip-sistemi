@@ -44,14 +44,6 @@ class ProgramSatiri(BaseModel):
         return sorted(set(v))
 
 
-class AramaTaramaAyarlari(BaseModel):
-    azami_sayfa: int = Field(3, ge=1, le=20)
-    azami_detay: int = Field(50, ge=0, le=200)
-    detay_secimi: list[Literal["yeni", "fiyat_degisen", "analizsiz", "hepsi"]] = [
-        "yeni", "fiyat_degisen", "analizsiz"]
-    erken_dur: bool = True
-
-
 class GenelTaramaAyarlari(BaseModel):
     siteler: dict[str, bool] = {"arabam": True, "sahibinden": True}
     sayfa_bekleme: tuple[int, int] = (20, 40)
@@ -77,6 +69,50 @@ class GenelTaramaAyarlari(BaseModel):
         return self
 
 
+def _bekleme_dogrula(ad: str, v: tuple[int, int] | None) -> None:
+    if v is not None and (v[0] < 0 or v[0] > v[1]):
+        raise ValueError(f"{ad}: en az, en çoktan büyük olamaz")
+
+
+class AramaOzelAyarlari(BaseModel):
+    """Genel tarama ayarlarının bir aramaya özel hâli: boş (None) alan genel ayarı kullanır."""
+    siteler: dict[Site, bool] = {}
+    sayfa_bekleme: tuple[int, int] | None = None
+    detay_bekleme: tuple[int, int] | None = None
+    en_az_aralik_saat: float | None = Field(None, ge=0)
+    gunluk_sayfa: int | None = Field(None, ge=0)
+    gunluk_detay: int | None = Field(None, ge=0)
+    sessiz_baslangic: str | None = None
+    sessiz_bitis: str | None = None
+    kullanici_bekleme_dk: int | None = Field(None, ge=1)
+
+    @field_validator("sessiz_baslangic", "sessiz_bitis")
+    @classmethod
+    def _saat(cls, v: str | None) -> str | None:
+        return None if v is None else _saat_dogrula(v)
+
+    @model_validator(mode="after")
+    def _dogrula(self):
+        _bekleme_dogrula("sayfa_bekleme", self.sayfa_bekleme)
+        _bekleme_dogrula("detay_bekleme", self.detay_bekleme)
+        if (self.sessiz_baslangic is None) != (self.sessiz_bitis is None):
+            raise ValueError("sessiz saatlerin başlangıcı ve bitişi birlikte verilmeli")
+        return self
+
+    def uygula(self, genel: GenelTaramaAyarlari) -> GenelTaramaAyarlari:
+        ozel = self.model_dump(exclude_none=True, exclude={"siteler"})
+        return genel.model_copy(update={**ozel, "siteler": {**genel.siteler, **self.siteler}})
+
+
+class AramaTaramaAyarlari(BaseModel):
+    azami_sayfa: int = Field(3, ge=1, le=20)
+    azami_detay: int = Field(50, ge=0, le=200)
+    detay_secimi: list[Literal["yeni", "fiyat_degisen", "analizsiz", "hepsi"]] = [
+        "yeni", "fiyat_degisen", "analizsiz"]
+    erken_dur: bool = True
+    ozel: AramaOzelAyarlari = AramaOzelAyarlari()
+
+
 def _oku(session: Session, ad: str) -> dict:
     kayit = session.get(SistemAnahtari, ad)
     return json.loads(kayit.deger) if kayit else {}
@@ -94,6 +130,14 @@ def _yaz(session: Session, ad: str, deger: dict) -> None:
 
 def genel_oku(session: Session) -> GenelTaramaAyarlari:
     return GenelTaramaAyarlari.model_validate(_oku(session, GENEL_ANAHTAR))
+
+
+def etkin_ayarlar(session: Session, arama) -> GenelTaramaAyarlari:
+    """Aramanın özel ayarları genel ayarların üstüne konmuş hâli; arama yoksa genel ayarlar."""
+    genel = genel_oku(session)
+    if arama is None:
+        return genel
+    return AramaTaramaAyarlari.model_validate(arama.tarama_ayarlari or {}).ozel.uygula(genel)
 
 
 def genel_yaz(session: Session, a: GenelTaramaAyarlari) -> None:

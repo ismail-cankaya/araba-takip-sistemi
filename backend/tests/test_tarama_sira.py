@@ -46,6 +46,22 @@ def test_kapali_site_eklenmez(session, arama):
         sira.is_ekle(session, arama, "sahibinden", "hizli", "elle", SIMDI)
 
 
+def test_aramaya_ozel_site_ayari_geneli_ezer(session, arama):
+    genel_yaz(session, GenelTaramaAyarlari(siteler={"arabam": True, "sahibinden": False}))
+    arama.tarama_ayarlari = {"ozel": {"siteler": {"sahibinden": True, "arabam": False}}}
+    assert sira.is_ekle(session, arama, "sahibinden", "hizli", "elle", SIMDI).site == "sahibinden"
+    with pytest.raises(sira.EklenemezHatasi, match="bu aramanın ayarlarında"):
+        sira.is_ekle(session, arama, "arabam", "hizli", "elle", SIMDI)
+
+
+def test_aramaya_ozel_sessiz_saat_ve_aralik(session, arama):
+    arama.tarama_ayarlari = {"ozel": {"sessiz_baslangic": "00:00", "sessiz_bitis": "00:00",
+                                      "en_az_aralik_saat": 0.5}}
+    gece = datetime(2026, 12, 7, 3, 0, tzinfo=IST)
+    is_yap(session, arama, bitis=gece - timedelta(hours=1))
+    assert sira.is_ekle(session, arama, "arabam", "hizli", "program", gece).tetikleyen == "program"
+
+
 def test_sessiz_saatte_program_eklenmez_elle_eklenir(session, arama):
     gece = datetime(2026, 12, 7, 3, 0, tzinfo=IST)
     with pytest.raises(sira.EklenemezHatasi):

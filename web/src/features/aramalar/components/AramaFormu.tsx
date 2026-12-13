@@ -6,10 +6,11 @@ import { useGecikmeliDeger } from "@/shared/lib/gecikme";
 import { Bolum, Button, Card, Checkbox, EmptyState, Field, HataKutusu, Input, Skeleton, Textarea } from "@/shared/ui";
 import { useArama, useAramaKaydet, useAramaSil, useMeta, useOnizleme } from "../hooks";
 import {
-  bosFiltreler, DETAY_SECIMLERI, FILTRE_ADLARI, varsayilanTaramaAyarlari, type Arama, type AramaGirdi, type AramaTaramaAyarlari,
+  bosFiltreler, bosOzelAyarlar, DETAY_SECIMLERI, FILTRE_ADLARI, varsayilanTaramaAyarlari, type Arama, type AramaGirdi, type AramaTaramaAyarlari,
   type Filtreler, type Meta,
 } from "../types";
 import { FiltreBolumu } from "./FiltreBolumu";
+import { OzelAyarlar } from "./OzelAyarlar";
 import { ProgramDuzenleyici } from "./ProgramDuzenleyici";
 import { SerbestMetin } from "./SerbestMetin";
 
@@ -21,7 +22,9 @@ function baslangic(a?: Arama): AramaGirdi {
              bildirim: true, aktif: true, otomatik: false, program: [], tarama_ayarlari: varsayilanTaramaAyarlari() };
   }
   return { ad: a.ad, filtreler: { ...bosFiltreler(), ...a.filtreler }, linkler: a.linkler, saatler: a.saatler, bildirim: a.bildirim,
-           aktif: a.aktif, otomatik: a.otomatik, program: a.program, tarama_ayarlari: { ...varsayilanTaramaAyarlari(), ...a.tarama_ayarlari } };
+           aktif: a.aktif, otomatik: a.otomatik, program: a.program,
+           tarama_ayarlari: { ...varsayilanTaramaAyarlari(), ...a.tarama_ayarlari,
+                              ozel: { ...bosOzelAyarlar(), ...a.tarama_ayarlari?.ozel } } };
 }
 
 function SiteLinkleri({ filtreler, ozel, setOzel, sahibinden, setSahibinden }: {
@@ -56,7 +59,7 @@ function SiteLinkleri({ filtreler, ozel, setOzel, sahibinden, setSahibinden }: {
 
 function TaramaAyarlari({ ta, degistir }: { ta: AramaTaramaAyarlari; degistir: (d: Partial<AramaTaramaAyarlari>) => void }) {
   return (
-    <div className="mt-4 grid gap-4 sm:grid-cols-2">
+    <div className="grid gap-4 sm:grid-cols-2">
       <Field etiket="Site başına en çok sayfa" ipucu="Bir sayfada 50 ilan (arabam.com).">
         {(id) => <Input id={id} type="number" min={1} max={20} value={ta.azami_sayfa} onChange={(e) => degistir({ azami_sayfa: Number(e.target.value) })} />}
       </Field>
@@ -120,12 +123,15 @@ function FormGovdesi({ id, arama, meta }: { id: number | null; arama?: Arama; me
         {form.otomatik && (
           <div className="mt-3">
             <ProgramDuzenleyici satirlar={form.program} degisti={(program) => degistir({ program })} />
-            <TaramaAyarlari ta={ta} degistir={(d) => degistir({ tarama_ayarlari: { ...ta, ...d } })} />
             <p className="mt-3 text-sm text-soluk">
-              Otomatik tarama açıkken hatırlatma gönderilmez; her taramadan sonra özet gelir. Genel hız ve sınırlar Ayarlar&apos;da.
+              Otomatik tarama açıkken hatırlatma gönderilmez; her taramadan sonra özet gelir.
             </p>
           </div>
         )}
+      </Bolum>
+      <Bolum baslik="Tarama ayarları" aciklama="Bu aramanın otomatik ve elle başlatılan taramalarında geçerli.">
+        <TaramaAyarlari ta={ta} degistir={(d) => degistir({ tarama_ayarlari: { ...ta, ...d } })} />
+        <OzelAyarlar o={ta.ozel} degisti={(ozel) => degistir({ tarama_ayarlari: { ...ta, ozel } })} />
       </Bolum>
       <Bolum baslik="Bildirim">
         {!form.otomatik && (
