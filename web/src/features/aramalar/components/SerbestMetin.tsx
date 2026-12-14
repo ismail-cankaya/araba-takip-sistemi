@@ -2,7 +2,7 @@
 
 import { Sparkles } from "lucide-react";
 import { useState } from "react";
-import { Bolum, Button, HataKutusu, Textarea } from "@/shared/ui";
+import { Button, HataKutusu, Textarea } from "@/shared/ui";
 import { useSerbestCevir } from "../hooks";
 import type { SerbestSonuc } from "../types";
 import { HasarOnerisi } from "./HasarOnerisi";
@@ -13,7 +13,9 @@ export function SerbestMetin({ onCevrildi }: { onCevrildi: (s: SerbestSonuc, cum
   const cevir = useSerbestCevir();
   const sonuc = cevir.data;
   return (
-    <Bolum baslik="Cümleyle anlat" aciklama="Ne aradığınızı yazın; filtreler doldurulur, aşağıda kontrol edip kaydedersiniz.">
+    <div>
+      <p className="font-medium">Cümleyle anlat</p>
+      <p className="mb-2 text-sm text-soluk">Ne aradığınızı yazın; filtreler doldurulur, bölümlerde kontrol edip kaydedersiniz.</p>
       <Textarea aria-label="Aradığınız araç" rows={2} value={cumle} onChange={(e) => setCumle(e.target.value)}
                 placeholder="ör. 2018 sonrası, dizel Passat, 150 bin km altı, 1,5 milyon altı, otomatik" />
       <Button className="mt-2" disabled={cumle.trim().length < 3} yukleniyor={cevir.isPending}
@@ -29,6 +31,6 @@ export function SerbestMetin({ onCevrildi }: { onCevrildi: (s: SerbestSonuc, cum
       {sonuc?.hasar_onerisi && <HasarOnerisi key={sonuc.hasar_aciklamalari.join("|")} oneri={sonuc.hasar_onerisi}
                                              aciklamalar={sonuc.hasar_aciklamalari} />}
       {cevir.isError && <HataKutusu hata={cevir.error} className="mt-2" />}
-    </Bolum>
+    </div>
   );
 }
