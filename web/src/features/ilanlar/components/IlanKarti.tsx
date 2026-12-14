@@ -35,7 +35,7 @@ export function IlanKarti({ ilan, kompakt }: { ilan: IlanOzet; kompakt?: boolean
       <div className="flex gap-3">
         <Foto src={ilan.resim_url} className={cn("shrink-0", kompakt ? "h-[72px] w-24" : "h-[90px] w-[120px]")} />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <Plaka kaynak={ilan.kaynak} />
             {ilan.yeni && <Badge ton="yeni">Yeni</Badge>}
             {ilan.satildi && <Badge ton="notr">Satıldı</Badge>}

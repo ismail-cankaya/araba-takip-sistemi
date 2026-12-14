@@ -12,11 +12,13 @@ export type IlanFiltresi = {
   marka_anahtar: string | null;
   model_anahtar: string | null;
   yil: number | null;
+  /** "Tüm ilanlar" seçildi: marka ızgarası yerine liste gösterilir (adreste `liste=1`; API'ye gitmez). */
+  liste: boolean;
 };
 
 export const VARSAYILAN_FILTRE: IlanFiltresi = {
   arama_id: null, durum: null, sadece_takip: false, kaynak: null, siralama: "yeni", q: "", ilgilenmiyorum_gizle: true,
-  hasar_gizle: true, marka_anahtar: null, model_anahtar: null, yil: null,
+  hasar_gizle: true, marka_anahtar: null, model_anahtar: null, yil: null, liste: false,
 };
 
 const DURUMLAR: IlanDurumu[] = ["yeni", "dusen", "firsat"];
@@ -41,6 +43,7 @@ export function filtreyiOku(p: URLSearchParams): IlanFiltresi {
     marka_anahtar: p.get("marka") || p.get("marka_anahtar") || null,
     model_anahtar: p.get("model") || p.get("model_anahtar") || null,
     yil: p.get("yil") && Number.isInteger(yil) && yil > 1900 ? yil : null,
+    liste: p.get("liste") === "1",
   };
 }
 
@@ -58,12 +61,13 @@ export function filtreyiYaz(f: IlanFiltresi): string {
   if (f.marka_anahtar) p.set("marka", f.marka_anahtar);
   if (f.model_anahtar) p.set("model", f.model_anahtar);
   if (f.yil != null) p.set("yil", String(f.yil));
+  if (f.liste && !f.marka_anahtar) p.set("liste", "1");  // marka seçiliyse zaten liste görünür
   return p.toString();
 }
 
 /** Python API'ye giden sorgu. */
 export function apiSorgusu(f: IlanFiltresi, sayfa: number, adet: number): string {
-  const p = new URLSearchParams(filtreyiYaz({ ...f, q: f.q.trim(), marka_anahtar: null, model_anahtar: null }));
+  const p = new URLSearchParams(filtreyiYaz({ ...f, q: f.q.trim(), marka_anahtar: null, model_anahtar: null, liste: false }));
   if (f.marka_anahtar) p.set("marka_anahtar", f.marka_anahtar);  // API adları adres adlarından farklı
   if (f.model_anahtar) p.set("model_anahtar", f.model_anahtar);
   p.set("ilgilenmiyorum_gizle", String(f.ilgilenmiyorum_gizle));

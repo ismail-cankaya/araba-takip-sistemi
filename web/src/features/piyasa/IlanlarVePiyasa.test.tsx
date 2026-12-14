@@ -6,9 +6,10 @@ import { yeniSorguIstemcisi } from "@/shared/api/sorgu";
 import { IlanlarVePiyasa } from "./components/IlanlarVePiyasa";
 
 const replace = vi.fn();
+const push = vi.fn();
 let sorgu = "";
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace, push: vi.fn(), back: vi.fn() }),
+  useRouter: () => ({ replace, push, back: vi.fn() }),
   usePathname: () => "/ilanlar",
   useSearchParams: () => new URLSearchParams(sorgu),
 }));
@@ -26,9 +27,11 @@ const OZETLER = {
 
 let fetchSahte: ReturnType<typeof vi.fn>;
 beforeEach(() => {
-  sorgu = "";
+  sorgu = "liste=1";
   replace.mockClear();
-  window.history.replaceState(null, "", "/ilanlar");
+  push.mockClear();
+  localStorage.clear();
+  window.history.replaceState(null, "", "/ilanlar?liste=1");
   fetchSahte = vi.fn(async (yol: string) => {
     const u = new URL(yol, "http://x");
     const govde = u.pathname === "/api/piyasa/marka-ozetleri" ? OZETLER
@@ -48,6 +51,7 @@ describe("İlanlar ve piyasa", () => {
     ciz();
     const sekmeler = await screen.findAllByRole("tab");
     expect(sekmeler.map((s) => s.textContent)).toEqual(["Tüm ilanlar30", "Renault20", "Fiat10"]);
+    expect(screen.queryByRole("list", { name: "Markalar" })).not.toBeInTheDocument();
     expect(sekmeler[0]).toHaveAttribute("aria-selected", "true");
     const panel = screen.getByRole("tabpanel");
     expect(within(panel).getByText("650.000 ₺")).toBeInTheDocument();
@@ -87,7 +91,7 @@ describe("İlanlar ve piyasa", () => {
   it("fırsat kutusu listeyi fırsatlara süzer", async () => {
     ciz();
     await userEvent.click(await screen.findByRole("button", { name: /Fırsat/ }));
-    expect(replace).toHaveBeenCalledWith("/ilanlar?durum=firsat", { scroll: false });
+    expect(replace).toHaveBeenCalledWith("/ilanlar?durum=firsat&liste=1", { scroll: false });
   });
 
   it("listede olmayan marka adreste kalırsa boş durum gösterilir", async () => {
@@ -102,5 +106,60 @@ describe("İlanlar ve piyasa", () => {
     (await screen.findAllByRole("tab"))[0].focus();
     await userEvent.keyboard("{ArrowRight}");
     expect(replace).toHaveBeenCalledWith("/ilanlar?marka=renault", { scroll: false });
+  });
+
+  it("ilk giriş: kare marka kartları, Tüm ilanlar kartı ve fırsat rozeti; seçim adrese yazılır", async () => {
+    sorgu = "";
+    ciz();
+    const izgara = await screen.findByRole("list", { name: "Markalar" });
+    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+    const kartlar = within(izgara).getAllByRole("button");
+    expect(kartlar.map((k) => k.getAttribute("aria-label") ?? k.textContent?.slice(0, 11)))
+      .toEqual(["Tüm ilanlar", "Renault: 20 ilan, 3 fırsat", "Fiat: 10 ilan"]);
+    expect(within(kartlar[1]).getByText("600.000 ₺")).toBeInTheDocument();
+    expect(within(kartlar[1]).getByText("−%2,5")).toBeInTheDocument();
+    expect(within(kartlar[1]).getByText("3 fırsat")).toBeInTheDocument();
+    expect(within(kartlar[2]).queryByText(/fırsat/)).not.toBeInTheDocument();
+    await userEvent.click(kartlar[1]);
+    expect(push).toHaveBeenCalledWith("/ilanlar?marka=renault");
+    await userEvent.click(kartlar[0]);
+    expect(push).toHaveBeenLastCalledWith("/ilanlar?liste=1");
+    expect(fetchSahte.mock.calls.some(([y]) => String(y).startsWith("/api/ilanlar?"))).toBe(false);
+  });
+
+  it("ızgarada marka aranır ve ada göre sıralanır", async () => {
+    sorgu = "";
+    ciz();
+    const izgara = await screen.findByRole("list", { name: "Markalar" });
+    await userEvent.click(screen.getByRole("button", { name: "Ad" }));
+    expect(within(izgara).getAllByRole("button").slice(1).map((k) => k.getAttribute("aria-label")?.split(":")[0]))
+      .toEqual(["Fiat", "Renault"]);
+    expect(localStorage.getItem("ilanlar-marka-siralamasi")).toBe("ad");
+    await userEvent.type(screen.getByRole("searchbox", { name: "Marka ara" }), "ren");
+    expect(within(izgara).getAllByRole("button").map((k) => k.getAttribute("aria-label")?.split(":")[0])).toEqual(["Renault"]);
+    await userEvent.type(screen.getByRole("searchbox", { name: "Marka ara" }), "xyz");
+    expect(screen.getByText(/eşleşen marka yok/)).toBeInTheDocument();
+  });
+
+  it("Tüm markalar düğmesi ızgarayı şeridin altında açar, seçim paneli kapatır", async () => {
+    sorgu = "marka=fiat";
+    ciz();
+    const dugme = await screen.findByRole("button", { name: "Tüm markalar" });
+    expect(dugme).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(dugme);
+    const panel = screen.getByRole("region", { name: "Tüm markalar" });
+    expect(within(panel).getByRole("button", { name: /^Fiat/ })).toHaveAttribute("aria-current", "true");
+    await userEvent.click(within(panel).getByRole("button", { name: /^Renault/ }));
+    expect(replace).toHaveBeenCalledWith("/ilanlar?marka=renault", { scroll: false });
+    expect(screen.queryByRole("region", { name: "Tüm markalar" })).not.toBeInTheDocument();
+  });
+
+  it("son bakılan markalar şeridin başına sabitlenir", async () => {
+    localStorage.setItem("ilanlar-son-markalar", "fiat,yok");
+    sorgu = "marka=fiat";
+    ciz();
+    await screen.findByRole("tab", { name: /Fiat/ });
+    expect(screen.getAllByRole("tab").map((s) => s.textContent)).toEqual(["Tüm ilanlar30", "Fiat10", "Renault20"]);
+    expect(localStorage.getItem("ilanlar-son-markalar")).toBe("fiat,yok");
   });
 });
