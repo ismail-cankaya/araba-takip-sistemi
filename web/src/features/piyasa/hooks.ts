@@ -1,10 +1,11 @@
 "use client";
 
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { firsatlariGetir, markalariGetir, modelleriGetir, modelOzetiGetir } from "./api";
+import { firsatlariGetir, markaOzetleriGetir, markalariGetir, modelleriGetir, modelOzetiGetir } from "./api";
 import { FIRSAT_SAYFA } from "./types";
 
 export const useModeller = () => useQuery({ queryKey: ["piyasa", "modeller"], queryFn: () => modelleriGetir() });
+export const useMarkaOzetleri = () => useQuery({ queryKey: ["piyasa", "marka-ozetleri"], queryFn: markaOzetleriGetir });
 export const useMarkalar = () => useQuery({ queryKey: ["piyasa", "markalar"], queryFn: markalariGetir });
 export const useMarkaModelleri = (marka: string) =>
   useQuery({ queryKey: ["piyasa", "modeller", marka], queryFn: () => modelleriGetir(marka) });

@@ -37,8 +37,9 @@ export function filtreyiOku(p: URLSearchParams): IlanFiltresi {
     q: p.get("q") ?? "",
     ilgilenmiyorum_gizle: p.get("ilgilenmiyorum_gizle") !== "false",
     hasar_gizle: p.get("hasar_gizle") !== "false",
-    marka_anahtar: p.get("marka_anahtar") || null,
-    model_anahtar: p.get("model_anahtar") || null,
+    // adreste `marka` / `model`; eski bağlantılardaki `marka_anahtar` / `model_anahtar` da okunur
+    marka_anahtar: p.get("marka") || p.get("marka_anahtar") || null,
+    model_anahtar: p.get("model") || p.get("model_anahtar") || null,
     yil: p.get("yil") && Number.isInteger(yil) && yil > 1900 ? yil : null,
   };
 }
@@ -54,15 +55,17 @@ export function filtreyiYaz(f: IlanFiltresi): string {
   if (f.q) p.set("q", f.q);
   if (!f.ilgilenmiyorum_gizle) p.set("ilgilenmiyorum_gizle", "false");
   if (!f.hasar_gizle) p.set("hasar_gizle", "false");
-  if (f.marka_anahtar) p.set("marka_anahtar", f.marka_anahtar);
-  if (f.model_anahtar) p.set("model_anahtar", f.model_anahtar);
+  if (f.marka_anahtar) p.set("marka", f.marka_anahtar);
+  if (f.model_anahtar) p.set("model", f.model_anahtar);
   if (f.yil != null) p.set("yil", String(f.yil));
   return p.toString();
 }
 
 /** Python API'ye giden sorgu. */
 export function apiSorgusu(f: IlanFiltresi, sayfa: number, adet: number): string {
-  const p = new URLSearchParams(filtreyiYaz({ ...f, q: f.q.trim() }));
+  const p = new URLSearchParams(filtreyiYaz({ ...f, q: f.q.trim(), marka_anahtar: null, model_anahtar: null }));
+  if (f.marka_anahtar) p.set("marka_anahtar", f.marka_anahtar);  // API adları adres adlarından farklı
+  if (f.model_anahtar) p.set("model_anahtar", f.model_anahtar);
   p.set("ilgilenmiyorum_gizle", String(f.ilgilenmiyorum_gizle));
   p.set("hasar_gizle", String(f.hasar_gizle));
   p.set("sayfa", String(sayfa));

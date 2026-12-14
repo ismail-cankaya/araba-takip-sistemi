@@ -96,7 +96,7 @@ describe("model özeti", () => {
     fetchTaklidi(0);
     ciz(<ModelOzeti marka="renault" model="clio" />);
     expect(await screen.findByRole("link", { name: /Tüm ilanları gör/ }))
-      .toHaveAttribute("href", "/ilanlar?marka_anahtar=renault&model_anahtar=clio&yil=2010");
+      .toHaveAttribute("href", "/ilanlar?marka=renault&model=clio&yil=2010");
   });
 });
 
@@ -106,7 +106,7 @@ describe("model özeti bölümleri", () => {
     ciz(<ModelOzeti marka="renault" model="clio" />);
     expect(await screen.findByRole("heading", { name: "Ne zaman almalı?" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Haftalık medyan ilan fiyatı" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /renault/i })).toHaveAttribute("href", "/piyasa/renault");
+    expect(screen.getByRole("link", { name: /renault/i })).toHaveAttribute("href", "/ilanlar?marka=renault");
   });
 });
 

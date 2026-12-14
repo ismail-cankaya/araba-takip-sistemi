@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, type ReactNode } from "react";
 import { sayi } from "@/shared/lib/bicim";
 import { useYerelDeger } from "@/shared/lib/yerel";
 import { Button, dugmeSinifi, EmptyState, HataKutusu, Skeleton } from "@/shared/ui";
@@ -48,9 +48,9 @@ export function HasarGizlenenNotu({ sayi: adet, goster }: { sayi: number; goster
   );
 }
 
-/** Piyasa sayfasından gelinen marka/model/yıl filtresi; × ile üçü birden kalkar. */
+/** Model sayfasından gelinen model/yıl filtresi; × ile ikisi birden kalkar (marka sekmeyle seçilir, kalır). */
 export function AracFiltresiCipi({ filtre, ad, temizle }: { filtre: IlanFiltresi; ad: string | null; temizle: () => void }) {
-  if (!filtre.marka_anahtar && !filtre.model_anahtar && filtre.yil == null) return null;
+  if (!filtre.model_anahtar && filtre.yil == null) return null;
   const arac = ad ?? [filtre.marka_anahtar, filtre.model_anahtar].filter(Boolean).join(" ");
   const metin = [arac, filtre.yil != null ? String(filtre.yil) : ""].filter(Boolean).join(" · ");
   return (
@@ -66,7 +66,10 @@ export function AracFiltresiCipi({ filtre, ad, temizle }: { filtre: IlanFiltresi
   );
 }
 
-export function IlanlarEkrani() {
+type Degistir = (d: Partial<IlanFiltresi>) => void;
+
+/** `ust`: başlıkla filtreler arasına gelen bölüm (ör. marka sekmeleri ve piyasa özeti). */
+export function IlanlarEkrani({ ust }: { ust?: (filtre: IlanFiltresi, degistir: Degistir) => ReactNode } = {}) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -90,7 +93,8 @@ export function IlanlarEkrani() {
         <h1 className="font-baslik text-3xl font-bold tracking-tight">İlanlar</h1>
         {toplam != null && <span className="rakam text-soluk">{sayi(toplam)} ilan</span>}
       </header>
-      <AracFiltresiCipi filtre={filtre} temizle={() => degistir({ marka_anahtar: null, model_anahtar: null, yil: null })}
+      {ust?.(filtre, degistir)}
+      <AracFiltresiCipi filtre={filtre} temizle={() => degistir({ model_anahtar: null, yil: null })}
                         ad={filtre.model_anahtar && ilanlar[0] ? [ilanlar[0].marka, ilanlar[0].model].filter(Boolean).join(" ") || null : null} />
       <IlanFiltreleri filtre={filtre} degistir={degistir} kisiselVar={kisiselVar} gorunum={gorunum} setGorunum={setGorunum} />
       <HasarGizlenenNotu sayi={gizlenen} goster={() => degistir({ hasar_gizle: false })} />

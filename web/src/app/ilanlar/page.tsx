@@ -1,10 +1,10 @@
 import { Suspense } from "react";
-import { IlanlarEkrani } from "@/features/ilanlar";
+import { IlanlarVePiyasa } from "@/features/piyasa";
 
 export default function Sayfa() {
   return (
     <Suspense>
-      <IlanlarEkrani />
+      <IlanlarVePiyasa />
     </Suspense>
   );
 }

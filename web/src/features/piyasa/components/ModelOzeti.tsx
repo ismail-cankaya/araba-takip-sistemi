@@ -11,7 +11,7 @@ import type { ModelOzetVerisi, YilBandi } from "../types";
 import { EgilimBolumu, Kutucuk } from "./EgilimBolumu";
 import { FirsatListesi } from "./FirsatListesi";
 import { HaftalikGrafik } from "./HaftalikGrafik";
-import { GeriBaglantisi } from "./ModelListesi";
+import { GeriBaglantisi } from "./Kartlar";
 import { YilFiyatGrafigi } from "./YilFiyatGrafigi";
 
 function AzVeriUyarisi({ children }: { children: React.ReactNode }) {
@@ -81,13 +81,13 @@ export function ModelOzeti({ marka, model }: { marka: string; model: string }) {
   const ozet = useModelOzeti(marka, model);
   const satir = modeller.data?.find((m) => m.model_anahtar === model);
   const sec = (y: number | null) => router.replace(y == null ? pathname : `${pathname}?yil=${y}`, { scroll: false });
-  const ilanSorgusu = new URLSearchParams({ marka_anahtar: marka, model_anahtar: model, ...(yil != null ? { yil: String(yil) } : {}) });
+  const ilanSorgusu = new URLSearchParams({ marka, model, ...(yil != null ? { yil: String(yil) } : {}) });
   const p = ozet.data;
 
   return (
     <div className="flex flex-col gap-4">
       <header className="flex flex-col gap-1">
-        <GeriBaglantisi href={`/piyasa/${encodeURIComponent(marka)}`}>{satir?.marka ?? marka}</GeriBaglantisi>
+        <GeriBaglantisi href={`/ilanlar?${new URLSearchParams({ marka })}`}>{satir?.marka ?? marka}</GeriBaglantisi>
         <h1 className="font-baslik text-3xl font-bold tracking-tight">{satir ? `${satir.marka} ${satir.model}` : model}</h1>
       </header>
       {ozet.isError ? <HataKutusu hata={ozet.error} /> : !p ? <Skeleton className="h-64 rounded-kart" /> :
