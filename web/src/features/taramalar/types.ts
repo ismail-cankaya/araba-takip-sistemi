@@ -7,7 +7,7 @@ export type TaramaIsi = {
   arama_id: number | null;
   arama_adi: string | null;
   site: TaramaSitesi;
-  mod: TaramaModu | "giris";
+  mod: TaramaModu | "eksik" | "giris";
   tetikleyen: "program" | "elle" | "kacan";
   durum: TaramaDurumu;
   sebep: string | null;
@@ -47,10 +47,12 @@ export type SiteOturumu = {
 };
 
 export const AKTIF_DURUMLAR: TaramaDurumu[] = ["bekliyor", "calisiyor", "kullanici_bekleniyor"];
-export const CANLI_GORUNUM = "http://127.0.0.1:6080/vnc.html?autoconnect=1&resize=scale";
+/** Tarayıcının canlı görünümü (noVNC, port 6080), arayüzün açıldığı makine adıyla: telefondan da açılır. */
+export const canliGorunumAdresi = (makine: string) =>
+  `http://${makine || "127.0.0.1"}:6080/vnc.html?autoconnect=1&resize=scale`;
 export const GUN_ADLARI = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 export const SITE_ADLARI: Record<string, string> = { arabam: "arabam.com", sahibinden: "sahibinden.com" };
-export const MOD_ADLARI: Record<string, string> = { hizli: "Hızlı", detayli: "Detaylı", giris: "Giriş" };
+export const MOD_ADLARI: Record<string, string> = { hizli: "Hızlı", detayli: "Detaylı", eksik: "Eksik detay", giris: "Giriş" };
 export const TETIK_ADLARI: Record<string, string> = { program: "program", elle: "elle", kacan: "kaçan" };
 export const DURUM_ADLARI: Record<string, string> = {
   bekliyor: "sırada", calisiyor: "çalışıyor", kullanici_bekleniyor: "sizi bekliyor", bitti: "bitti",
@@ -62,4 +64,21 @@ export function ilerlemeOrani(ilerleme: string | null): number | null {
   const m = ilerleme?.match(/(\d+)\s*\/\s*(\d+)/);
   if (!m || Number(m[2]) === 0) return null;
   return Math.min(1, Number(m[1]) / Number(m[2]));
+}
+
+/** Arama + site başına yayındaki, detayı hiç taranmamış ilan sayısı. */
+export type EksikDetaySatiri = { arama_id: number; arama_adi: string; site: TaramaSitesi; adet: number };
+
+/** Otomatik analiz kuyruğu: bekleyen fotoğraf, eski sürümlü açıklama ve risk profili sayıları. */
+export interface AnalizKuyrugu {
+  fotograf_ilan: number;
+  fotograf: number;
+  aciklama: number;
+  risk: number;
+  calisiyor: boolean;
+  otomatik: boolean;
+  son_calisma: {
+    baslangic: string; bitis?: string; risk: number; aciklama: number; fotograf_ilan: number; fotograf: number;
+    durdu: string | null;
+  } | null;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { IlanKarti } from "@/features/ilanlar";
 import { cn } from "@/shared/lib/cn";
@@ -15,7 +16,8 @@ const KATEGORI: Record<FiyatKategorisi, { ad: string; ton: BadgeTon }> = {
   cok_pahali: { ad: "Çok pahalı", ton: "dikkat" },
 };
 const SINIF: Record<HasarSinifi, string> = {
-  hasarsiz: "hasarsız", boyali: "boyalı", degisenli: "değişenli", bilinmiyor: "hasarı bilinmeyen",
+  hasarsiz: "hasarsız", boyali: "boyalı", degisenli: "değişenli", ticari: "taksi/ticari/kiralık geçmişli",
+  bilinmiyor: "hasarı bilinmeyen",
 };
 
 const yuzde = (n: number) => Math.abs(n).toLocaleString("tr-TR", { maximumFractionDigits: 1 });
@@ -65,11 +67,24 @@ export function FirsatListesi({ marka, model }: { marka: string; model: string }
   if (sorgu.isError) return <HataKutusu hata={sorgu.error} />;
   const ilanlar = sorgu.data.pages.flatMap((s) => s.ilanlar);
   const not = sorgu.data.pages[0]?.not;
+  const eksik = sorgu.data.pages[0]?.detay_eksik ?? 0;
+  const eksikNotu = eksik > 0 && (
+    <p className="text-sm text-soluk">
+      {eksik} ilanın detayı eksik, sıralamaya alınmadı: hasar durumu bilinmeden karşılaştırmak yanıltır.{" "}
+      <Link href="/taramalar" className="font-medium text-plaka hover:underline">Eksik detayları tara</Link>
+    </p>
+  );
   if (ilanlar.length === 0) {
-    return <EmptyState baslik="Sıralanacak ilan yok" aciklama={not ?? "Yayında karşılaştırılabilecek ilan bulunamadı."} />;
+    return (
+      <div className="flex flex-col gap-3">
+        <EmptyState baslik="Sıralanacak ilan yok" aciklama={not ?? "Yayında karşılaştırılabilecek ilan bulunamadı."} />
+        {eksikNotu}
+      </div>
+    );
   }
   return (
     <div className="flex flex-col gap-3">
+      {eksikNotu}
       <ul className="grid gap-4 lg:grid-cols-2">
         {ilanlar.map((i, n) => <FirsatKarti key={i.id} ilan={i} sira={n + 1} />)}
       </ul>

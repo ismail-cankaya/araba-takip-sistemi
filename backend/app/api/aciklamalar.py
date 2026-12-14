@@ -44,6 +44,6 @@ def analiz(girdi: AciklamaGirdi, session: Session = Depends(get_session)):
         if site is None:
             raise HTTPException(422, "Hasar bölümü okunamadı")
         return AciklamaCikti(ilan_id=ilan.id, durum="hasar", kaynak="site", alanlar={}, hata=None, zaman=simdi)
-    d = aciklama.analiz_et(session, ilan, girdi.metin)
+    aciklama.analiz_et(session, ilan, girdi.metin)
     session.commit()
-    return AciklamaCikti(ilan_id=ilan.id, durum=d.durum, kaynak=d.kaynak, alanlar=d.alanlar, hata=d.hata, zaman=d.zaman)
+    return AciklamaCikti(ilan_id=ilan.id, **aciklama.aciklama_bilgisi(session, ilan.id))

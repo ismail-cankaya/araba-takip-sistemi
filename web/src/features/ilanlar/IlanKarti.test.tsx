@@ -16,10 +16,29 @@ export const ornekIlan = (d: Partial<IlanOzet> = {}): IlanOzet => ({
   dusus_yuzde: null, il: "Mersin", ilce: null, satici_tipi: null, resim_url: null, ilan_tarihi: null,
   ilk_gorulme: "2026-12-09T08:00:00Z", son_gorulme: "2026-12-10T08:00:00Z", gun: 1, yeni: false, takip: false,
   ilgilenmiyorum: false, adil_deger: null, sapma_yuzde: null, arac_ilan_sayisi: 1, ilgilenmeme_nedeni: null,
-  satildi: false, kisisel_puan: null, uymayan: [], hasar: null, hasar_ihlal: [], ...d,
+  satildi: false, kisisel_puan: null, uymayan: [], hasar: null, hasar_ihlal: [], detay_eksik: false, ...d,
 });
 
 const sar = (c: ReactNode) => render(<QueryClientProvider client={yeniSorguIstemcisi()}>{c}</QueryClientProvider>);
+
+describe("detay eksik işareti", () => {
+  it("kartta rozet ve piyasa göstergesinde hasar notu", () => {
+    sar(<IlanKarti ilan={ornekIlan({ detay_eksik: true, sapma_yuzde: -12, adil_deger: 520000 })} />);
+    expect(screen.getByText("Detay eksik")).toBeInTheDocument();
+    expect(screen.getByText(/hasar bilgisi yok/)).toBeInTheDocument();
+  });
+
+  it("detayı tam ilanda işaret yok", () => {
+    sar(<IlanKarti ilan={ornekIlan({ sapma_yuzde: -12, adil_deger: 520000 })} />);
+    expect(screen.queryByText("Detay eksik")).not.toBeInTheDocument();
+    expect(screen.queryByText(/hasar bilgisi yok/)).not.toBeInTheDocument();
+  });
+
+  it("tabloda rozet", () => {
+    sar(<IlanTablosu ilanlar={[ornekIlan({ detay_eksik: true })]} />);
+    expect(screen.getByText("Detay eksik")).toBeInTheDocument();
+  });
+});
 
 describe("IlanKarti", () => {
   it("düşüş yüzdesi ve üstü çizili eski fiyat", () => {

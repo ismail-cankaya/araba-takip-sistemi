@@ -122,6 +122,9 @@ class IlanOzet(BaseModel):
     uymayan: list[str] = []  # öğrenilen tercihlere uymayan yönler
     hasar: dict | None = None  # site + açıklama birleşik boya/değişen (hasar.birlestir)
     hasar_ihlal: list[str] = []  # hasar tercihine uymayan parçalar / kurallar
+    detay_eksik: bool = False  # detay sayfası hiç taranmadı: açıklama ve hasar bilgisi yok
+    risk_rozetleri: list[dict] = []  # risk.rozetler: hasar satırının kapsamadığı riskler
+    risk_sinifi: str = "bilinmiyor"  # risk.sinif: sıralama sınıfı
 
 
 class DegerlemeBilgi(BaseModel):
@@ -144,6 +147,11 @@ class AciklamaBilgi(BaseModel):
     alanlar: dict
     hata: str | None
     zaman: datetime
+    bulgular: list[dict] = []  # alıntılı bulgular (bulgular.cikar)
+    ozet: str | None = None  # yapay zekâ özeti
+    ozet_kaynak: str | None = None
+    ham_metin: str | None = None  # en son görülen orijinal açıklama
+    surum_sayisi: int = 0  # açıklamanın kaç farklı hali görüldü
 
 
 class AciklamaCikti(AciklamaBilgi):
@@ -185,6 +193,7 @@ class AramaKisa(BaseModel):
 
 class IlanDetay(IlanOzet):
     notu: str | None
+    risk: dict | None = None  # risk.hesapla: konu başına kaynaklar, dayanak, güven ve çelişkiler
     fiyat_gecmisi: list[FiyatNoktasi]  # aynı aracın tüm ilanlarından birleşik
     ayni_arac: list[AracIlani] = []
     olasi_ayni: list[AracIlani] = []
@@ -193,6 +202,28 @@ class IlanDetay(IlanOzet):
     degerleme: DegerlemeBilgi | None = None
     degerleme_yetersiz: DegerlemeYetersiz | None = None
     aciklama: AciklamaBilgi | None = None
+    fotograflar: "FotografOzeti | None" = None
+
+
+class BelgeOkumasi(BaseModel):
+    url: str
+    sira: int
+    aktif: bool  # sayfada hâlâ var mı
+    okuma: dict | None
+    zaman: datetime | None
+
+
+class FotografOzeti(BaseModel):
+    toplam: int
+    analiz_edilen: int
+    bekleyen: int
+    hatali: int
+    siniflar: dict[str, int]
+    ekspertiz: list[BelgeOkumasi]
+    tramer: list[BelgeOkumasi]
+    calisiyor: bool
+    model: str
+    zaman: datetime | None
 
 
 class IlanGuncelle(BaseModel):
@@ -251,6 +282,13 @@ class PanelCikti(BaseModel):
 
 class ElleTaramaGirdi(BaseModel):
     arama_id: int
-    mod: Literal["hizli", "detayli"]
+    mod: Literal["hizli", "detayli", "eksik"]  # eksik: yalnız detayı eksik ilanlar
     siteler: list[Literal["arabam", "sahibinden"]] = Field(min_length=1)
     zorla: bool = False
+
+
+class EksikDetaySatiri(BaseModel):
+    arama_id: int
+    arama_adi: str
+    site: str
+    adet: int

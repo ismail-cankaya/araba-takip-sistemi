@@ -35,11 +35,12 @@ def is_ekle(session: Session, arama: Arama | None, site: str, mod: str, tetikley
         TaramaIsi.arama_id == arama_id if arama_id is not None else TaramaIsi.mod == "giris").limit(1))
     if aktif is not None:
         raise EklenemezHatasi(f"Bu {'arama' if arama else 'giriş'} için {site_adi} işi zaten sırada")
-    if arama is not None:
+    if arama is not None and mod != "eksik":  # eksik detay işi liste taramadığı için aralık kuralı yok
         if tetikleyen != "elle" and sessiz_mi(simdi, genel, ayarlar.saat_dilimi):
             raise EklenemezHatasi("Sessiz saatlerde programlı tarama yapılmaz")
         son = session.scalar(select(func.max(TaramaIsi.bitis)).where(
-            TaramaIsi.arama_id == arama_id, TaramaIsi.site == site, TaramaIsi.durum == "bitti"))
+            TaramaIsi.arama_id == arama_id, TaramaIsi.site == site, TaramaIsi.durum == "bitti",
+            TaramaIsi.mod != "eksik"))
         if son is not None and not zorla and simdi - son < timedelta(hours=genel.en_az_aralik_saat):
             saat = (simdi - son).total_seconds() / 3600
             raise AralikHatasi(f"Bu arama {site_adi} için {saat:.1f} saat önce tarandı "
@@ -98,7 +99,7 @@ def kacanlari_ekle(session: Session, aramalar: list[Arama], simdi: datetime) -> 
                     anlar.setdefault(site, []).append((an, satir.mod))
         for site, liste in anlar.items():
             son_is = session.scalar(select(func.max(TaramaIsi.planlanan)).where(
-                TaramaIsi.arama_id == arama.id, TaramaIsi.site == site))
+                TaramaIsi.arama_id == arama.id, TaramaIsi.site == site, TaramaIsi.mod != "eksik"))
             kacan = [mod for an, mod in liste if son_is is None or an > son_is]
             if not kacan:
                 continue

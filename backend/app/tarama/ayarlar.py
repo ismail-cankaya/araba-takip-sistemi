@@ -104,13 +104,23 @@ class AramaOzelAyarlari(BaseModel):
         return genel.model_copy(update={**ozel, "siteler": {**genel.siteler, **self.siteler}})
 
 
+SAYFA_BASINA_ILAN = 50  # arabam sayfası ve sahibinden pagingSize=50
+
+
 class AramaTaramaAyarlari(BaseModel):
     azami_sayfa: int = Field(3, ge=1, le=20)
-    azami_detay: int = Field(50, ge=0, le=200)
+    # Verilmezse sayfa × 50; elle düşürülebilir, sayfa × 50'yi aşamaz.
+    azami_detay: int | None = Field(None, ge=0, le=20 * SAYFA_BASINA_ILAN)
     detay_secimi: list[Literal["yeni", "fiyat_degisen", "analizsiz", "hepsi"]] = [
         "yeni", "fiyat_degisen", "analizsiz"]
     erken_dur: bool = True
     ozel: AramaOzelAyarlari = AramaOzelAyarlari()
+
+    @model_validator(mode="after")
+    def _detay_siniri(self):
+        tavan = self.azami_sayfa * SAYFA_BASINA_ILAN
+        self.azami_detay = tavan if self.azami_detay is None else min(self.azami_detay, tavan)
+        return self
 
 
 def _oku(session: Session, ad: str) -> dict:

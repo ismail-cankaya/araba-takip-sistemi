@@ -2,11 +2,12 @@ import logging
 from contextlib import asynccontextmanager
 
 from apscheduler.schedulers.background import BackgroundScheduler
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import zamanlayici
-from app.api import aciklamalar, aramalar, hasar, ilanlar, maliyet, meta, ozetler, panel, piyasa, push, taramalar, tercihler, yakalamalar
+from app.api import aciklamalar, analiz, aramalar, hasar, ilanlar, maliyet, meta, ozetler, panel, piyasa, push, taramalar, tercihler, yakalamalar
+from app import web_adresi
 from app.config import ayarlar
 
 logging.basicConfig(level=logging.INFO)
@@ -22,6 +23,7 @@ async def omur(_: FastAPI):
     zamanlayici.ozet_isini_kur(sch)
     zamanlayici.kacanlari_kontrol()
     zamanlayici.kacan_isini_kur(sch)
+    zamanlayici.analiz_isini_kur(sch)
     yield
     sch.shutdown(wait=False)
     zamanlayici.calisan = None
@@ -35,6 +37,16 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-for r in (aciklamalar.router, aramalar.router, ilanlar.router, yakalamalar.router, meta.router, piyasa.router,
+
+
+@app.middleware("http")
+async def arayuz_adresini_ogren(request: Request, call_next):
+    """Web sunucusu, tarayıcının açtığı adresi bildirir; Telegram linkleri telefonda da açılsın diye öğrenilir."""
+    if host := request.headers.get("x-arayuz-adresi"):
+        web_adresi.arka_planda_ogren(host)
+    return await call_next(request)
+
+
+for r in (aciklamalar.router, analiz.router, aramalar.router, ilanlar.router, yakalamalar.router, meta.router, piyasa.router,
           maliyet.router, hasar.router, piyasa.satici_router, push.router, ozetler.router, panel.router, tercihler.router, taramalar.router):
     app.include_router(r)

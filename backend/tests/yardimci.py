@@ -11,6 +11,7 @@ def ilan_ekle(session, no, *, fiyat, yil=2014, km=150000, marka="Renault", model
               **diger):
     gorulme = gorulme or SIMDI
     ilk = ilk or gorulme
+    diger.setdefault("detay_zamani", gorulme)  # varsayılan: detayı taranmış ilan
     i = Ilan(kaynak=kaynak, kaynak_ilan_no=str(no), url=f"https://www.arabam.com/ilan/x-{no}",
              model_adi=f"{marka} {model}", marka=marka, marka_anahtar=marka.lower(), model=model,
              model_anahtar=model.lower(), yil=yil, km=km, yakit=yakit, vites=vites, il=il,

@@ -393,6 +393,20 @@ def test_detayli_hasar_bolumunu_saklar(session, bildirimler, ollama):
     assert ilan.hasar["kaynaklar"] == ["site", "aciklama"]
 
 
+def test_detayli_foto_listesini_saklar_analiz_etmez(session, bildirimler, ollama):
+    from app.models import IlanFotografi
+    dokumanlar = [arabam_lpg(1)]
+    url = "https://www.arabam.com" + dokumanlar[0]["Url"]
+    no = str(dokumanlar[0]["Id"])
+    foto = (f'<img src="https://arbstorage.mncdn.com/ilanfotograflari/2026/09/10/{no}/'
+            f'da3ae7be-396f-4441-a4c3-2ad796c00217_image_for_silan_{no}_580x435.jpg">')
+    t = SahteTarayici({LISTE_URL: [liste(LISTE_URL, dokumanlar, toplam_sayfa=1)],
+                       url: [{"sayfa": SayfaBilgisi(url, "Renault", "", DETAY_HTML + foto)}]})
+    calistir(session, ortam(session, t), is_yap(session, arama_yap(session, azami_sayfa=1), mod="detayli"))
+    f = session.scalars(select(IlanFotografi)).all()
+    assert [(x.url.endswith(f"_{no}_1920x1080.jpg"), x.durum) for x in f] == [(True, "bekliyor")]
+
+
 def test_aciklama_okunamasa_da_hasar_saklanir(session, bildirimler, ollama):
     dokumanlar = [arabam_lpg(1)]
     url = "https://www.arabam.com" + dokumanlar[0]["Url"]
@@ -403,3 +417,70 @@ def test_aciklama_okunamasa_da_hasar_saklanir(session, bildirimler, ollama):
     i = calistir(session, ortam(session, t), is_yap(session, a, mod="detayli"))
     ilan = session.scalar(select(Ilan))
     assert i.aciklama_okunamayan == 1 and ilan.hasar["kaynaklar"] == ["site"]
+
+
+def _iki_sayfali_detayli(ikinci_detay_patlar=False):
+    s1 = [arabam_lpg(n) for n in (1, 2)]
+    s2 = [arabam_lpg(n) for n in (3, 4)]
+    sayfalar = {LISTE_URL: [liste(LISTE_URL, s1, toplam_sayfa=2)],
+                LISTE_URL + "&page=2": [liste(LISTE_URL, s2, sayfa=2, toplam_sayfa=2)]}
+    for d in s1 + s2:
+        url = "https://www.arabam.com" + d["Url"]
+        sayfalar[url] = [{"sayfa": SayfaBilgisi(url, "Renault", "", DETAY_HTML)}]
+    if ikinci_detay_patlar:
+        del sayfalar["https://www.arabam.com" + s2[0]["Url"]]  # SahteTarayici beklenmeyen adreste hata verir
+    return SahteTarayici(sayfalar), s1, s2
+
+
+def test_sayfa_sayfa_once_sayfanin_detaylari(session, bildirimler, ollama):
+    t, s1, s2 = _iki_sayfali_detayli()
+    a = arama_yap(session, azami_sayfa=2, erken_dur=False)
+    i = calistir(session, ortam(session, t), is_yap(session, a, mod="detayli"))
+    assert i.durum == "bitti" and i.detay_acilan == 4
+    gidilen = t.gidilen()
+    assert gidilen[0] == LISTE_URL
+    assert gidilen.index(LISTE_URL + "&page=2") == 3  # önce 1. sayfanın iki detayı
+    assert {u.rsplit("/", 1)[1] for u in gidilen[1:3]} == {"1", "2"}
+    assert {u.rsplit("/", 1)[1] for u in gidilen[4:]} == {"3", "4"}
+    assert all(x.detay_zamani == SIMDI for x in session.scalars(select(Ilan)))
+
+
+def test_detay_yarida_kalirsa_biten_sayfalar_tam_kalanlar_eksik(session, bildirimler, ollama):
+    t, s1, s2 = _iki_sayfali_detayli(ikinci_detay_patlar=True)
+    a = arama_yap(session, azami_sayfa=2, erken_dur=False)
+    i = calistir(session, ortam(session, t), is_yap(session, a, mod="detayli"))
+    assert i.durum == "hata"
+    zaman = {x.kaynak_ilan_no: x.detay_zamani for x in session.scalars(select(Ilan))}
+    assert zaman["1"] == SIMDI and zaman["2"] == SIMDI
+    assert zaman["3"] is None and zaman["4"] is None
+    assert len(session.scalars(select(IlanDetayi)).all()) == 2
+
+
+def test_detay_butcesi_sayfalar_arasinda_ortak(session, bildirimler, ollama):
+    t, _, _ = _iki_sayfali_detayli()
+    a = arama_yap(session, azami_sayfa=2, azami_detay=3, erken_dur=False)
+    i = calistir(session, ortam(session, t), is_yap(session, a, mod="detayli"))
+    assert i.detay_acilan == 3
+    assert sum(1 for x in session.scalars(select(Ilan)) if x.detay_zamani is None) == 1
+
+
+def test_hizli_taramada_detay_zamani_bos(session, bildirimler):
+    a = arama_yap(session, azami_sayfa=1)
+    calistir(session, ortam(session, SahteTarayici({LISTE_URL: [liste(LISTE_URL, [arabam_lpg(1)], toplam_sayfa=1)]})),
+             is_yap(session, a))
+    assert session.scalar(select(Ilan)).detay_zamani is None
+
+
+def test_eksik_detay_isi_yalniz_eksiklere_girer(session, bildirimler, ollama):
+    t, s1, s2 = _iki_sayfali_detayli()
+    a = arama_yap(session, azami_sayfa=2, erken_dur=False)
+    calistir(session, ortam(session, SahteTarayici(t.sayfalar | {})), is_yap(session, a))  # hızlı: hepsi eksik
+    ilk = session.scalar(select(Ilan).where(Ilan.kaynak_ilan_no == "1"))
+    ilk.detay_zamani = SIMDI  # biri zaten tamam
+    session.flush()
+    t2, _, _ = _iki_sayfali_detayli()
+    i = calistir(session, ortam(session, t2), is_yap(session, a, mod="eksik"))
+    assert (i.durum, i.detay_acilan, i.sayfa_sayisi) == ("bitti", 3, 0)
+    assert all("/ilan/" in u for u in t2.gidilen())
+    assert not any(u.endswith("/1") for u in t2.gidilen())
+    assert all(x.detay_zamani is not None for x in session.scalars(select(Ilan)))

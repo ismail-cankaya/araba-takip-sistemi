@@ -5,8 +5,10 @@ import { ozellikSatiri } from "@/features/ilanlar";
 import { Badge, Card, EmptyState, HataKutusu, Plaka, Skeleton, Tabs } from "@/shared/ui";
 import { useIlanDetay } from "../hooks";
 import { AciklamaBulgulari } from "./AciklamaBulgulari";
+import { FotografAnalizi } from "./FotografAnalizi";
 import { AyniAracBolumu } from "./AyniAracBolumu";
 import { HasarBolumu } from "./HasarBolumu";
+import { RiskProfiliBolumu } from "./RiskProfiliBolumu";
 import { EylemCubugu, Eylemler } from "./EylemCubugu";
 import { FiyatBlogu } from "./FiyatBlogu";
 import { FiyatGecmisi } from "./FiyatGecmisi";
@@ -57,6 +59,7 @@ export function IlanDetayEkrani({ id }: { id: number }) {
             <Plaka kaynak={ilan.kaynak} />
             <span>{yayinda === 0 ? "bugün görüldü" : `${yayinda} gündür yayında`}</span>
             {ilan.yeni && <Badge ton="yeni">Yeni</Badge>}
+            {ilan.detay_eksik && <Badge ton="dikkat">Detay eksik</Badge>}
           </div>
           <h1 className="font-baslik text-2xl leading-tight font-bold tracking-tight lg:text-3xl">{ad}</h1>
           <p className="text-soluk">{ozellikSatiri(ilan)}</p>
@@ -66,8 +69,10 @@ export function IlanDetayEkrani({ id }: { id: number }) {
         <div role="tabpanel" aria-labelledby={`sekme-${sekme}`} className="flex flex-col gap-4">
           {sekme === "ozet" && (
             <>
+              <RiskProfiliBolumu ilan={ilan} />
               <HasarBolumu hasar={ilan.hasar} ihlal={ilan.hasar_ihlal} />
               <AciklamaBulgulari ilan={ilan} />
+              <FotografAnalizi ilan={ilan} />
               <PiyasaDegeri ilan={ilan} />
               <SaticiSorulari id={ilan.id} />
               <AyniAracBolumu ilan={ilan} />

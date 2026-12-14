@@ -38,7 +38,7 @@ services:
         condition: service_healthy
 
   tarayici:
-    # Otomatik tarama işçisi: ekranda görünmeyen normal Chromium; canlı görünüm http://127.0.0.1:6080/vnc.html
+    # Otomatik tarama işçisi: ekranda görünmeyen normal Chromium; canlı görünüm http://<bilgisayar>:6080/vnc.html
     build:
       context: .
       dockerfile: backend/Dockerfile.tarayici
@@ -51,7 +51,8 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
-      - "127.0.0.1:6080:6080"
+      # Canlı görünüm de arayüz gibi aynı ağdaki cihazlara açık (WEB_DINLEME_ADRESI=127.0.0.1 ile yalnız bu bilgisayar).
+      - "${WEB_DINLEME_ADRESI:-0.0.0.0}:6080:6080"
     volumes:
       - tarayici_profil:/profil
       - ./backend/data:/app/data
@@ -66,9 +67,12 @@ services:
     build: ./web
     restart: unless-stopped
     environment:
+      # Tarayıcı API'ye göreli /api/... yoluyla bu sunucu üzerinden ulaşır; API_URL yalnız konteynerler arası adres.
       API_URL: http://api:8000
     ports:
-      - "127.0.0.1:3000:3000"
+      # Arayüz aynı ağdaki cihazlara (telefon vb.) bilgisayarın IP'siyle açılır: http://<bilgisayar-IP>:3000
+      # Yalnız bu bilgisayardan erişim için .env içine WEB_DINLEME_ADRESI=127.0.0.1 yazın.
+      - "${WEB_DINLEME_ADRESI:-0.0.0.0}:3000:3000"
     depends_on:
       - api
 

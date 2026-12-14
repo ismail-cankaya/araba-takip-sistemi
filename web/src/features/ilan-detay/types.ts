@@ -1,4 +1,4 @@
-import type { IlanOzet } from "@/features/ilanlar";
+import type { IlanOzet, RiskProfili } from "@/features/ilanlar";
 
 export type AciklamaAlanlari = {
   hasar_kaydi: boolean | null;
@@ -30,7 +30,55 @@ export type IlanDetay = IlanOzet & {
   arac_gun: number | null;
   degerleme: { adil_deger: number; alt: number; ust: number; sapma_yuzde: number; orneklem: number; uyari: string | null } | null;
   degerleme_yetersiz: { orneklem: number; gereken: number } | null;
-  aciklama: { durum: string; kaynak: string; alanlar: AciklamaAlanlari; hata: string | null; zaman: string } | null;
+  aciklama: AciklamaBilgi | null;
+  fotograflar?: FotografOzeti | null;
+  risk?: RiskProfili | null;
+};
+
+export type EkspertizOkumasi = { parcalar: Partial<Record<string, "orijinal" | "lokal" | "boyali" | "degisen">>; okunabilir: boolean };
+export type TramerOkumasi = {
+  kayitlar: { tarih: string | null; tutar: number }[];
+  toplam: number | null;
+  hasar_kaydi_yok: boolean;
+  okunabilir: boolean;
+};
+export type BelgeOkumasi<T> = { url: string; sira: number; aktif: boolean; okuma: T | null; zaman: string | null };
+
+/** Fotoğrafların yerel görsel modelle analizi. */
+export type FotografOzeti = {
+  toplam: number;
+  analiz_edilen: number;
+  bekleyen: number;
+  hatali: number;
+  siniflar: Record<string, number>;
+  ekspertiz: BelgeOkumasi<EkspertizOkumasi>[];
+  tramer: BelgeOkumasi<TramerOkumasi>[];
+  calisiyor: boolean;
+  model: string;
+  zaman: string | null;
+};
+
+/** Açıklamadan kuralla (ya da doğrulanmış model sonucuyla) çıkarılan, metinden alıntılı bulgu. */
+export type AlintiliBulgu = {
+  tur: string;
+  deger: unknown;
+  alinti: string;
+  yontem: "kural" | "model";
+  guven: "yuksek" | "orta";
+  ton: "iyi" | "dikkat" | "bilgi";
+};
+
+export type AciklamaBilgi = {
+  durum: string;
+  kaynak: string;
+  alanlar: AciklamaAlanlari;
+  hata: string | null;
+  zaman: string;
+  bulgular?: AlintiliBulgu[];
+  ozet?: string | null;
+  ozet_kaynak?: string | null;
+  ham_metin?: string | null;
+  surum_sayisi?: number;
 };
 
 export type SoruListesi = { kural: string[]; ai: string[] | null; ai_kullanilabilir: boolean };

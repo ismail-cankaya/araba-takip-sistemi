@@ -2,7 +2,7 @@
 
 import { ExternalLink } from "lucide-react";
 import Link from "next/link";
-import { CANLI_GORUNUM } from "@/features/taramalar";
+import { CanliGorunumBaglantisi } from "@/features/taramalar";
 import { tarihSaat } from "@/shared/lib/bicim";
 import { Bolum, Button, dugmeSinifi, HataKutusu, Ozellikler } from "@/shared/ui";
 import { useGirisBaslat, useOturum } from "../hooks";
@@ -28,9 +28,9 @@ export function SahibindenOturumu() {
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
         <Button varyant="birincil" yukleniyor={giris.isPending} onClick={() => giris.mutate()}>sahibinden&apos;e giriş yap</Button>
-        <a href={CANLI_GORUNUM} target="_blank" rel="noreferrer" className={dugmeSinifi("ikincil")}>
+        <CanliGorunumBaglantisi className={dugmeSinifi("ikincil")}>
           Canlı görünüm<ExternalLink className="size-4" aria-hidden />
-        </a>
+        </CanliGorunumBaglantisi>
         <Link href="/taramalar" className={dugmeSinifi("hayalet")}>Taramalar</Link>
       </div>
       {giris.isSuccess && <p role="status" className="mt-2 text-sm text-dusus">Giriş işi sıraya eklendi. Tarayıcı açılınca canlı görünümden takip edin.</p>}

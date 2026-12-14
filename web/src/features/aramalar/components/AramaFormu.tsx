@@ -6,7 +6,7 @@ import { useGecikmeliDeger } from "@/shared/lib/gecikme";
 import { Bolum, Button, Card, Checkbox, EmptyState, Field, HataKutusu, Input, Skeleton, Textarea } from "@/shared/ui";
 import { useArama, useAramaKaydet, useAramaSil, useMeta, useOnizleme } from "../hooks";
 import {
-  bosFiltreler, bosOzelAyarlar, DETAY_SECIMLERI, FILTRE_ADLARI, varsayilanTaramaAyarlari, type Arama, type AramaGirdi, type AramaTaramaAyarlari,
+  bosFiltreler, bosOzelAyarlar, DETAY_SECIMLERI, SAYFA_BASINA_ILAN, FILTRE_ADLARI, varsayilanTaramaAyarlari, type Arama, type AramaGirdi, type AramaTaramaAyarlari,
   type Filtreler, type Meta,
 } from "../types";
 import { FiltreBolumu } from "./FiltreBolumu";
@@ -58,13 +58,20 @@ function SiteLinkleri({ filtreler, ozel, setOzel, sahibinden, setSahibinden }: {
 }
 
 function TaramaAyarlari({ ta, degistir }: { ta: AramaTaramaAyarlari; degistir: (d: Partial<AramaTaramaAyarlari>) => void }) {
+  const tavan = ta.azami_sayfa * SAYFA_BASINA_ILAN;
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <Field etiket="Site başına en çok sayfa" ipucu="Bir sayfada 50 ilan (arabam.com).">
-        {(id) => <Input id={id} type="number" min={1} max={20} value={ta.azami_sayfa} onChange={(e) => degistir({ azami_sayfa: Number(e.target.value) })} />}
+      <Field etiket="Site başına en çok sayfa" ipucu={`Bir sayfada ${SAYFA_BASINA_ILAN} ilan.`}>
+        {(id) => <Input id={id} type="number" min={1} max={20} value={ta.azami_sayfa}
+                        onChange={(e) => {
+                          const sayfa = Number(e.target.value);
+                          degistir({ azami_sayfa: sayfa, azami_detay: sayfa * SAYFA_BASINA_ILAN });
+                        }} />}
       </Field>
-      <Field etiket="Detaylı modda en çok ilan" ipucu="Açıklaması okunup analiz edilecek ilan sayısı.">
-        {(id) => <Input id={id} type="number" min={0} max={200} value={ta.azami_detay} onChange={(e) => degistir({ azami_detay: Number(e.target.value) })} />}
+      <Field etiket="Detaylı modda en çok ilan"
+             ipucu={`${ta.azami_sayfa} sayfa × ${SAYFA_BASINA_ILAN} ilan = ${tavan}`}>
+        {(id) => <Input id={id} type="number" min={0} max={tavan} value={ta.azami_detay}
+                        onChange={(e) => degistir({ azami_detay: Math.min(Number(e.target.value), tavan) })} />}
       </Field>
       <fieldset>
         <legend className="mb-1 text-sm font-medium">Detaylı modda hangi ilanlara girilsin</legend>

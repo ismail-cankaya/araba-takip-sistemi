@@ -117,3 +117,34 @@ def test_elle_tarama_kapali_siteyi_atlar(istemci, arama_id):
     assert [i["site"] for i in r.json()] == ["arabam"]
     r = istemci.post("/api/taramalar", json={"arama_id": arama_id, "mod": "hizli", "siteler": ["sahibinden"]})
     assert r.status_code == 409
+
+
+def _ilan(session, no, arama_id, detay_zamani=None, kaynak="arabam", gun_once=1):
+    from app.models import AramaIlan, Ilan
+    simdi = datetime.now(timezone.utc)
+    i = Ilan(kaynak=kaynak, kaynak_ilan_no=str(no), url=f"https://x/{no}", ilk_gorulme=simdi - timedelta(days=gun_once),
+             son_gorulme=simdi - timedelta(days=gun_once), son_fiyat=400000, detay_zamani=detay_zamani)
+    session.add(i)
+    session.flush()
+    session.add(AramaIlan(arama_id=arama_id, ilan_id=i.id, ilk_eslesme=simdi))
+    session.flush()
+    return i
+
+
+def test_eksik_detay_sayilari(istemci, arama_id, session):
+    _ilan(session, 1, arama_id)
+    _ilan(session, 2, arama_id)
+    _ilan(session, 3, arama_id, detay_zamani=datetime.now(timezone.utc))
+    _ilan(session, 4, arama_id, kaynak="sahibinden")
+    _ilan(session, 5, arama_id, gun_once=30)  # kalkmış: sayılmaz
+    r = istemci.get("/api/taramalar/eksik")
+    assert r.status_code == 200, r.text
+    assert sorted((x["site"], x["adet"]) for x in r.json() if x["arama_id"] == arama_id) == [
+        ("arabam", 2), ("sahibinden", 1)]
+
+
+def test_eksik_detay_isi_aralik_kuralina_takilmaz(istemci, arama_id, session):
+    _is(session, arama_id, "bitti", bitis=datetime.now(timezone.utc))
+    r = istemci.post("/api/taramalar", json={"arama_id": arama_id, "mod": "eksik", "siteler": ["arabam"]})
+    assert r.status_code == 200, r.text
+    assert r.json()[0]["mod"] == "eksik"

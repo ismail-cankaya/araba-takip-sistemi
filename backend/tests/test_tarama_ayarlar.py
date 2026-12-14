@@ -38,7 +38,7 @@ def test_program_satiri_gunler_siralanir():
 def test_arama_ayarlari_varsayilan():
     a = AramaTaramaAyarlari()
     assert a.azami_sayfa == 3
-    assert a.azami_detay == 50
+    assert a.azami_detay == 150  # 3 sayfa × 50 ilan
     assert a.detay_secimi == ["yeni", "fiyat_degisen", "analizsiz"]
     assert a.erken_dur is True
 
@@ -72,7 +72,7 @@ def test_arama_programi_kaydedilir(istemci):
     assert a["otomatik"] is True
     assert a["program"] == [{"gunler": [0, 2], "saat": "09:00", "mod": "detayli", "siteler": ["arabam"]}]
     assert a["tarama_ayarlari"]["azami_sayfa"] == 2
-    assert a["tarama_ayarlari"]["azami_detay"] == 50
+    assert a["tarama_ayarlari"]["azami_detay"] == 100  # verilmezse sayfa × 50
 
 
 def test_ozel_ayar_yoksa_genel_gecerli(session):
@@ -99,3 +99,11 @@ def test_ozel_ayar_dogrulama():
     with pytest.raises(ValidationError):
         AramaOzelAyarlari(siteler={"baska": True})
     assert AramaOzelAyarlari(sessiz_baslangic="01:00", sessiz_bitis="01:00").sessiz_bitis == "01:00"
+
+
+def test_azami_detay_sayfa_carpi_ilan():
+    assert AramaTaramaAyarlari(azami_sayfa=5).azami_detay == 250
+    assert AramaTaramaAyarlari(azami_sayfa=3, azami_detay=30).azami_detay == 30  # elle düşürülebilir
+    assert AramaTaramaAyarlari(azami_sayfa=3, azami_detay=500).azami_detay == 150  # sayfa × 50'yi aşamaz
+    assert AramaTaramaAyarlari(azami_sayfa=20, azami_detay=1000).azami_detay == 1000
+    assert AramaTaramaAyarlari.model_validate({"azami_sayfa": 2, "azami_detay": None}).azami_detay == 100

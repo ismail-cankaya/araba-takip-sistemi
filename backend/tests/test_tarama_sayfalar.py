@@ -80,7 +80,8 @@ def test_aciklama_bul_arabam():
     m = aciklama_bul("arabam", oku("arabam_detay.html"))
     assert m.startswith("ARAÇ TEMİZ BAKIMLI")
     assert "TAKAS OLUR" in m
-    assert "  " not in m and "\n" not in m
+    assert "  " not in m and "\n\n\n" not in m  # satır sonları korunur, fazlası sadeleşir
+    assert all(s == s.strip() for s in m.split("\n"))
 
 
 def test_aciklama_bul_sahibinden():

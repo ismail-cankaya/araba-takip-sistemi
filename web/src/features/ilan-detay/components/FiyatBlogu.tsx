@@ -12,7 +12,8 @@ export function FiyatBlogu({ ilan }: { ilan: IlanDetay }) {
         <p className="text-sm text-soluk">İlk görülen fiyat {tl(ilan.ilk_fiyat)}</p>
       )}
       <PiyasaGostergesi sapma={d?.sapma_yuzde ?? null} adil={d?.adil_deger ?? null}
-                        orneklem={ilan.degerleme_yetersiz?.orneklem ?? null} gereken={ilan.degerleme_yetersiz?.gereken} />
+                        orneklem={ilan.degerleme_yetersiz?.orneklem ?? null} gereken={ilan.degerleme_yetersiz?.gereken}
+                        detayEksik={ilan.detay_eksik} />
     </div>
   );
 }

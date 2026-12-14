@@ -5,7 +5,8 @@ import { sayi, tarihSaat } from "@/shared/lib/bicim";
 import { cn } from "@/shared/lib/cn";
 import { Badge, Button, Card, dugmeSinifi, HataKutusu, Progress } from "@/shared/ui";
 import { useIsIslemi } from "../hooks";
-import { CANLI_GORUNUM, DURUM_ADLARI, ilerlemeOrani, MOD_ADLARI, SITE_ADLARI, TETIK_ADLARI, type TaramaIsi } from "../types";
+import { DURUM_ADLARI, ilerlemeOrani, MOD_ADLARI, SITE_ADLARI, TETIK_ADLARI, type TaramaIsi } from "../types";
+import { CanliGorunumBaglantisi } from "./CanliGorunumBaglantisi";
 
 /** "3 sayfa · 150 ilan · 7 yeni · 2 fiyat değişen" (detaylıda açıklama sayısı da). */
 export function sayacMetni(i: TaramaIsi): string {
@@ -48,16 +49,16 @@ export function IsKarti({ is: i }: { is: TaramaIsi }) {
       <div className="flex flex-wrap gap-2">
         {bekliyor && (
           <>
-            <a href={CANLI_GORUNUM} target="_blank" rel="noreferrer" className={dugmeSinifi("birincil")}>
+            <CanliGorunumBaglantisi className={dugmeSinifi("birincil")}>
               Canlı görünümü aç<ExternalLink className="size-4" aria-hidden />
-            </a>
+            </CanliGorunumBaglantisi>
             <Button disabled={i.devam_istendi || islem.isPending} onClick={() => islem.mutate({ id: i.id, ad: "devam" })}>Devam</Button>
           </>
         )}
         {i.durum === "calisiyor" && (
-          <a href={CANLI_GORUNUM} target="_blank" rel="noreferrer" className={dugmeSinifi("ikincil")}>
+          <CanliGorunumBaglantisi className={dugmeSinifi("ikincil")}>
             Canlı izle<ExternalLink className="size-4" aria-hidden />
-          </a>
+          </CanliGorunumBaglantisi>
         )}
         <Button varyant="tehlike" disabled={i.iptal_istendi || islem.isPending} onClick={() => islem.mutate({ id: i.id, ad: "iptal" })}>
           {i.iptal_istendi ? "İptal ediliyor" : "İptal"}

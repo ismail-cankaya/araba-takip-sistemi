@@ -6,6 +6,7 @@ from app import bildirim
 from app.config import ayarlar
 from app.kayit import YakalamaSonucu
 from app.models import Arama, Ilan, Yakalama
+from app.web_adresi import web_adresi
 
 SIMDI = datetime(2026, 12, 8, 20, 0, tzinfo=timezone.utc)
 
@@ -64,7 +65,7 @@ def test_hatirlatma_metni():
                                       SIMDI - timedelta(hours=11), SIMDI)
     assert metin.startswith("LPG ≤500k: bakma zamanı · son kayıt 11 saat önce")
     assert "https://www.arabam.com/ikinci-el/otomobil?fuel=LPG" in metin
-    assert f"{ayarlar.web_base_url}/aramalar/7" in metin
+    assert f"{web_adresi()}/aramalar/7" in metin
     assert "henüz kayıt yok" in bildirim.hatirlatma_metni(arama(), [], None, SIMDI)
 
 

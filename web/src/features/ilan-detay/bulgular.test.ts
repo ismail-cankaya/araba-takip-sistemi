@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buyukFoto, bulgulariCikar } from "./bulgular";
+import { aciklamaBulgulari, buyukFoto, bulgulariCikar } from "./bulgular";
 import type { AciklamaAlanlari } from "./types";
 
 const bos: AciklamaAlanlari = {
@@ -40,5 +40,28 @@ describe("büyük fotoğraf", () => {
       .toBe("https://arbstorage.mncdn.com/ilanfotograflari/2026/12/09/x_800x600.jpg");
     expect(buyukFoto(null)).toBeNull();
     expect(buyukFoto("https://x/y.jpg")).toBe("https://x/y.jpg");
+  });
+});
+
+describe("alıntılı açıklama bulguları", () => {
+  it("alıntılı bulgu aynı konudaki alan satırının yerini alır, kapsanmayan konular kalır", () => {
+    const b = aciklamaBulgulari({ ...bos, tramer_tutari: 45000, hasar_kaydi: true, takas: true }, [
+      { tur: "tramer", deger: 45000, alinti: "HASAR KAYDI 45000 TL VARDIR", yontem: "kural", guven: "yuksek", ton: "dikkat" },
+      { tur: "kullanim", deger: "taksi", alinti: "taksi olarak kullanıldı", yontem: "kural", guven: "yuksek", ton: "dikkat" },
+    ]);
+    expect(b.filter((x) => x.baslik.startsWith("Tramer"))).toEqual([
+      { ton: "dikkat", baslik: "Tramer 45.000 ₺", alinti: "HASAR KAYDI 45000 TL VARDIR", yontem: "kural" }]);
+    expect(b.map((x) => x.baslik)).toEqual(expect.arrayContaining([
+      "Taksi olarak kullanılmış", "Takas olur", "Boya durumu belirtilmemiş"]));
+  });
+
+  it("parça bulgusu boya ya da değişen konusunu kapsar; bilinmeyen tür atlanır", () => {
+    const b = aciklamaBulgulari({ ...bos }, [
+      { tur: "parca", deger: { parca: "tavan", durum: "degisen" }, alinti: "tavanı değişmiş", yontem: "model", guven: "orta", ton: "dikkat" },
+      { tur: "yeni_tur", deger: 1, alinti: "x", yontem: "kural", guven: "yuksek", ton: "bilgi" },
+    ]);
+    expect(b[0]).toEqual({ ton: "dikkat", baslik: "Değişen: tavan", alinti: "tavanı değişmiş", yontem: "model" });
+    expect(b.map((x) => x.baslik)).not.toContain("Değişen parça belirtilmemiş");
+    expect(b.map((x) => x.baslik)).toContain("Boya durumu belirtilmemiş");
   });
 });

@@ -2,13 +2,15 @@ import json
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.db import get_session
-from app import ai, arac, hasar, ozet, pazarlik, rapor, sorular, tercih
+from app import ai, arac, hasar, ozet, pazarlik, rapor, risk, sorular, tercih
+from app import aciklama as aciklama_mod
+from app import fotograf
 from app import degerleme as dg
 from app.config import ayarlar
 from app.models import (AiYaniti, Arama, AramaIlan, Degerleme, FiyatGoruntusu, Ilan, IlanDetayi,
@@ -76,7 +78,8 @@ def _ozet_alanlari(ilan: Ilan, simdi: datetime, d: Degerleme | None) -> dict:
         takip=ilan.takip, ilgilenmiyorum=ilan.ilgilenmiyorum,
         ilgilenmeme_nedeni=ilan.ilgilenmeme_nedeni, satildi=ilan.satildi,
         adil_deger=d.adil_deger if d else None, sapma_yuzde=d.sapma_yuzde if d else None,
-        hasar=ilan.hasar,
+        hasar=risk.etkin_hasar(ilan), detay_eksik=ilan.detay_zamani is None,
+        risk_rozetleri=risk.rozetler(ilan.risk), risk_sinifi=risk.sinif(ilan.risk, ilan.hasar),
     )
 
 
@@ -172,7 +175,7 @@ def ozetle(session: Session, satirlar, kurallar=None, kisisel=None, hasar_tercih
         IlanOzet(**_ozet_alanlari(i, simdi, d), arac_ilan_sayisi=sayilar.get(i.arac_id, 1),
                  kisisel_puan=kisisel(i, d) if kisisel else None,
                  uymayan=tercih.uymayanlar(i, kurallar, d.sapma_yuzde if d else None, detaylar.get(i.id)),
-                 hasar_ihlal=hasar.ihlaller(i.hasar, hasar_tercihi))
+                 hasar_ihlal=hasar.ihlaller(risk.etkin_hasar(i), hasar_tercihi))
         for i, d in satirlar]
 
 
@@ -194,14 +197,16 @@ def _detay(session: Session, ilan: Ilan) -> IlanDetay:
     return IlanDetay(
         **_ozet_alanlari(ilan, simdi, d),
         arac_ilan_sayisi=g.ilan_sayisi,
-        hasar_ihlal=hasar.ihlaller(ilan.hasar, hasar.tercih_getir(session)),
+        hasar_ihlal=hasar.ihlaller(risk.etkin_hasar(ilan), hasar.tercih_getir(session)),
         ayni_arac=[AracIlani.model_validate(i, from_attributes=True) for i in kardesler],
         olasi_ayni=[AracIlani.model_validate(i, from_attributes=True) for i in arac.olasi(session, ilan)],
         arac_gun=(simdi - g.ilk_gorulme).days,
         degerleme=DegerlemeBilgi(adil_deger=d.adil_deger, alt=d.alt, ust=d.ust, sapma_yuzde=d.sapma_yuzde,
                                  orneklem=d.orneklem, uyari=dg.uyari(d)) if d else None,
         degerleme_yetersiz=yetersiz,
-        aciklama=AciklamaBilgi.model_validate(a, from_attributes=True) if (a := session.get(IlanDetayi, ilan.id)) else None,
+        aciklama=AciklamaBilgi(**a) if (a := aciklama_mod.aciklama_bilgisi(session, ilan.id)) else None,
+        fotograflar=fotograf.ozet(session, ilan.id),
+        risk=ilan.risk,
         notu=ilan.notu,
         fiyat_gecmisi=[FiyatNoktasi(zaman=f.zaman, fiyat=f.fiyat, ilan_id=f.ilan_id, kaynak=kaynaklar.get(f.ilan_id))
                        for f in g.fiyatlar],
@@ -337,3 +342,15 @@ def rapor_listesi(ilan_id: int, session: Session = Depends(get_session)) -> list
     kayitlar = session.scalars(select(RaporAnalizi).where(RaporAnalizi.ilan_id == ilan.id)
                                .order_by(RaporAnalizi.zaman.desc(), RaporAnalizi.id.desc()).limit(10))
     return [_rapor_ciktisi(r, ilan) for r in kayitlar]
+
+
+@router.post("/{ilan_id}/fotograflar/analiz", status_code=202)
+def fotograf_analizi(ilan_id: int, arka: BackgroundTasks, session: Session = Depends(get_session)) -> dict:
+    """Fotoğrafları yerel görsel modelle arka planda analiz eder; sonuç ilan detayındaki `fotograflar`da görünür."""
+    _getir(session, ilan_id)
+    if fotograf.ozet(session, ilan_id) is None:
+        raise HTTPException(409, "Fotoğraf listesi yok: ilanın detayını yeniden tarayın")
+    if not fotograf.baslat(ilan_id):
+        raise HTTPException(409, "Başka bir fotoğraf analizi sürüyor; bitince yeniden deneyin")
+    arka.add_task(fotograf.arka_planda_analiz, ilan_id)
+    return {"durum": "basladi"}

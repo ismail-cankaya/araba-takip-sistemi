@@ -32,7 +32,7 @@ const firsat = (id: number, d: Partial<FirsatIlani> = {}): FirsatIlani => ({
   seri: null, yil: 2014, km: 100000, yakit: null, vites: null, renk: null, son_fiyat: 400000, ilk_fiyat: 400000, onceki_fiyat: null,
   dusus_yuzde: null, il: null, ilce: null, satici_tipi: null, resim_url: null, ilan_tarihi: null, ilk_gorulme: "2026-12-01T00:00:00Z",
   son_gorulme: "2026-12-12T00:00:00Z", gun: 3, yeni: false, takip: false, ilgilenmiyorum: false, arac_ilan_sayisi: 1,
-  satildi: false, uymayan: [], hasar: null, hasar_ihlal: [], hasar_sinifi: "hasarsiz", sinif_sapma_yuzde: -5, fiyat_kategorisi: "uygun",
+  satildi: false, uymayan: [], hasar: null, hasar_ihlal: [], detay_eksik: false, hasar_sinifi: "hasarsiz", sinif_sapma_yuzde: -5, fiyat_kategorisi: "uygun",
   sinif_orneklem: 20, az_veri: false, az_veri_nedeni: null, ...d,
 } as FirsatIlani);
 
@@ -127,6 +127,24 @@ describe("fırsat sıralaması", () => {
     await act(async () => gozlemci?.([{ isIntersecting: true }]));
     await waitFor(() => expect(screen.getAllByRole("article")).toHaveLength(25));
     expect(screen.queryByRole("button", { name: "Daha fazla göster" })).not.toBeInTheDocument();
+  });
+
+  it("detayı eksik ilan sayısı ve Taramalar bağlantısı", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
+      ilanlar: [firsat(1)], toplam: 1, detay_eksik: 4, not: null }),
+      { status: 200, headers: { "Content-Type": "application/json" } })));
+    ciz(<FirsatListesi marka="renault" model="clio" />);
+    expect(await screen.findByText(/4 ilanın detayı eksik, sıralamaya alınmadı/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Eksik detayları tara" })).toHaveAttribute("href", "/taramalar");
+  });
+
+  it("eksik yoksa not çıkmaz", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
+      ilanlar: [firsat(1)], toplam: 1, detay_eksik: 0, not: null }),
+      { status: 200, headers: { "Content-Type": "application/json" } })));
+    ciz(<FirsatListesi marka="renault" model="clio" />);
+    await screen.findByRole("article");
+    expect(screen.queryByText(/detayı eksik/)).not.toBeInTheDocument();
   });
 
   it("az veri rozeti ve nedeni", async () => {

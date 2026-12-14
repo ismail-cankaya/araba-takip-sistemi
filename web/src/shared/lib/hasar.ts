@@ -24,7 +24,9 @@ export const PARCA_ADI: Record<string, string> = Object.fromEntries(PARCALAR);
 export const DURUM_ADI: Record<HasarDurumu, string> = {
   orijinal: "orijinal", lokal: "lokal boyalı", boyali: "boyalı", degisen: "değişen",
 };
-export const KAYNAK_ADI: Record<string, string> = { site: "site", aciklama: "açıklama" };
+export const KAYNAK_ADI: Record<string, string> = {
+  site: "site", aciklama: "açıklama", ekspertiz: "ekspertiz görseli", tramer_gorseli: "tramer görseli",
+};
 
 export type HasarParcasi = { metin: string; kirmizi: boolean; uyari?: boolean };
 export type HasarOzetMetni = { ton: "yok" | "temiz" | "var"; parcalar: HasarParcasi[] };

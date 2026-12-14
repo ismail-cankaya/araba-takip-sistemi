@@ -296,3 +296,12 @@ def test_ilanlar_marka_model_yil_filtresi(istemci, session):
     assert toplam(marka_anahtar="renault", model_anahtar="clio", yil=2010) == 1
     assert toplam(marka_anahtar="fiat") == 1
     assert toplam() == 4
+
+
+def test_ilanlar_detay_eksik_isareti(istemci, session):
+    from tests.yardimci import ilan_ekle
+    tam = ilan_ekle(session, 1, fiyat=400000)
+    eksik = ilan_ekle(session, 2, fiyat=410000, detay_zamani=None)
+    liste = {i["id"]: i["detay_eksik"] for i in istemci.get("/api/ilanlar").json()["ogeler"]}
+    assert liste == {tam.id: False, eksik.id: True}
+    assert istemci.get(f"/api/ilanlar/{eksik.id}").json()["detay_eksik"] is True

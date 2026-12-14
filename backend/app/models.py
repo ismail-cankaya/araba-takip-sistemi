@@ -81,7 +81,9 @@ class Ilan(Base):
     ilgilenmeme_nedeni: Mapped[str | None] = mapped_column(String(20))
     satildi: Mapped[bool] = mapped_column(Boolean, default=False)  # kullanıcı "aradım, satılmış" dedi
     site_hasar: Mapped[dict | None] = mapped_column(JSONB)  # detay sayfasının boya/değişen bölümü
+    risk: Mapped[dict | None] = mapped_column(JSONB)  # risk.hesapla: kaynak kaynak birleşik risk profili
     hasar: Mapped[dict | None] = mapped_column(JSONB)  # site + açıklama birleşimi (hasar.birlestir)
+    detay_zamani: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # boşsa detay eksik
 
     fiyatlar: Mapped[list["FiyatGoruntusu"]] = relationship(
         back_populates="ilan",
@@ -149,7 +151,7 @@ class MarkaModelAgaci(Base):
 
 
 class IlanDetayi(Base):
-    """Açıklamadan çıkarılan alanlar. Ham açıklama metni saklanmaz; yalnızca özeti (sha256)."""
+    """Açıklamanın son analizi: çıkarılan alanlar ve alıntılı bulgular. Ham metin AciklamaSurumu'nda."""
 
     __tablename__ = "ilan_detaylari"
 
@@ -160,6 +162,45 @@ class IlanDetayi(Base):
     durum: Mapped[str] = mapped_column(String(10))  # bekliyor | tamam | hata
     hata: Mapped[str | None] = mapped_column(Text)
     zaman: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    bulgular: Mapped[list | None] = mapped_column(JSONB)  # bulgular.cikar: alıntılı risk bulguları
+
+
+class AciklamaSurumu(Base):
+    """Bir ilan açıklamasının ham (orijinal) metni ve yapay zekâ özeti; metin değişirse yeni satır açılır."""
+
+    __tablename__ = "aciklama_surumleri"
+    __table_args__ = (UniqueConstraint("ilan_id", "metin_ozeti"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    ilan_id: Mapped[int] = mapped_column(ForeignKey("ilanlar.id", ondelete="CASCADE"), index=True)
+    metin_ozeti: Mapped[str] = mapped_column(String(64))  # ham metnin sha256'sı
+    ham_metin: Mapped[str] = mapped_column(Text)
+    ai_ozet: Mapped[str | None] = mapped_column(Text)
+    ai_ozet_kaynak: Mapped[str | None] = mapped_column(String(100))
+    ai_ozet_zamani: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ilk_gorulme: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    son_gorulme: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class IlanFotografi(Base):
+    """İlan fotoğrafı ve görsel model sonucu. Fotoğrafın kendisi saklanmaz; yalnızca adresi, sınıfı ve okunan bilgi."""
+
+    __tablename__ = "ilan_fotograflari"
+    __table_args__ = (UniqueConstraint("ilan_id", "url"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    ilan_id: Mapped[int] = mapped_column(ForeignKey("ilanlar.id", ondelete="CASCADE"), index=True)
+    url: Mapped[str] = mapped_column(Text)
+    sira: Mapped[int] = mapped_column(Integer)
+    aktif: Mapped[bool] = mapped_column(Boolean, default=True)  # sayfada hâlâ var mı
+    durum: Mapped[str] = mapped_column(String(10))  # bekliyor | tamam | hata
+    sinif: Mapped[str | None] = mapped_column(String(20))  # fotograf.SINIFLAR
+    okuma: Mapped[dict | None] = mapped_column(JSONB)  # ekspertiz parçaları ya da tramer kayıtları
+    hata: Mapped[str | None] = mapped_column(Text)
+    model: Mapped[str | None] = mapped_column(String(60))
+    surum: Mapped[int] = mapped_column(Integer, default=0)
+    ilk_gorulme: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    zaman: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # son analiz
 
 
 class Degerleme(Base):
@@ -281,7 +322,7 @@ class TaramaIsi(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     arama_id: Mapped[int | None] = mapped_column(ForeignKey("aramalar.id", ondelete="CASCADE"), index=True)
     site: Mapped[str] = mapped_column(String(20))
-    mod: Mapped[str] = mapped_column(String(10))  # hizli | detayli | giris
+    mod: Mapped[str] = mapped_column(String(10))  # hizli | detayli | eksik | giris
     tetikleyen: Mapped[str] = mapped_column(String(10))  # program | elle | kacan
     # bekliyor | calisiyor | kullanici_bekleniyor | bitti | hata | atlandi | iptal
     durum: Mapped[str] = mapped_column(String(25), default="bekliyor")

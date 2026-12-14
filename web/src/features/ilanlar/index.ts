@@ -1,4 +1,5 @@
-export type { IlanDurumu, IlanGuncelleme, IlanListesi, IlanOzet, Siralama } from "./types";
+export type { IlanDurumu, IlanGuncelleme, IlanListesi, IlanOzet, RiskKaynagi, RiskProfili, RiskRozeti, RiskSinifi, Siralama } from "./types";
+export { RiskRozetleri } from "./components/RiskRozetleri";
 export { NEDENLER, VITES_ADLARI, YAKIT_ADLARI } from "./types";
 export { filtreyiOku, filtreyiYaz, type IlanFiltresi } from "./filtre";
 export { ILAN_ANAHTARI, useIlanGuncelle } from "./hooks";

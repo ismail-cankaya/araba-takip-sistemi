@@ -42,6 +42,7 @@ export function IlanTablosu({ ilanlar }: { ilanlar: IlanOzet[] }) {
                 <div className="mt-1 flex flex-wrap items-center gap-1.5">
                   <Plaka kaynak={i.kaynak} />
                   {i.yeni && <Badge ton="yeni">Yeni</Badge>}
+                  {i.detay_eksik && <Badge ton="dikkat">Detay eksik</Badge>}
                   {i.dusus_yuzde != null && i.dusus_yuzde > 0 && <Badge ton="dusus">−%{yuzde(i.dusus_yuzde)}</Badge>}
                   {i.arac_ilan_sayisi > 1 && <span className="text-xs text-soluk">{i.arac_ilan_sayisi} ilan, aynı araç</span>}
                   {i.kisisel_puan != null && <span className="text-xs text-soluk">Uygunluk {i.kisisel_puan}</span>}

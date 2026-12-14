@@ -172,3 +172,19 @@ def kacan_isini_kur(scheduler: BaseScheduler) -> None:
 
     scheduler.add_job(kacanlari_kontrol, IntervalTrigger(minutes=15), id=KACAN_ISI, replace_existing=True,
                       coalesce=True)
+
+
+ANALIZ_ISI = "analiz-kuyrugu"
+
+
+def analiz_isini_kur(scheduler: BaseScheduler) -> None:
+    """OTOMATIK_ANALIZ açıksa analiz kuyruğu 15 dakikada bir çalışır (tek örnek, kaçan çalışmalar birleşir)."""
+    from apscheduler.triggers.interval import IntervalTrigger
+
+    from app import analiz_kuyrugu
+    if scheduler.get_job(ANALIZ_ISI):
+        scheduler.remove_job(ANALIZ_ISI)
+    if not ayarlar.otomatik_analiz:
+        return
+    scheduler.add_job(analiz_kuyrugu.zamanlanmis_calistir, IntervalTrigger(minutes=15), id=ANALIZ_ISI,
+                      replace_existing=True, max_instances=1, coalesce=True, misfire_grace_time=600)
