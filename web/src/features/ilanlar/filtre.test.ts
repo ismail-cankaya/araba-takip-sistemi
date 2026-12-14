@@ -47,4 +47,12 @@ describe("ilan filtresi URL'de", () => {
     expect(filtreyiYaz({ ...VARSAYILAN_FILTRE, hasar_gizle: false })).toBe("hasar_gizle=false");
     expect(filtreyiOku(new URLSearchParams("")).hasar_gizle).toBe(true);
   });
+
+  it("liste=1 (Tüm ilanlar) adreste kalır, marka seçiliyken yazılmaz, API'ye gitmez", () => {
+    const f = filtreyiOku(new URLSearchParams("liste=1"));
+    expect(f.liste).toBe(true);
+    expect(filtreyiYaz(f)).toBe("liste=1");
+    expect(filtreyiYaz({ ...f, marka_anahtar: "fiat" })).toBe("marka=fiat");
+    expect(apiSorgusu(f, 1, 20)).not.toContain("liste");
+  });
 });

@@ -7,7 +7,7 @@ import { useCallback, useMemo, type ReactNode } from "react";
 import { sayi } from "@/shared/lib/bicim";
 import { useYerelDeger } from "@/shared/lib/yerel";
 import { Button, dugmeSinifi, EmptyState, HataKutusu, Skeleton } from "@/shared/ui";
-import { filtreyiOku, filtreyiYaz, type IlanFiltresi } from "../filtre";
+import { filtreyiOku, filtreyiYaz, VARSAYILAN_FILTRE, type IlanFiltresi } from "../filtre";
 import { useIlanlar } from "../hooks";
 import { IlanFiltreleri } from "./IlanFiltreleri";
 import { IlanKarti } from "./IlanKarti";
@@ -108,11 +108,11 @@ export function IlanlarEkrani({ ust }: { ust?: (filtre: IlanFiltresi, degistir: 
       {sorgu.isPending ? <Yukleniyor /> : sorgu.isError ? (
         <HataKutusu hata={sorgu.error} />
       ) : ilanlar.length === 0 ? (
-        <BosDurum filtre={filtre} sifirla={() => router.replace(pathname, { scroll: false })} />
+        <BosDurum filtre={filtre} sifirla={() => router.replace(`${pathname}?${filtreyiYaz({ ...VARSAYILAN_FILTRE, liste: true })}`, { scroll: false })} />
       ) : (
         <>
           <div className={gorunum === "tablo" ? "lg:hidden" : undefined}>
-            <ul className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
+            <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2 2xl:grid-cols-3">
               {ilanlar.map((i) => <li key={i.id}><IlanKarti ilan={i} /></li>)}
             </ul>
           </div>
