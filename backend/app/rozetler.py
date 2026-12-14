@@ -1,7 +1,8 @@
 """Ana sayfa fırsat kartları için kısa risk rozetleri.
 
-Kaynaklar: birleşik hasar bilgisi (`Ilan.hasar`, hasar.birlestir) ve açıklamanın alıntılı bulguları
-(`IlanDetayi.bulgular`). Tam risk profili sonraki aşamada; burada yalnız kartta göze çarpması gerekenler var.
+Risk profili varsa (`Ilan.risk`) hasar rozetleri profilin hasar özetinden, diğerleri (ağır hasar, kullanım,
+airbag/motor/şanzıman, belge, çelişki) `risk.rozetler`den gelir. Profil yoksa birleşik hasar (`Ilan.hasar`) ve
+açıklamanın alıntılı bulguları (`IlanDetayi.bulgular`) kullanılır.
 """
 
 from app.hasar import PARCALAR
@@ -50,3 +51,16 @@ def rozetler(h: dict | None, bulgular: list | None) -> list[dict]:
         sonuc.append({"tur": "celiski", "metin": "Bilgiler çelişiyor", "ton": "dikkat",
                       "aciklama": "; ".join(cakismalar[:3])})
     return sonuc
+
+
+HASAR_TURLERI = ("degisen", "boyali", "hasarsiz", "tramer")
+
+
+def ilan_rozetleri(ilan, bulgular: list | None) -> list[dict]:
+    """İlanın kart rozetleri: önce kötüler (ağır hasar, kullanım, işlemler), sonra hasar özeti, sonra belge/çelişki."""
+    from app import risk
+    if not ilan.risk:
+        return rozetler(ilan.hasar, bulgular)
+    hasar_r = [r for r in rozetler(risk.etkin_hasar(ilan), None) if r["tur"] in HASAR_TURLERI]
+    riskli = risk.rozetler(ilan.risk)
+    return [r for r in riskli if r["ton"] == "kotu"] + hasar_r + [r for r in riskli if r["ton"] != "kotu"]

@@ -111,3 +111,18 @@ def test_panel_sonraki_tarama(istemci, session):
     s = istemci.get("/api/panel").json()["sonraki_tarama"]
     assert s["arama_adi"] == "Egea" and s["mod"] in ("hizli", "detayli")
     assert datetime.fromisoformat(s["zaman"]) > datetime.now(timezone.utc)
+
+
+def test_panel_rozetleri_risk_profilinden(istemci, session):
+    """Profil varsa: ekspertizden gelen değişen ve kötü notlar rozetlenir; eski birleşik hasar yok sayılır."""
+    from app import risk
+    from app.hasar import PARCALAR
+    i = _firsat(session, 1, -20.0)  # eski hasar: hasarsız
+    profil = risk.hesapla({"parcalar": {p: "orijinal" for p in PARCALAR}, "tramer": 0}, {}, [],
+                          [{"okunabilir": True, "parcalar": {"kaput": "degisen"}}], [])
+    profil["notlar"] = [{"tur": "airbag", "deger": "acmis", "alinti": "airbag açmış", "ton": "kotu"}]
+    i.risk = profil
+    session.flush()
+    r = istemci.get("/api/panel").json()["firsatlar"][0]["rozetler"]
+    assert [x["tur"] for x in r] == ["airbag", "degisen", "tramer", "belge", "celiski"]
+    assert r[1]["metin"] == "1 değişen" and r[0]["aciklama"] == "airbag açmış"

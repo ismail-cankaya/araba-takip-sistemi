@@ -4,10 +4,10 @@ from datetime import datetime, timezone
 
 from apscheduler.triggers.cron import CronTrigger
 from fastapi import APIRouter, Depends
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app import hasar, rozetler
+from app import hasar, risk, rozetler
 from app.api.ilanlar import _ilk_fiyatlar, durum_kosulu, ozetle
 from app.api.taramalar import _cikti
 from app.config import ayarlar
@@ -55,7 +55,7 @@ def panel(session: Session = Depends(get_session)):
     # Fırsatlar: yayında, detayı taranmış ve hasar durumu bilinen; aynı araçtan tek ilan, en ucuz en üstte.
     adaylar = session.execute(
         temel.where(Degerleme.sapma_yuzde <= FIRSAT_SINIRI, Ilan.detay_zamani.is_not(None),
-                    Ilan.hasar.is_not(None), Ilan.satildi.is_not(True), Ilan.son_gorulme >= simdi - KALKTI)
+                    or_(Ilan.hasar.is_not(None), Ilan.risk.is_not(None)), Ilan.satildi.is_not(True), Ilan.son_gorulme >= simdi - KALKTI)
         .options(selectinload(Ilan.fiyatlar)).order_by(Degerleme.sapma_yuzde, Ilan.id).limit(FIRSAT_ADET * 5)).all()
     # aynı araç: eşleştirilmiş (arac_id) ya da henüz eşleşmemiş ama her özelliği aynı iki ilan
     secilen, gorulen = [], set()
@@ -63,7 +63,7 @@ def panel(session: Session = Depends(get_session)):
         anahtarlar = {("ozellik", i.marka_anahtar, i.model_anahtar, i.model_adi, i.yil, i.km, i.son_fiyat, i.il)}
         if i.arac_id is not None:
             anahtarlar.add(("arac", i.arac_id))
-        if not rozetler.hasar_biliniyor(i.hasar) or anahtarlar & gorulen:
+        if not rozetler.hasar_biliniyor(risk.etkin_hasar(i)) or anahtarlar & gorulen:
             continue
         gorulen |= anahtarlar
         secilen.append((i, d))
@@ -71,7 +71,7 @@ def panel(session: Session = Depends(get_session)):
             break
     bulgular = dict(session.execute(select(IlanDetayi.ilan_id, IlanDetayi.bulgular)
                                     .where(IlanDetayi.ilan_id.in_([i.id for i, _ in secilen]))).all())
-    firsatlar = [PanelFirsati(**o.model_dump(), rozetler=[Rozet(**r) for r in rozetler.rozetler(i.hasar, bulgular.get(i.id))])
+    firsatlar = [PanelFirsati(**o.model_dump(), rozetler=[Rozet(**r) for r in rozetler.ilan_rozetleri(i, bulgular.get(i.id))])
                  for (i, _), o in zip(secilen, ozetle(session, secilen, hasar_tercihi=hasar_tercihi))]
 
     eksik = session.scalar(select(func.count()).select_from(Ilan).where(
